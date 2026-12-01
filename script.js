@@ -242,12 +242,16 @@ function aplicarRegrasDePlano(user) {
   const avisoTreino = document.getElementById("avisoTreinoTeste")
   const badgeCadeado = document.getElementById("badgeCadeadoAulas")
   const cardAulasWrapper = document.getElementById("cardAulasExtrasWrapper")
+  const badgeCadeadoDesafio = document.getElementById("badgeCadeadoDesafio")
+  const menuDesafioBtn = document.getElementById("menu_desafio")
 
   if (isTeste) {
     bannerTeste?.classList.remove("hidden")
     avisoTreino?.classList.remove("hidden")
     badgeCadeado?.classList.remove("hidden")
     cardAulasWrapper?.classList.add("vip-locked-card")
+    badgeCadeadoDesafio?.classList.remove("hidden")
+    menuDesafioBtn?.classList.add("vip-locked-card")
 
     if (user.data_expiracao) {
       const diasRestantes = Math.max(0, Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24)))
@@ -266,6 +270,8 @@ function aplicarRegrasDePlano(user) {
     avisoTreino?.classList.add("hidden")
     badgeCadeado?.classList.add("hidden")
     cardAulasWrapper?.classList.remove("vip-locked-card")
+    badgeCadeadoDesafio?.classList.add("hidden")
+    menuDesafioBtn?.classList.remove("vip-locked-card")
   }
 }
 
@@ -357,14 +363,10 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
       acao: () => showSectionGlobal?.("dietaSection")
     },
     {
-      id: "passo_diario",
-      titulo: "4) Preencha o diário",
-      desc: "Registre sua rotina e acumule pontos",
-      acao: () => {
-        if (contentData["diario"]?.link) {
-          window.open(contentData["diario"].link, "_blank")
-        }
-      }
+      id: "passo_notificacoes",
+      titulo: "4) Ative as notificações",
+      desc: "Receba lembretes diários para não esquecer de cuidar de você",
+      acao: () => enablePush()
     },
     {
       id: "passo_escada",
@@ -590,7 +592,13 @@ function setupNavigation(user) {
   /* MENU PRINCIPAL */
   document.getElementById("menu_dieta")?.addEventListener("click", () => showSection("dietaSection"))
   document.getElementById("menu_treino")?.addEventListener("click", () => showSection("treinoSection"))
-  document.getElementById("menu_desafio")?.addEventListener("click", () => showSection("desafioSection"))
+  document.getElementById("menu_desafio")?.addEventListener("click", () => {
+    if (isTeste) {
+      document.getElementById("modalVipLock")?.classList.remove("hidden")
+      return
+    }
+    showSection("desafioSection")
+  })
   document.getElementById("menu_extras")?.addEventListener("click", () => showSection("extrasSection"))
 
   /* AULAS EXTRAS (BLOQUEIA SE FOR TESTE) */
