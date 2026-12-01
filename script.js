@@ -5,6 +5,15 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
+/* ---------------- CONFIGURAÇÕES DO TESTE & LINKS FIXOS ---------------- */
+
+const CODIGO_CONVITE_VALIDO = "vip30"
+const WHATSAPP_COMERCIAL = "5511948128749"
+const MSG_WHATSAPP_COMERCIAL = "Gostei do plano! Quero saber a condicao especial pra continuar"
+
+const LINK_TREINO_CASA_TESTE = "https://youtube.com/playlist?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt&si=Xd9SXx3zDzrtioQ6"
+const LINK_TREINO_ACADEMIA_TESTE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
+
 /* ---------------- NORMALIZAÇÃO ---------------- */
 
 function normalizeText(text = "") {
@@ -19,37 +28,130 @@ function normalizeText(text = "") {
 /* ---------------- ESTADO ---------------- */
 
 let contentData = {}
+let currentUser = null
+let showSectionGlobal = null
 
-/* ---------------- ONESIGNAL ---------------- */
+/* ---------------- WHATSAPP COMERCIAL ---------------- */
 
-async function syncOneSignal(user) {
-  try {
-    if (!window.OneSignal) return
+function abrirWhatsappComercial() {
+  const url = `https://wa.me/${WHATSAPP_COMERCIAL}?text=${encodeURIComponent(MSG_WHATSAPP_COMERCIAL)}`
+  window.open(url, "_blank")
+}
+window.abrirWhatsappComercial = abrirWhatsappComercial
 
-    const playerId = OneSignal.User.PushSubscription.id
-    const notificationsEnabled = OneSignal.User.PushSubscription.optedIn
+/* ---------------- VERIFICAÇÃO DE CONVITE E SESSÃO AO ABRIR ---------------- */
 
-    if (!playerId) return
+function inicializarTelaInicial() {
+  const params = new URLSearchParams(window.location.search)
+  const convite = params.get("convite")
 
-    const { error } = await supabase
-      .from("user_devices")
-      .upsert({
-        user_id: user.id,
-        onesignal_player_id: playerId,
-        status: "active",
-        notifications_enabled: notificationsEnabled,
-        updated_at: new Date()
-      })
-
-    if (error) {
-      console.log("Erro sync OneSignal:", error)
-    }
-  } catch (e) {
-    console.log("Erro sync:", e)
+  if (convite === CODIGO_CONVITE_VALIDO) {
+    document.getElementById("login")?.classList.add("hidden")
+    document.getElementById("cadastroTeste")?.classList.remove("hidden")
   }
 }
 
-/* ---------------- LOGIN ---------------- */
+function voltarParaLoginNormal() {
+  window.history.replaceState({}, document.title, window.location.pathname)
+  document.getElementById("cadastroTeste")?.classList.add("hidden")
+  document.getElementById("login")?.classList.remove("hidden")
+}
+window.voltarParaLoginNormal = voltarParaLoginNormal
+
+inicializarTelaInicial()
+
+/* ---------------- VERIFICA EXPIRAÇÃO DO TESTE ---------------- */
+
+function isTesteExpirado(user) {
+  if (!user) return false
+  if (user.status === "bloqueado") return true
+  if (user.status === "teste" && user.data_expiracao) {
+    return new Date() > new Date(user.data_expiracao)
+  }
+  return false
+}
+
+function mostrarTelaBloqueio() {
+  document.getElementById("login").style.display = "none"
+  document.getElementById("cadastroTeste")?.classList.add("hidden")
+  document.getElementById("app").classList.add("hidden")
+  document.getElementById("telaBloqueio")?.classList.remove("hidden")
+}
+
+/* ---------------- AUTOCADASTRO TESTE 30 DIAS ---------------- */
+
+async function cadastrarTeste() {
+  const nomeInput = document.getElementById("cadNome").value.trim()
+  const ultimos4 = document.getElementById("cadWhatsapp").value.replace(/\D/g, "")
+
+  if (!nomeInput || nomeInput.length < 2) {
+    alert("Digite seu primeiro nome.")
+    return
+  }
+
+  if (ultimos4.length !== 4) {
+    alert("Digite exatamente os 4 últimos dígitos do seu WhatsApp.")
+    return
+  }
+
+  const btn = document.getElementById("btnCadastrarTeste")
+  btn.disabled = true
+  btn.innerText = "LIBERANDO ACESSO..."
+
+  try {
+    const { data: todosUsers } = await supabase
+      .from("users")
+      .select("*")
+
+    const userExistente = todosUsers?.find(u =>
+      normalizeText(u.name) === normalizeText(nomeInput) &&
+      String(u.phone).trim() === ultimos4
+    )
+
+    if (userExistente) {
+      if (isTesteExpirado(userExistente)) {
+        mostrarTelaBloqueio()
+        return
+      } else {
+        window.history.replaceState({}, document.title, window.location.pathname)
+        await entrarNoApp(userExistente)
+        return
+      }
+    }
+
+    const expiraEm = new Date()
+    expiraEm.setDate(expiraEm.getDate() + 30)
+
+    const { data: novoUser, error } = await supabase
+      .from("users")
+      .insert([{
+        name: nomeInput,
+        phone: ultimos4,
+        status: "teste",
+        data_expiracao: expiraEm.toISOString()
+      }])
+      .select()
+      .single()
+
+    if (error || !novoUser) {
+      alert("Não foi possível ativar agora. Tente novamente.")
+      btn.disabled = false
+      btn.innerText = "LIBERAR MEUS 30 DIAS GRÁTIS"
+      return
+    }
+
+    window.history.replaceState({}, document.title, window.location.pathname)
+    await entrarNoApp(novoUser)
+  } catch (err) {
+    console.error(err)
+    alert("Erro de conexão. Tente novamente.")
+    btn.disabled = false
+    btn.innerText = "LIBERAR MEUS 30 DIAS GRÁTIS"
+  }
+}
+window.cadastrarTeste = cadastrarTeste
+
+/* ---------------- LOGIN NORMAL ---------------- */
 
 async function login() {
   const nome = normalizeText(document.getElementById("nome").value)
@@ -59,23 +161,30 @@ async function login() {
     .from("users")
     .select("*")
 
-  console.log("USERS:", data)
-
   const user = data?.find(u =>
     normalizeText(u.name) === nome &&
     String(u.phone).trim() === codigo
   )
-
-  console.log("USER FOUND:", user)
 
   if (error || !user) {
     alert("Usuário não encontrado")
     return
   }
 
+  if (isTesteExpirado(user)) {
+    mostrarTelaBloqueio()
+    return
+  }
+
+  await entrarNoApp(user)
+}
+
+/* ---------------- FLUXO UNIFICADO DE ENTRADA NO APP ---------------- */
+
+async function entrarNoApp(user) {
+  currentUser = user
   localStorage.setItem("user", JSON.stringify(user))
 
-  /* ONE SIGNAL */
   try {
     if (window.OneSignal && user?.id) {
       OneSignal.login(String(user.id))
@@ -85,7 +194,23 @@ async function login() {
     console.log("OneSignal erro:", e)
   }
 
-  /* REGISTRA ACESSO */
+  let diasSemAcessar = 0
+  try {
+    const { data: ultimosLogs } = await supabase
+      .from("access_logs")
+      .select("created_at")
+      .eq("user_phone", user.phone)
+      .order("created_at", { ascending: false })
+      .limit(1)
+
+    if (ultimosLogs && ultimosLogs.length > 0) {
+      const ultimoAcesso = new Date(ultimosLogs[0].created_at)
+      diasSemAcessar = Math.floor((new Date() - ultimoAcesso) / (1000 * 60 * 60 * 24))
+    }
+  } catch (e) {
+    console.log("Aviso log:", e)
+  }
+
   await supabase
     .from("access_logs")
     .insert([{
@@ -93,20 +218,221 @@ async function login() {
       user_phone: user.phone
     }])
 
-  console.log("Acesso registrado")
-
-  /* MOSTRA APP */
   document.getElementById("login").style.display = "none"
+  document.getElementById("cadastroTeste")?.classList.add("hidden")
+  document.getElementById("telaBloqueio")?.classList.add("hidden")
   document.getElementById("app").classList.remove("hidden")
   document.getElementById("userName").innerText = user.name
   document.getElementById("userName2").innerText = user.name
 
-  /* CARREGA CONTEÚDO */
   await loadContent()
-  renderDashboard()
-  setupNavigation()
+  aplicarRegrasDePlano(user)
+  renderDashboard(user)
+  setupNavigation(user)
   await carregarEscadaConstancia(user)
+  atualizarCentralNotificacoes(user, diasSemAcessar)
 }
+
+/* ---------------- REGRAS VISUAIS DE PLANO (TESTE VS ATIVO) ---------------- */
+
+function aplicarRegrasDePlano(user) {
+  const isTeste = user.status === "teste"
+
+  const bannerTeste = document.getElementById("bannerTesteStatus")
+  const avisoTreino = document.getElementById("avisoTreinoTeste")
+  const badgeCadeado = document.getElementById("badgeCadeadoAulas")
+  const cardAulasWrapper = document.getElementById("cardAulasExtrasWrapper")
+
+  if (isTeste) {
+    bannerTeste?.classList.remove("hidden")
+    avisoTreino?.classList.remove("hidden")
+    badgeCadeado?.classList.remove("hidden")
+    cardAulasWrapper?.classList.add("vip-locked-card")
+
+    if (user.data_expiracao) {
+      const diasRestantes = Math.max(0, Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24)))
+      const textoDias = document.getElementById("textoDiasRestantes")
+      if (textoDias) {
+        textoDias.innerText = `⏳ Teste grátis: restam ${diasRestantes} dia${diasRestantes === 1 ? "" : "s"}`
+      }
+    }
+
+    const descCasa = document.getElementById("descTreinoCasa")
+    const descAcad = document.getElementById("descTreinoAcademia")
+    if (descCasa) descCasa.innerText = "Playlist exclusiva de 30 treinos para fazer em casa"
+    if (descAcad) descAcad.innerText = "Ficha base completa para seus treinos na academia"
+  } else {
+    bannerTeste?.classList.add("hidden")
+    avisoTreino?.classList.add("hidden")
+    badgeCadeado?.classList.add("hidden")
+    cardAulasWrapper?.classList.remove("vip-locked-card")
+  }
+}
+
+/* ---------------- CENTRAL DE NOTIFICAÇÕES (SININHO INTERNO) ---------------- */
+
+let notificacoesAtuais = []
+
+function getNotifConcluidas(userId) {
+  try {
+    return JSON.parse(localStorage.getItem(`tmm_notif_${userId}`) || "[]")
+  } catch {
+    return []
+  }
+}
+
+function marcarNotifConcluida(userId, notifId) {
+  const lista = getNotifConcluidas(userId)
+  if (!lista.includes(notifId)) {
+    lista.push(notifId)
+    localStorage.setItem(`tmm_notif_${userId}`, JSON.stringify(lista))
+  }
+}
+
+function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
+  const concluidas = getNotifConcluidas(user.id)
+  const lista = []
+
+  if (diasSemAcessar >= 3) {
+    lista.push({
+      id: `sumico_${getDataHojeISO()}`,
+      titulo: `👀 Vi que você deu uma sumida (${diasSemAcessar} dias)!`,
+      desc: "Assista esse vídeo rápido para destravar ou chame o suporte.",
+      destaque: true,
+      acao: () => {
+        if (contentData["explication"]?.link) {
+          window.open(contentData["explication"].link, "_blank")
+        } else if (contentData["whatsapp"]?.link) {
+          window.open(contentData["whatsapp"].link, "_blank")
+        }
+      }
+    })
+  }
+
+  if (user.status === "teste" && user.data_expiracao) {
+    const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
+    if (diasRestantes <= 5) {
+      lista.push({
+        id: "reta_final_teste",
+        titulo: `⏳ Faltam ${Math.max(1, diasRestantes)} dias do seu teste!`,
+        desc: "Toque aqui para garantir a condição especial de aluno ativo.",
+        destaque: true,
+        acao: () => abrirWhatsappComercial()
+      })
+    }
+  }
+
+  const passosOnboarding = [
+    {
+      id: "passo_grupo",
+      titulo: "1) Entre no grupo de interação",
+      desc: "Receba motivação diária e interaja com a galera",
+      acao: () => {
+        if (contentData["incentive_group"]?.link) {
+          window.open(contentData["incentive_group"].link, "_blank")
+        }
+      }
+    },
+    {
+      id: "passo_treino",
+      titulo: "2) Acesse seu treino",
+      desc: "Veja seu treino de casa ou academia agora",
+      acao: () => showSectionGlobal?.("treinoSection")
+    },
+    {
+      id: "passo_dieta",
+      titulo: "3) Acesse sua dieta",
+      desc: "Escolha seu cardápio calculado pelo seu peso",
+      acao: () => showSectionGlobal?.("dietaSection")
+    },
+    {
+      id: "passo_diario",
+      titulo: "4) Preencha o diário",
+      desc: "Registre sua rotina e acumule pontos",
+      acao: () => {
+        if (contentData["diario"]?.link) {
+          window.open(contentData["diario"].link, "_blank")
+        }
+      }
+    },
+    {
+      id: "passo_escada",
+      titulo: "5) Acesse a Escada da Constância",
+      desc: "Marque seu primeiro degrau hoje",
+      acao: () => showSectionGlobal?.("escadaSection")
+    }
+  ]
+
+  passosOnboarding.forEach(p => {
+    lista.push({
+      ...p,
+      concluida: concluidas.includes(p.id)
+    })
+  })
+
+  notificacoesAtuais = lista
+
+  const pendentes = lista.filter(n => !n.concluida).length
+  const badge = document.getElementById("bellBadge")
+  const homeCount = document.getElementById("homeInboxCount")
+  const homeSub = document.getElementById("homeInboxSubtitle")
+
+  if (badge) {
+    badge.innerText = pendentes
+    if (pendentes > 0) badge.classList.remove("hidden")
+    else badge.classList.add("hidden")
+  }
+
+  if (homeCount) homeCount.innerText = pendentes > 0 ? pendentes : "✓"
+  if (homeSub) {
+    homeSub.innerText = pendentes > 0
+      ? `Você tem ${pendentes} passo${pendentes > 1 ? "s" : ""} pendente${pendentes > 1 ? "s" : ""} — toque para abrir`
+      : "Tudo concluído! Toque para rever o passo a passo"
+  }
+}
+
+function abrirModalNotificacoes() {
+  renderizarListaNotificacoes()
+  document.getElementById("modalNotificacoes")?.classList.remove("hidden")
+}
+
+function fecharModalNotificacoes() {
+  document.getElementById("modalNotificacoes")?.classList.add("hidden")
+}
+
+function renderizarListaNotificacoes() {
+  const container = document.getElementById("listaNotificacoesInternas")
+  if (!container) return
+
+  container.innerHTML = notificacoesAtuais.map((item, index) => `
+    <button class="notif-item ${item.concluida ? "done" : ""} ${item.destaque ? "alert-item" : ""}" onclick="executarNotificacao(${index})">
+      <div class="notif-item-text">
+        <strong>${item.titulo}</strong>
+        <small>${item.desc}</small>
+      </div>
+      <span class="notif-item-status">${item.concluida ? "✅" : "›"}</span>
+    </button>
+  `).join("")
+}
+
+function executarNotificacao(index) {
+  const item = notificacoesAtuais[index]
+  if (!item || !currentUser) return
+
+  marcarNotifConcluida(currentUser.id, item.id)
+  fecharModalNotificacoes()
+  item.acao()
+  atualizarCentralNotificacoes(currentUser, 0)
+}
+
+window.abrirModalNotificacoes = abrirModalNotificacoes
+window.fecharModalNotificacoes = fecharModalNotificacoes
+window.executarNotificacao = executarNotificacao
+
+function fecharModalVipLock() {
+  document.getElementById("modalVipLock")?.classList.add("hidden")
+}
+window.fecharModalVipLock = fecharModalVipLock
 
 /* ---------------- LOGOUT ---------------- */
 
@@ -137,7 +463,9 @@ async function loadContent() {
 
 /* ---------------- DASHBOARD ---------------- */
 
-function renderDashboard() {
+function renderDashboard(user) {
+  const isTeste = user?.status === "teste"
+
   const bind = (id, key) => {
     const el = document.getElementById(id)
     if (!el) return
@@ -151,35 +479,41 @@ function renderDashboard() {
     }
   }
 
-  /* ========================= */
   /* DIETA */
-  /* ========================= */
   bind("diet_60", "diet_60")
   bind("diet_90", "diet_90")
   bind("diet_120", "diet_120")
   bind("diet_plus", "diet_plus")
-
   bind("breakfast", "breakfast")
   bind("lunch", "lunch")
   bind("dessert", "dessert")
   bind("afternoon_snack", "afternoon_snack")
   bind("dinner", "dinner")
-
   bind("binge_eating", "binge_eating")
   bind("rotine", "rotine")
   bind("diet_help", "whatsapp")
 
-  /* ========================= */
   /* TREINO */
-  /* ========================= */
-  bind("home_workout", "home_workout")
-  bind("gym_workout", "gym_workout")
+  const homeWorkoutBtn = document.getElementById("home_workout")
+  if (homeWorkoutBtn) {
+    homeWorkoutBtn.onclick = () => {
+      const link = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
+      if (link) window.open(link, "_blank")
+    }
+  }
+
+  const gymWorkoutBtn = document.getElementById("gym_workout")
+  if (gymWorkoutBtn) {
+    gymWorkoutBtn.onclick = () => {
+      const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
+      if (link) window.open(link, "_blank")
+    }
+  }
+
   bind("quick_workouts", "quick_workouts")
   bind("workout_help", "whatsapp")
 
-  /* ========================= */
   /* DESAFIO */
-  /* ========================= */
   bind("explication", "explication")
   bind("incentive_group2", "incentive_group")
   bind("challenge", "challenge")
@@ -188,24 +522,18 @@ function renderDashboard() {
   bind("diario", "diario")
   bind("support2", "whatsapp")
 
-  /* ========================= */
   /* EXTRAS */
-  /* ========================= */
   bind("incentive_group", "incentive_group")
   bind("notice_group", "notice_group")
   bind("influencer", "influencer")
   bind("support", "whatsapp")
   bind("sac", "sac")
 
-  /* ========================= */
   /* ACESSO RÁPIDO DA HOME */
-  /* ========================= */
   bind("home_diario", "diario")
   bind("home_whatsapp", "whatsapp")
 
-  /* ========================= */
-  /* NOTIFICAÇÕES */
-  /* ========================= */
+  /* NOTIFICAÇÕES PUSH */
   const pushBtn = document.getElementById("enablePush")
   if (pushBtn) {
     pushBtn.onclick = enablePush
@@ -214,7 +542,9 @@ function renderDashboard() {
 
 /* ---------------- NAVEGAÇÃO ---------------- */
 
-function setupNavigation() {
+function setupNavigation(user) {
+  const isTeste = user?.status === "teste"
+
   const sections = [
     "homeSection",
     "dietaSection",
@@ -244,25 +574,20 @@ function setupNavigation() {
     })
   }
 
+  showSectionGlobal = showSection
+
   /* MENU PRINCIPAL */
-  document.getElementById("menu_dieta")?.addEventListener("click", () => {
-    showSection("dietaSection")
-  })
+  document.getElementById("menu_dieta")?.addEventListener("click", () => showSection("dietaSection"))
+  document.getElementById("menu_treino")?.addEventListener("click", () => showSection("treinoSection"))
+  document.getElementById("menu_desafio")?.addEventListener("click", () => showSection("desafioSection"))
+  document.getElementById("menu_extras")?.addEventListener("click", () => showSection("extrasSection"))
 
-  document.getElementById("menu_treino")?.addEventListener("click", () => {
-    showSection("treinoSection")
-  })
-
-  document.getElementById("menu_desafio")?.addEventListener("click", () => {
-    showSection("desafioSection")
-  })
-
-  document.getElementById("menu_extras")?.addEventListener("click", () => {
-    showSection("extrasSection")
-  })
-
-  /* AULAS EXTRAS (PLANILHA) */
+  /* AULAS EXTRAS (BLOQUEIA SE FOR TESTE) */
   document.getElementById("extra_classes")?.addEventListener("click", async () => {
+    if (isTeste) {
+      document.getElementById("modalVipLock")?.classList.remove("hidden")
+      return
+    }
     showSection("aulasBibliotecaSection")
     await carregarPlanilhaAulas()
     renderizarModalidades()
@@ -300,13 +625,8 @@ function setupNavigation() {
     renderizarBibliotecaExtras(e.target.value)
   })
 
-  document.getElementById("btn_abrir_escada")?.addEventListener("click", () => {
-    showSection("escadaSection")
-  })
-
-  document.getElementById("backFromEscada")?.addEventListener("click", () => {
-    showSection("extrasSection")
-  })
+  document.getElementById("btn_abrir_escada")?.addEventListener("click", () => showSection("escadaSection"))
+  document.getElementById("backFromEscada")?.addEventListener("click", () => showSection("extrasSection"))
 
   document.getElementById("btnToggleVideoEscada")?.addEventListener("click", () => {
     const box = document.getElementById("escadaVideoBox")
@@ -327,23 +647,11 @@ function setupNavigation() {
   })
 
   /* VOLTAR */
-  document.getElementById("backFromDieta")?.addEventListener("click", () => {
-    showSection("homeSection")
-  })
+  document.getElementById("backFromDieta")?.addEventListener("click", () => showSection("homeSection"))
+  document.getElementById("backFromTreino")?.addEventListener("click", () => showSection("homeSection"))
+  document.getElementById("backFromDesafio")?.addEventListener("click", () => showSection("homeSection"))
+  document.getElementById("backFromExtras")?.addEventListener("click", () => showSection("homeSection"))
 
-  document.getElementById("backFromTreino")?.addEventListener("click", () => {
-    showSection("homeSection")
-  })
-
-  document.getElementById("backFromDesafio")?.addEventListener("click", () => {
-    showSection("homeSection")
-  })
-
-  document.getElementById("backFromExtras")?.addEventListener("click", () => {
-    showSection("homeSection")
-  })
-
-  /* COMEÇA NA HOME */
   showSection("homeSection")
 }
 
@@ -365,13 +673,9 @@ async function syncNotifications(user) {
     }
 
     const notificationsEnabled = OneSignal.User.PushSubscription.optedIn
-
-    console.log("SYNC PLAYER:", playerId)
-    console.log("SYNC NOTIFICAÇÃO:", notificationsEnabled)
-
     if (!playerId) return
 
-    const { error } = await supabase
+    await supabase
       .from("user_devices")
       .upsert({
         user_id: user.id,
@@ -380,23 +684,14 @@ async function syncNotifications(user) {
         notifications_enabled: notificationsEnabled,
         updated_at: new Date()
       })
-
-    if (error) {
-      console.log("Erro sync:", error)
-    }
   } catch (err) {
     console.log("Erro sincronização:", err)
   }
 }
 
-/* ---------------- ATIVAR NOTIFICAÇÕES ---------------- */
-
 async function enablePush() {
   try {
-    console.log("BOTÃO CLICADO")
-
     const permission = await OneSignal.Notifications.requestPermission()
-    console.log("PERMISSÃO:", permission)
 
     if (permission === "denied" || Notification.permission === "denied") {
       showBlockedMessage()
@@ -406,22 +701,11 @@ async function enablePush() {
     setTimeout(async () => {
       const playerId = OneSignal.User.PushSubscription.id
       const notificationsEnabled = OneSignal.User.PushSubscription.optedIn
-
-      console.log("NOTIFICAÇÕES ATIVAS:", notificationsEnabled)
-      console.log("PLAYER ID:", playerId)
-
-      if (!playerId) {
-        console.log("Ainda não gerou playerId")
-        return
-      }
+      if (!playerId) return
 
       localStorage.setItem("onesignal_player_id", playerId)
-
       const user = JSON.parse(localStorage.getItem("user"))
-      if (!user) {
-        console.log("Usuário não encontrado")
-        return
-      }
+      if (!user) return
 
       const { error } = await supabase
         .from("user_devices")
@@ -433,33 +717,21 @@ async function enablePush() {
           updated_at: new Date()
         })
 
-      if (error) {
-        console.log("Erro Supabase:", error)
-        return
-      }
-
-      alert("INCENTIVO ATIVADO 🔔")
+      if (!error) alert("INCENTIVO ATIVADO 🔔")
     }, 1500)
   } catch (err) {
     console.error("Erro push:", err)
   }
 }
 
-/* ---------------- BLOQUEIO DE NOTIFICAÇÕES ---------------- */
-
 function showBlockedMessage() {
-  const msg = document.getElementById("pushBlockedMsg")
-  if (msg) {
-    msg.classList.remove("hidden")
-  }
+  document.getElementById("pushBlockedMsg")?.classList.remove("hidden")
 }
-
-/* ---------------- EXPOR FUNÇÕES PRO HTML ---------------- */
 
 window.login = login
 window.logout = logout
 
-/* ---------------- PLANILHA DE AULAS EXTRAS ---------------- */
+/* ---------------- PLANILHA DE AULAS EXTRAS (COM CACHE DE 6H) ---------------- */
 
 const PLANILHA_AULAS_CSV_URL = "https://docs.google.com/spreadsheets/d/1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo/gviz/tq?tqx=out:csv&sheet=BASE_APP"
 
@@ -476,6 +748,15 @@ let modalidadeSelecionada = null
 
 async function carregarPlanilhaAulas() {
   if (modalidadesData.length > 0) return
+
+  try {
+    const cache = JSON.parse(localStorage.getItem("cache_aulas_extras") || "null")
+    if (cache && Date.now() - cache.ts < 6 * 3600 * 1000 && cache.data?.length) {
+      modalidadesData = cache.data
+      return
+    }
+  } catch {}
+
   const container = document.getElementById("modalidadesContainer")
   container.innerHTML = `<p style="grid-column:1/-1; text-align:center;">Carregando aulas...</p>`
 
@@ -484,7 +765,7 @@ async function carregarPlanilhaAulas() {
     const csv = await res.text()
 
     if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
-      container.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:#dc2626;">A planilha ainda está restrita. Mude o compartilhamento para "Qualquer pessoa com o link".</p>`
+      container.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:#dc2626;">A planilha ainda está restrita.</p>`
       return
     }
 
@@ -496,10 +777,7 @@ async function carregarPlanilhaAulas() {
       l.some(cel => cel.toUpperCase() === "GLOBAL")
     )
 
-    if (linhaCabecalhoIdx === -1) {
-      container.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:#dc2626;">Não encontrei a coluna GLOBAL na aba BASE_APP.</p>`
-      return
-    }
+    if (linhaCabecalhoIdx === -1) return
 
     const cabecalho = linhas[linhaCabecalhoIdx]
     const resultado = []
@@ -525,9 +803,11 @@ async function carregarPlanilhaAulas() {
     }
 
     modalidadesData = resultado
+    try {
+      localStorage.setItem("cache_aulas_extras", JSON.stringify({ ts: Date.now(), data: resultado }))
+    } catch {}
   } catch (err) {
     console.error("Erro planilha:", err)
-    container.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:#dc2626;">Erro de conexão ao carregar aulas.</p>`
   }
 }
 
@@ -593,7 +873,7 @@ function renderizarListaAulas(filtro = "") {
 
 window.abrirModalidade = abrirModalidade
 
-/* ---------------- BIBLIOTECA DE CONTEÚDOS EXTRAS ---------------- */
+/* ---------------- BIBLIOTECA DE CONTEÚDOS EXTRAS (COM CACHE DE 6H) ---------------- */
 
 const PLANILHA_EXTRAS_CSV_URL = "https://docs.google.com/spreadsheets/d/1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo/gviz/tq?tqx=out:csv&sheet=BIBLIOTECA_EXTRAS"
 
@@ -601,6 +881,15 @@ let bibliotecaExtrasData = []
 
 async function carregarPlanilhaExtras() {
   if (bibliotecaExtrasData.length > 0) return
+
+  try {
+    const cache = JSON.parse(localStorage.getItem("cache_bib_extras") || "null")
+    if (cache && Date.now() - cache.ts < 6 * 3600 * 1000 && cache.data?.length) {
+      bibliotecaExtrasData = cache.data
+      return
+    }
+  } catch {}
+
   const container = document.getElementById("bibliotecaExtrasListaContainer")
   container.innerHTML = `<p style="text-align:center;">Carregando conteúdos...</p>`
 
@@ -608,10 +897,7 @@ async function carregarPlanilhaExtras() {
     const res = await fetch(PLANILHA_EXTRAS_CSV_URL)
     const csv = await res.text()
 
-    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
-      container.innerHTML = `<p style="text-align:center; color:#dc2626;">A planilha está restrita. Mude o compartilhamento para "Qualquer pessoa com o link".</p>`
-      return
-    }
+    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) return
 
     const linhas = csv.split(/\r?\n/).map(l =>
       l.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, "").trim())
@@ -627,9 +913,11 @@ async function carregarPlanilhaExtras() {
     }
 
     bibliotecaExtrasData = resultado
+    try {
+      localStorage.setItem("cache_bib_extras", JSON.stringify({ ts: Date.now(), data: resultado }))
+    } catch {}
   } catch (err) {
     console.error("Erro planilha extras:", err)
-    container.innerHTML = `<p style="text-align:center; color:#dc2626;">Erro ao carregar conteúdos.</p>`
   }
 }
 
@@ -759,7 +1047,6 @@ async function carregarEscadaConstancia(user) {
   let mudou = false
   let feedback = ""
 
-  // 1. Regra de 90 dias (3 meses estagnada -> desce 1 degrau)
   const diasNoNivel = calcularDiffDias(data.data_inicio_nivel, hojeStr)
   if (diasNoNivel >= 90 && data.nivel_atual > 1) {
     data.nivel_atual -= 1
@@ -772,7 +1059,6 @@ async function carregarEscadaConstancia(user) {
     mudou = true
   }
 
-  // 2. Fechamento do ciclo de 14 dias
   const diasNoCiclo = calcularDiffDias(data.data_inicio_ciclo, hojeStr)
   const infoNivel = ESCADA_NIVEIS[data.nivel_atual - 1]
   const bateuTreinos =
@@ -825,7 +1111,6 @@ function renderizarEscadaUI(feedback = "") {
   document.getElementById("escadaCicloInfo").innerText = `Dia ${diaAtualCiclo} de 14 • Restam ${diasRestantesCiclo} dias neste ciclo`
   document.getElementById("escadaBadgeNivel").innerText = `Degrau ${escadaEstado.nivel_atual}/6`
 
-  // 1. Desenha os 6 degraus gráficos
   const degrausContainer = document.getElementById("escadaDegrausVisual")
   degrausContainer.innerHTML = ESCADA_NIVEIS.map(item => {
     const isAtual = item.nivel === escadaEstado.nivel_atual
@@ -843,7 +1128,6 @@ function renderizarEscadaUI(feedback = "") {
     `
   }).join("")
 
-  // 2. Meta atual em super destaque
   document.getElementById("escadaMetaAtualTexto").innerText = infoNivel.metaTexto
 
   const faltamEl = document.getElementById("escadaFaltamTexto")
@@ -866,7 +1150,6 @@ function renderizarEscadaUI(feedback = "") {
   document.getElementById("escadaProgressoTexto").innerText = progTexto
   document.getElementById("escadaProxMetaTexto").innerHTML = `Próximo degrau: <strong>${infoNivel.proxMeta}</strong>`
 
-  // 3. Garante caixinhas limpas (ou preenche SOMENTE o que já foi salvo hoje)
   const registroHoje = (escadaEstado.historico_checkins || []).find(item => item.data === hojeStr)
   document.getElementById("chkCafe").checked = registroHoje ? Boolean(registroHoje.cafe) : false
   document.getElementById("chkAlmoco").checked = registroHoje ? Boolean(registroHoje.almoco) : false
@@ -877,7 +1160,6 @@ function renderizarEscadaUI(feedback = "") {
   const btnSalvar = document.getElementById("btnSalvarEscada")
   btnSalvar.innerText = registroHoje ? "ATUALIZAR CHECK-IN DE HOJE" : "SALVAR CHECK-IN DE HOJE"
 
-  // 4. Mapa de todos os 6 níveis
   const mapaContainer = document.getElementById("escadaMapaNiveis")
   if (mapaContainer) {
     mapaContainer.innerHTML = ESCADA_NIVEIS.map(item => {
@@ -902,7 +1184,6 @@ function renderizarEscadaUI(feedback = "") {
     }).join("")
   }
 
-  // 5. Histórico dos últimos 7 dias registrados
   const histContainer = document.getElementById("escadaHistoricoLista")
   if (histContainer) {
     const ultimos = [...(escadaEstado.historico_checkins || [])].reverse().slice(0, 7)
