@@ -118,55 +118,140 @@ window.addEventListener("DOMContentLoaded", () => {
     })
   }
 
+  /* ---------------- ALUNOS (COM STATUS TESTE / ATIVO / EXPIRADO + DUPLICADOS) ---------------- */
+
   window.showUsers = async () => {
     const { data, error } = await supabase
       .from("users")
       .select("*")
+      .order("created_at", { ascending: false })
 
     if (error) {
       alert("Erro ao carregar usuários")
       return
     }
 
+    const hoje = new Date()
+
+    const enriquecidos = data.map(u => {
+      let categoria = "ativo"
+      let badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">🟢 Ativo</span>`
+
+      if (u.status === "teste") {
+        const exp = u.data_expiracao ? new Date(u.data_expiracao) : null
+        if (exp && hoje > exp) {
+          categoria = "expirado"
+          badge = `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:12px;">🔴 Teste Expirado</span>`
+        } else {
+          categoria = "teste"
+          const dias = exp ? Math.max(0, Math.ceil((exp - hoje) / 86400000)) : 30
+          badge = `<span style="background:#d97706; padding:2px 8px; border-radius:6px; font-size:12px;">🧪 Teste (${dias}d rest.)</span>`
+        }
+      }
+
+      return { ...u, categoria, badge }
+    })
+
+    const totalAtivos = enriquecidos.filter(u => u.categoria === "ativo").length
+    const totalTestes = enriquecidos.filter(u => u.categoria === "teste").length
+    const totalExpirados = enriquecidos.filter(u => u.categoria === "expirado").length
+
     area.innerHTML = `
-      <h2>Adicionar novo</h2>
-      <input id="newName" placeholder="Nome" />
-      <input id="newPhone" placeholder="Senha" />
-      <button onclick="addUser()">Adicionar</button>
-     
-      <h2>Alunos</h2>
-      <input id="searchUser" placeholder="Buscar nome..." style="padding:5px; margin-bottom:10px;" />
-    
+      <h2>Adicionar novo (Ativo)</h2>
+      <input id="newName" placeholder="Nome" style="padding:6px;" />
+      <input id="newPhone" placeholder="Senha (4 dígitos)" style="padding:6px;" />
+      <button onclick="addUser()" style="padding:6px 12px;">Adicionar</button>
+
+      <div style="margin:18px 0; padding:10px; background:#132338; border-radius:8px; font-size:13px;">
+        🔗 <strong>Link de convite 30 dias grátis:</strong>
+        <code style="color:#4ade80;">https://borasemexer.vercel.app/?convite=vip30</code>
+      </div>
+
+      <h2>Alunos (${enriquecidos.length})</h2>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button onclick="filtrarCategoria('todos')">Todos (${enriquecidos.length})</button>
+        <button onclick="filtrarCategoria('ativo')">🟢 Ativos (${totalAtivos})</button>
+        <button onclick="filtrarCategoria('teste')">🧪 Em Teste (${totalTestes})</button>
+        <button onclick="filtrarCategoria('expirado')">🔴 Expirados (${totalExpirados})</button>
+      </div>
+
+      <input id="searchUser" placeholder="Buscar nome ou senha..." style="padding:8px; width:100%; max-width:400px; margin-bottom:14px;" />
+
       <div id="userList"></div>
     `
 
-    renderUsers(data)
+    let filtroCatAtual = "todos"
 
-    document.getElementById("searchUser").oninput = (e) => {
-      const term = e.target.value.toLowerCase()
-      const filtered = data.filter(u =>
-        u.name.toLowerCase().includes(term) ||
-        u.phone.includes(term)
-      )
-      renderUsers(filtered)
+    function atualizarLista() {
+      const term = (document.getElementById("searchUser").value || "").toLowerCase()
+      const filtered = enriquecidos.filter(u => {
+        const matchCat = filtroCatAtual === "todos" || u.categoria === filtroCatAtual
+        const matchText =
+          u.name.toLowerCase().includes(term) ||
+          String(u.phone).includes(term)
+        return matchCat && matchText
+      })
+      renderUsers(filtered, enriquecidos)
     }
+
+    window.filtrarCategoria = (cat) => {
+      filtroCatAtual = cat
+      atualizarLista()
+    }
+
+    document.getElementById("searchUser").oninput = atualizarLista
+    atualizarLista()
   }
 
-  function renderUsers(users) {
+  function renderUsers(users, todos = users) {
     const list = document.getElementById("userList")
     list.innerHTML = ""
 
     users.forEach(user => {
-      list.innerHTML += `
-        <div style="margin-bottom:10px;">
-          ${user.name} (${user.phone})
+      const qtdIguais = todos.filter(t =>
+        t.name.toLowerCase().trim() === user.name.toLowerCase().trim() &&
+        String(t.phone).trim() === String(user.phone).trim()
+      ).length
 
-          <button onclick="deleteUser('${user.id}')">
-            ❌
-          </button>
+      const alertaDuplicado = qtdIguais > 1
+        ? `<span style="background:#eab308; color:#000; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:bold; margin-left:6px;">⚠️ Duplicado</span>`
+        : ""
+
+      const btnAtivar = user.categoria !== "ativo"
+        ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:4px 9px; border-radius:6px; cursor:pointer; margin-left:6px;">✅ Ativar Plano</button>`
+        : ""
+
+      list.innerHTML += `
+        <div style="margin-bottom:10px; padding:10px; background:#132338; border-radius:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong>${user.name}</strong> (${user.phone})
+            ${user.badge}
+            ${alertaDuplicado}
+          </div>
+          <div>
+            ${btnAtivar}
+            <button onclick="deleteUser('${user.id}')" style="margin-left:6px; cursor:pointer;">
+              ❌
+            </button>
+          </div>
         </div>
       `
     })
+  }
+
+  window.ativarAluno = async (id) => {
+    const { error } = await supabase
+      .from("users")
+      .update({ status: "ativo", data_expiracao: null })
+      .eq("id", id)
+
+    if (!error) {
+      alert("Plano ativado! O aluno agora tem acesso completo.")
+      showUsers()
+    } else {
+      alert("Erro ao ativar aluno.")
+    }
   }
 
   window.addUser = async () => {
@@ -180,7 +265,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     const { error } = await supabase
       .from("users")
-      .insert([{ name, phone }])
+      .insert([{ name, phone, status: "ativo" }])
 
     if (!error) {
       alert("Adicionado!")
@@ -206,6 +291,8 @@ window.addEventListener("DOMContentLoaded", () => {
       alert("Erro ao remover")
     }
   }
+
+  /* ---------------- ACESSOS ---------------- */
 
   window.showAccess = async () => {
     const users = await supabase
@@ -272,9 +359,12 @@ window.addEventListener("DOMContentLoaded", () => {
         }
       }
 
+      const planoTag = user.status === "teste" ? "🧪 Teste 30d" : "💎 Plano Ativo"
+
       lista.push({
         nome: user.name,
         senha: user.phone,
+        planoTag,
         acessos: acessos.length,
         ultimo,
         status,
@@ -287,7 +377,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
       <input
         id="searchAccess"
-        placeholder="Buscar nome ou senha"
+        placeholder="Buscar nome, senha ou plano (teste/ativo)"
         style="padding:8px; width:100%; margin-bottom:20px;"
       />
 
@@ -301,7 +391,7 @@ window.addEventListener("DOMContentLoaded", () => {
       listaFinal.forEach(user => {
         div.innerHTML += `
           <div style="padding:12px; border-bottom:1px solid #333;">
-            <strong>${user.nome} (${user.senha})</strong>
+            <strong>${user.nome} (${user.senha})</strong> • <span>${user.planoTag}</span>
             <br>
             👀 ${user.acessos} acessos
             <br>
@@ -325,6 +415,7 @@ window.addEventListener("DOMContentLoaded", () => {
           return (
             u.nome.toLowerCase().includes(termo) ||
             String(u.senha).includes(termo) ||
+            u.planoTag.toLowerCase().includes(termo) ||
             u.status.toLowerCase().includes(termo) ||
             u.notificacao.toLowerCase().includes(termo)
           )
@@ -504,7 +595,6 @@ window.addEventListener("DOMContentLoaded", () => {
     location.reload()
   }
 
-  // auto login
   if (sessionStorage.getItem("admin") === "true") {
     enterAdmin()
   }
