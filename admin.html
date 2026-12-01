@@ -204,17 +204,18 @@ window.addEventListener("DOMContentLoaded", () => {
     atualizarLista()
   }
 
-  function renderUsers(users, todos = users) {
+ function renderUsers(users, todos = users) {
     const list = document.getElementById("userList")
-    list.innerHTML = ""
 
-    users.forEach(user => {
-      const qtdIguais = todos.filter(t =>
-        t.name.toLowerCase().trim() === user.name.toLowerCase().trim() &&
-        String(t.phone).trim() === String(user.phone).trim()
-      ).length
+    const contagemChaves = {}
+    todos.forEach(t => {
+      const chave = `${t.name.toLowerCase().trim()}|${String(t.phone).trim()}`
+      contagemChaves[chave] = (contagemChaves[chave] || 0) + 1
+    })
 
-      const alertaDuplicado = qtdIguais > 1
+    list.innerHTML = users.map(user => {
+      const chave = `${user.name.toLowerCase().trim()}|${String(user.phone).trim()}`
+      const alertaDuplicado = contagemChaves[chave] > 1
         ? `<span style="background:#eab308; color:#000; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:bold; margin-left:6px;">⚠️ Duplicado</span>`
         : ""
 
@@ -222,7 +223,7 @@ window.addEventListener("DOMContentLoaded", () => {
         ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:4px 9px; border-radius:6px; cursor:pointer; margin-left:6px;">✅ Ativar Plano</button>`
         : ""
 
-      list.innerHTML += `
+      return `
         <div style="margin-bottom:10px; padding:10px; background:#132338; border-radius:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div>
             <strong>${user.name}</strong> (${user.phone})
@@ -237,8 +238,9 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
       `
-    })
+    }).join("")
   }
+  
 
 window.ativarAluno = async (id) => {
     const { data, error } = await supabase
@@ -301,86 +303,71 @@ window.ativarAluno = async (id) => {
 
   /* ---------------- ACESSOS ---------------- */
 
-  window.showAccess = async () => {
-    const users = await supabase
-      .from("users")
-      .select("*")
+ window.showAccess = async () => {
+    area.innerHTML = `<h2>Acessos</h2><p>Carregando acessos...</p>`
 
-    const logs = await supabase
-      .from("access_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(5000)
+    const [usersRes, resumoRes, devicesRes] = await Promise.all([
+      supabase.from("users").select("id, name, phone, status"),
+      supabase.rpc("resumo_acessos_alunos"),
+      supabase.from("user_devices").select("user_id, notifications_enabled, status")
+    ])
 
-    const devices = await supabase
-      .from("user_devices")
-      .select("*")
-
-    if (users.error || logs.error || devices.error) {
+    if (usersRes.error || resumoRes.error || devicesRes.error) {
       alert("Erro ao carregar acessos")
       return
     }
 
-    const lista = []
+    const acessosMap = {}
+    ;(resumoRes.data || []).forEach(r => {
+      acessosMap[String(r.user_phone).trim()] = r
+    })
 
-    users.data.forEach(user => {
-      const device = devices.data.find(
-        d => String(d.user_id) === String(user.id)
-      )
+    const devicesMap = {}
+    ;(devicesRes.data || []).forEach(d => {
+      devicesMap[String(d.user_id)] = d
+    })
 
-      const acessos = logs.data.filter(
-        a => String(a.user_phone) === String(user.phone)
-      )
+    const agora = new Date()
 
-      let ultimo = null
+    const lista = (usersRes.data || []).map(user => {
+      const device = devicesMap[String(user.id)]
+      const infoAcesso = acessosMap[String(user.phone).trim()]
 
-      if (acessos.length) {
-        ultimo = acessos
-          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
-          .created_at
-      }
+      const totalAcessos = infoAcesso ? Number(infoAcesso.total_acessos) : 0
+      const ultimo = infoAcesso ? infoAcesso.ultimo_acesso : null
 
       let status = "⚫ Nunca entrou"
-
       if (ultimo) {
-        const dias = Math.floor((new Date() - new Date(ultimo)) / 86400000)
-
-        if (dias <= 7) {
-          status = "🟢 Ativo"
-        } else if (dias <= 30) {
-          status = "🟡 Sumido"
-        } else {
-          status = "🔴 Inativo"
-        }
+        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
+        if (dias <= 7) status = "🟢 Ativo"
+        else if (dias <= 30) status = "🟡 Sumido"
+        else status = "🔴 Inativo"
       }
 
       let notificacao = "⚪ Nunca configurou"
-
       if (device) {
-        if (device.notifications_enabled === true) {
+        if (device.notifications_enabled === true || device.status === "active") {
           notificacao = "🔔 Ativa"
         } else if (device.notifications_enabled === false) {
           notificacao = "🔕 Desativada"
-        } else if (device.status === "active") {
-          notificacao = "🔔 Ativa"
         }
       }
 
       const planoTag = user.status === "teste" ? "🧪 Teste 30d" : "💎 Plano Ativo"
 
-      lista.push({
+      return {
         nome: user.name,
         senha: user.phone,
         planoTag,
-        acessos: acessos.length,
+        acessos: totalAcessos,
         ultimo,
         status,
         notificacao
-      })
+      }
     })
 
     area.innerHTML = `
-      <h2>Acessos</h2>
+      <h2>Acessos (${lista.length})</h2>
 
       <input
         id="searchAccess"
@@ -393,40 +380,33 @@ window.ativarAluno = async (id) => {
 
     function render(listaFinal) {
       const div = document.getElementById("accessList")
-      div.innerHTML = ""
-
-      listaFinal.forEach(user => {
-        div.innerHTML += `
-          <div style="padding:12px; border-bottom:1px solid #333;">
-            <strong>${user.nome} (${user.senha})</strong> • <span>${user.planoTag}</span>
-            <br>
-            👀 ${user.acessos} acessos
-            <br>
-            🕒 ${user.ultimo ? new Date(user.ultimo).toLocaleString() : "Nunca"}
-            <br>
-            📌 ${user.status}
-            <br>
-            🔔 ${user.notificacao}
-          </div>
-        `
-      })
+      div.innerHTML = listaFinal.map(user => `
+        <div style="padding:12px; border-bottom:1px solid #333;">
+          <strong>${user.nome} (${user.senha})</strong> • <span>${user.planoTag}</span>
+          <br>
+          👀 ${user.acessos} acessos
+          <br>
+          🕒 ${user.ultimo ? new Date(user.ultimo).toLocaleString() : "Nunca"}
+          <br>
+          📌 ${user.status}
+          <br>
+          🔔 ${user.notificacao}
+        </div>
+      `).join("")
     }
 
     render(lista)
 
     document.getElementById("searchAccess").oninput = (e) => {
       const termo = e.target.value.toLowerCase()
-
       render(
-        lista.filter(u => {
-          return (
-            u.nome.toLowerCase().includes(termo) ||
-            String(u.senha).includes(termo) ||
-            u.planoTag.toLowerCase().includes(termo) ||
-            u.status.toLowerCase().includes(termo) ||
-            u.notificacao.toLowerCase().includes(termo)
-          )
-        })
+        lista.filter(u =>
+          u.nome.toLowerCase().includes(termo) ||
+          String(u.senha).includes(termo) ||
+          u.planoTag.toLowerCase().includes(termo) ||
+          u.status.toLowerCase().includes(termo) ||
+          u.notificacao.toLowerCase().includes(termo)
+        )
       )
     }
   }
