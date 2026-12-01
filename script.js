@@ -269,36 +269,44 @@ function aplicarRegrasDePlano(user) {
   }
 }
 
-/* ---------------- CENTRAL DE NOTIFICAÇÕES (SININHO INTERNO) ---------------- */
+/* ---------------- CENTRAL DE NOTIFICAÇÕES (SALVA NO USUÁRIO) ---------------- */
 
 let notificacoesAtuais = []
 
-function getNotifConcluidas(userId) {
-  try {
-    return JSON.parse(localStorage.getItem(`tmm_notif_${userId}`) || "[]")
-  } catch {
-    return []
-  }
+function getNotifConcluidas(user) {
+  if (!user || !Array.isArray(user.passos_concluidos)) return []
+  return user.passos_concluidos
 }
 
-function marcarNotifConcluida(userId, notifId) {
-  const lista = getNotifConcluidas(userId)
+async function marcarNotifConcluida(user, notifId) {
+  if (!user?.id) return
+  const lista = [...getNotifConcluidas(user)]
+
   if (!lista.includes(notifId)) {
     lista.push(notifId)
-    localStorage.setItem(`tmm_notif_${userId}`, JSON.stringify(lista))
+    user.passos_concluidos = lista
+    localStorage.setItem("user", JSON.stringify(user))
+
+    await supabase
+      .from("users")
+      .update({ passos_concluidos: lista })
+      .eq("id", user.id)
   }
 }
 
 function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
-  const concluidas = getNotifConcluidas(user.id)
+  const concluidas = getNotifConcluidas(user)
   const lista = []
 
-  if (diasSemAcessar >= 3) {
+  // 1. Notificação dinâmica de sumiço (3+ dias sem acessar)
+  const idSumicoHoje = `sumico_${getDataHojeISO()}`
+  if (diasSemAcessar >= 3 && !concluidas.includes(idSumicoHoje)) {
     lista.push({
-      id: `sumico_${getDataHojeISO()}`,
+      id: idSumicoHoje,
       titulo: `👀 Vi que você deu uma sumida (${diasSemAcessar} dias)!`,
       desc: "Assista esse vídeo rápido para destravar ou chame o suporte.",
       destaque: true,
+      concluida: false,
       acao: () => {
         if (contentData["explication"]?.link) {
           window.open(contentData["explication"].link, "_blank")
@@ -309,6 +317,7 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     })
   }
 
+  // 2. Aviso nos últimos 5 dias do teste
   if (user.status === "teste" && user.data_expiracao) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
@@ -317,11 +326,13 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
         titulo: `⏳ Faltam ${Math.max(1, diasRestantes)} dias do seu teste!`,
         desc: "Toque aqui para garantir a condição especial de aluno ativo.",
         destaque: true,
+        concluida: concluidas.includes("reta_final_teste"),
         acao: () => abrirWhatsappComercial()
       })
     }
   }
 
+  // 3. Passo a passo inicial
   const passosOnboarding = [
     {
       id: "passo_grupo",
@@ -415,11 +426,11 @@ function renderizarListaNotificacoes() {
   `).join("")
 }
 
-function executarNotificacao(index) {
+async function executarNotificacao(index) {
   const item = notificacoesAtuais[index]
   if (!item || !currentUser) return
 
-  marcarNotifConcluida(currentUser.id, item.id)
+  await marcarNotifConcluida(currentUser, item.id)
   fecharModalNotificacoes()
   item.acao()
   atualizarCentralNotificacoes(currentUser, 0)
