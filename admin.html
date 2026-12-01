@@ -240,18 +240,25 @@ window.addEventListener("DOMContentLoaded", () => {
     })
   }
 
-  window.ativarAluno = async (id) => {
-    const { error } = await supabase
+window.ativarAluno = async (id) => {
+    const { data, error } = await supabase
       .from("users")
       .update({ status: "ativo", data_expiracao: null })
       .eq("id", id)
+      .select()
 
-    if (!error) {
-      alert("Plano ativado! O aluno agora tem acesso completo.")
-      showUsers()
-    } else {
-      alert("Erro ao ativar aluno.")
+    if (error) {
+      alert("Erro ao ativar aluno: " + error.message)
+      return
     }
+
+    if (!data || data.length === 0) {
+      alert("⚠️ O Supabase bloqueou a atualização (verifique a policy de UPDATE na tabela users).")
+      return
+    }
+
+    alert("✅ Plano ativado! O aluno agora tem acesso completo.")
+    showUsers()
   }
 
   window.addUser = async () => {
