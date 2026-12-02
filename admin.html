@@ -2,13 +2,15 @@
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin - Tô Me Mexendo</title>
 </head>
+
 
 <body style="font-family: Arial; background:#0b1623; color:white;">
 
 <!-- LOGIN -->
-<div id="loginBox" style="padding:40px; max-width:400px; margin:auto;">
+<div id="loginBox" style="padding:24px; max-width:400px; margin:auto;">
   <h2>Login Admin</h2>
 
   <form id="adminForm">
@@ -26,7 +28,8 @@
 </div>
 
 <!-- PAINEL -->
-<div id="adminPanel" style="display:none; padding:40px;">
+<div id="adminPanel" style="display:none; padding:16px; max-width:600px; margin:auto;">
+
   <h1>Painel Admin</h1>
 
   <button onclick="logout()" style="margin-bottom:20px;">
@@ -223,21 +226,23 @@ window.addEventListener("DOMContentLoaded", () => {
         ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:4px 9px; border-radius:6px; cursor:pointer; margin-left:6px;">✅ Ativar Plano</button>`
         : ""
 
-      return `
-        <div style="margin-bottom:10px; padding:10px; background:#132338; border-radius:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-          <div>
-            <strong>${user.name}</strong> (${user.phone})
+            return `
+        <div style="margin-bottom:10px; padding:12px; background:#132338; border-radius:10px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong style="font-size:15px;">${user.name}</strong>
+            <span style="color:#94a3b8; font-size:13px;">(${user.phone})</span>
             ${user.badge}
             ${alertaDuplicado}
           </div>
-          <div>
+          <div style="display:flex; align-items:center; gap:8px;">
             ${btnAtivar}
-            <button onclick="deleteUser('${user.id}')" style="margin-left:6px; cursor:pointer;">
-              ❌
+            <button onclick="deleteUser('${user.id}')" style="background:#334155; color:white; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">
+              ❌ Remover
             </button>
           </div>
         </div>
       `
+
     }).join("")
   }
   
