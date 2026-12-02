@@ -308,7 +308,7 @@ window.ativarAluno = async (id) => {
 
   /* ---------------- ACESSOS ---------------- */
 
- window.showAccess = async () => {
+  window.showAccess = async () => {
     area.innerHTML = `<h2>Acessos</h2><p>Carregando acessos...</p>`
 
     const [usersRes, resumoRes, devicesRes] = await Promise.all([
@@ -341,12 +341,21 @@ window.ativarAluno = async (id) => {
       const totalAcessos = infoAcesso ? Number(infoAcesso.total_acessos) : 0
       const ultimo = infoAcesso ? infoAcesso.ultimo_acesso : null
 
+      let categoriaAcesso = "nunca"
       let status = "⚫ Nunca entrou"
+
       if (ultimo) {
         const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
-        if (dias <= 7) status = "🟢 Ativo"
-        else if (dias <= 30) status = "🟡 Sumido"
-        else status = "🔴 Inativo"
+        if (dias <= 7) {
+          categoriaAcesso = "ativo"
+          status = "🟢 Ativo"
+        } else if (dias <= 30) {
+          categoriaAcesso = "sumido"
+          status = "🟡 Sumido"
+        } else {
+          categoriaAcesso = "inativo"
+          status = "🔴 Inativo"
+        }
       }
 
       let notificacao = "⚪ Nunca configurou"
@@ -366,26 +375,55 @@ window.ativarAluno = async (id) => {
         planoTag,
         acessos: totalAcessos,
         ultimo,
+        categoriaAcesso,
         status,
         notificacao
       }
     })
 
+    const totalAtivos = lista.filter(u => u.categoriaAcesso === "ativo").length
+    const totalSumidos = lista.filter(u => u.categoriaAcesso === "sumido").length
+    const totalInativos = lista.filter(u => u.categoriaAcesso === "inativo").length
+    const totalNunca = lista.filter(u => u.categoriaAcesso === "nunca").length
+
     area.innerHTML = `
       <h2>Acessos (${lista.length})</h2>
 
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button onclick="filtrarAcessos('todos')">Todos (${lista.length})</button>
+        <button onclick="filtrarAcessos('ativo')">🟢 Ativos (${totalAtivos})</button>
+        <button onclick="filtrarAcessos('sumido')">🟡 Sumidos (${totalSumidos})</button>
+        <button onclick="filtrarAcessos('inativo')">🔴 Inativos (${totalInativos})</button>
+        <button onclick="filtrarAcessos('nunca')">⚫ Nunca entrou (${totalNunca})</button>
+      </div>
+
       <input
         id="searchAccess"
-        placeholder="Buscar nome, senha ou plano (teste/ativo)"
-        style="padding:8px; width:100%; margin-bottom:20px;"
+        placeholder="Buscar nome, senha ou plano (teste/ativo)..."
+        style="padding:8px; width:100%; max-width:400px; margin-bottom:16px;"
       />
 
       <div id="accessList"></div>
     `
 
-    function render(listaFinal) {
+    let filtroAcessoAtual = "todos"
+
+    function atualizarAcessos() {
+      const termo = (document.getElementById("searchAccess").value || "").toLowerCase()
       const div = document.getElementById("accessList")
-      div.innerHTML = listaFinal.map(user => `
+
+      const filtrados = lista.filter(u => {
+        const matchCat = filtroAcessoAtual === "todos" || u.categoriaAcesso === filtroAcessoAtual
+        const matchText =
+          u.nome.toLowerCase().includes(termo) ||
+          String(u.senha).includes(termo) ||
+          u.planoTag.toLowerCase().includes(termo) ||
+          u.status.toLowerCase().includes(termo) ||
+          u.notificacao.toLowerCase().includes(termo)
+        return matchCat && matchText
+      })
+
+      div.innerHTML = filtrados.map(user => `
         <div style="padding:12px; border-bottom:1px solid #333;">
           <strong>${user.nome} (${user.senha})</strong> • <span>${user.planoTag}</span>
           <br>
@@ -400,20 +438,13 @@ window.ativarAluno = async (id) => {
       `).join("")
     }
 
-    render(lista)
-
-    document.getElementById("searchAccess").oninput = (e) => {
-      const termo = e.target.value.toLowerCase()
-      render(
-        lista.filter(u =>
-          u.nome.toLowerCase().includes(termo) ||
-          String(u.senha).includes(termo) ||
-          u.planoTag.toLowerCase().includes(termo) ||
-          u.status.toLowerCase().includes(termo) ||
-          u.notificacao.toLowerCase().includes(termo)
-        )
-      )
+    window.filtrarAcessos = (cat) => {
+      filtroAcessoAtual = cat
+      atualizarAcessos()
     }
+
+    document.getElementById("searchAccess").oninput = atualizarAcessos
+    atualizarAcessos()
   }
 
   /* ---------------- ESCADA DA CONSTÂNCIA NO ADMIN ---------------- */
