@@ -1015,8 +1015,8 @@ async function atualizarRotinaUI() {
         "2 REF/DIA",
         "3 REF/DIA",
         "4 REF/DIA",
-        "4 REF + 1 TREINO",
-        "4 REF/DIA + 2 TREINOS/SEM (OBJETIVO)"
+        "4 REF + <br>1 TREINO",
+        "4 REF/DIA + 2 TREINOS /SEM <br>(OBJETIVO)"
       ]
 
       stepsEl.innerHTML = rotulosCurtos.map((label, i) => {
