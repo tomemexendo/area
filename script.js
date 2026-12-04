@@ -971,6 +971,15 @@ async function salvarPerfilRotina(user) {
   atualizarRotinaUI()
 }
 
+function toggleOpcaoRefeicao(refIdx, opIdx) {
+  const body = document.getElementById(`op-body-${refIdx}-${opIdx}`)
+  const card = document.getElementById(`op-card-${refIdx}-${opIdx}`)
+  if (!body || !card) return
+  body.classList.toggle("hidden")
+  card.classList.toggle("open")
+}
+window.toggleOpcaoRefeicao = toggleOpcaoRefeicao
+
 async function atualizarRotinaUI() {
   atualizarBoxCaloriasRotina()
 
@@ -1047,7 +1056,6 @@ async function atualizarRotinaUI() {
     treinoSugEl.innerText = `Sugestão (${rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"}): ${treinoHorario}`
   }
 
-  // Busca as quantidades reais da planilha conforme o peso (padrão 1700 kcal se ainda não preencheu)
   const kcalAlvo = calcKcal ? calcKcal.kcal : 1700
   const dadosCardapio = await carregarCardapioKcal(kcalAlvo)
 
@@ -1113,13 +1121,22 @@ async function atualizarRotinaUI() {
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
 
+      // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
       const opcoesHtml = (blocoPlanilha?.opcoes?.length)
-        ? blocoPlanilha.opcoes.map(op => `
-            <div class="meal-option-box">
-              <strong>${op.opcao}: ${op.descricao}</strong>
-              <div style="margin-top:4px; color:#334155; white-space:pre-line; font-size:12px; line-height:1.4;">${op.quantidades}</div>
-            </div>
-          `).join("")
+        ? blocoPlanilha.opcoes.map((op, opIdx) => {
+            const isPrimeira = opIdx === 0
+            return `
+              <div id="op-card-${idx}-${opIdx}" class="meal-option-acc ${isPrimeira ? "open" : ""}">
+                <button type="button" class="meal-option-header" onclick="toggleOpcaoRefeicao(${idx}, ${opIdx})">
+                  <span><strong>${op.opcao}:</strong> ${op.descricao}</span>
+                  <span class="op-chevron">▾</span>
+                </button>
+                <div id="op-body-${idx}-${opIdx}" class="meal-option-body ${isPrimeira ? "" : "hidden"}">
+                  <div style="color:#334155; white-space:pre-line; font-size:12px; line-height:1.45;">${op.quantidades}</div>
+                </div>
+              </div>
+            `
+          }).join("")
         : `<div class="meal-option-box"><strong>Cardápio:</strong> Abra a tabela completa abaixo para ver as quantidades.</div>`
 
       const checkControls = temCheckEscada
@@ -1154,12 +1171,15 @@ async function atualizarRotinaUI() {
           <div id="meal-body-${idx}" class="meal-acc-content hidden">
             ${opcoesHtml}
 
-            <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
-              🔄 Monte sua própria refeição (ver substitutos) ▾
-            </button>
-            <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
-              ${ref.substitutos}
-              ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
+            <!-- SLOT RESERVADO APÓS A OPÇÃO 3 PARA O MATERIAL DE MONTAR SUA REFEIÇÃO -->
+            <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
+              <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
+                🔄 Monte sua própria refeição (ver substitutos) ▾
+              </button>
+              <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
+                ${ref.substitutos}
+                ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
+              </div>
             </div>
 
             ${checkControls}
@@ -1171,6 +1191,7 @@ async function atualizarRotinaUI() {
 
   const treinou = Boolean(regHoje.treino)
   document.getElementById("btnTreinoFeitoSim")?.classList.toggle("active", treinou)
+  document.getElementById("btnPlaylistTreinoSim")?.classList.toggle("active", treinou)
 }
 
 function toggleRotinaAcc(bodyId) {
@@ -1186,14 +1207,13 @@ function selecionarLocalTreinoRotina(local) {
   document.getElementById("painelRotinaAcademia")?.classList.toggle("hidden", local !== "academia")
 
   if (local === "academia") {
-    carregarFichaAcademia("TREINO A")
+    carregarFichaAcademia()
   }
 }
 window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
 
 /* =========================================================
    TREINOS EM CASA (ABAS TREINOS_SEMANA E TREINOS_5MIN)
-   Colunas esperadas: DIA | TITULO | LINK
 ========================================================= */
 
 const PLANILHA_TREINOS_CASA_ID = "1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo"
@@ -1226,10 +1246,8 @@ async function carregarTreinosCasaAba(nomeAba) {
       const col1 = linhas[i][1] || ""
       const col2 = linhas[i][2] || ""
 
-      // Ignora linha de cabeçalho caso exista
       if (normalizeText(col0) === "dia" && normalizeText(col2).includes("link")) continue
 
-      // Suporta 3 colunas (DIA | TITULO | LINK) ou 2 colunas (TITULO | LINK)
       const link = col2.startsWith("http") ? col2 : (col1.startsWith("http") ? col1 : "")
       if (!link) continue
 
@@ -1293,6 +1311,11 @@ async function abrirPlaylistCasaRotina(tipo) {
   if (!Object.keys(contentData).length) {
     await loadContent()
   }
+
+  // Sincroniza estado visual do botão "Fiz o treino" na playlist
+  const hojeStr = getDataHojeISO()
+  const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
+  document.getElementById("btnPlaylistTreinoSim")?.classList.toggle("active", Boolean(regHoje.treino))
 
   const isTeste = currentUser?.status === "teste"
   const linkFallback = tipo === "completo"
@@ -1373,8 +1396,9 @@ window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
    FICHA DE ACADEMIA INTERATIVA (LÊ ABAS + LINKS DE VÍDEO)
 ========================================================= */
 
-const ACADEMIA_PUBHTML_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
+const ACADEMIA_PUBHTML_DEFAULT = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
 let academiaAbasCache = null
+let academiaUrlCache = ""
 
 function limparUrlGoogleRedirect(href = "") {
   if (!href) return ""
@@ -1404,44 +1428,78 @@ function extrairTextoCelula(td) {
     .join("\n")
 }
 
-async function parsearPlanilhaAcademiaPubHtml() {
-  if (academiaAbasCache) return academiaAbasCache
+function obterUrlAcademiaPubHtml() {
+  const isTeste = currentUser?.status === "teste"
+  const raw = isTeste
+    ? LINK_TREINO_ACADEMIA_TESTE
+    : (contentData["gym_workout"]?.link || ACADEMIA_PUBHTML_DEFAULT)
 
+  // Se for link /pubhtml usa direto; se for /edit ou /view com ID, converte para /pubhtml
+  if (raw.includes("/pubhtml")) return raw.split("?")[0]
+  const matchId = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)
+  if (matchId && !raw.includes("/d/e/")) {
+    return `https://docs.google.com/spreadsheets/d/${matchId[1]}/pubhtml`
+  }
+  return ACADEMIA_PUBHTML_DEFAULT
+}
+
+async function parsearPlanilhaAcademiaPubHtml() {
+  const url = obterUrlAcademiaPubHtml()
+  if (academiaAbasCache && academiaUrlCache === url) return academiaAbasCache
+
+  const cacheKey = "cache_ficha_academia_v2"
   try {
-    const saved = JSON.parse(localStorage.getItem("cache_ficha_academia_v1") || "null")
-    if (saved && Date.now() - saved.ts < 6 * 3600 * 1000 && saved.data) {
+    const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
+    if (saved && saved.url === url && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data) {
       academiaAbasCache = saved.data
+      academiaUrlCache = url
       return academiaAbasCache
     }
   } catch {}
 
-  const res = await fetch(ACADEMIA_PUBHTML_URL)
+  const res = await fetch(url)
   const html = await res.text()
   const doc = new DOMParser().parseFromString(html, "text/html")
 
-  const menuItens = Array.from(doc.querySelectorAll("#sheet-menu li"))
   const abasMap = {}
+  const menuItens = Array.from(doc.querySelectorAll("#sheet-menu li"))
 
-  menuItens.forEach(li => {
-    const nomeAba = li.textContent.trim().toUpperCase()
-    const sheetId = li.id.replace("sheet-button-", "")
-    const container = doc.getElementById(sheetId)
-    if (!container) return
+  if (menuItens.length > 0) {
+    menuItens.forEach(li => {
+      const nomeAba = li.textContent.trim()
+      const sheetId = li.id.replace("sheet-button-", "")
+      const container = doc.getElementById(sheetId)
+      if (!container) return
 
-    const rows = Array.from(container.querySelectorAll("table.waffle tbody tr")).map(tr => {
-      const cells = Array.from(tr.querySelectorAll("td"))
-      return cells.map(td => ({
-        text: extrairTextoCelula(td),
-        links: extrairLinksCelula(td)
-      }))
+      const rows = Array.from(container.querySelectorAll("table.waffle tbody tr")).map(tr => {
+        const cells = Array.from(tr.querySelectorAll("td"))
+        return cells.map(td => ({
+          text: extrairTextoCelula(td),
+          links: extrairLinksCelula(td)
+        }))
+      })
+
+      abasMap[nomeAba] = rows
     })
-
-    abasMap[nomeAba] = rows
-  })
+  } else {
+    // Fallback caso a planilha publicada tenha apenas 1 aba sem #sheet-menu
+    const tables = Array.from(doc.querySelectorAll("table.waffle"))
+    tables.forEach((tbl, idx) => {
+      const rows = Array.from(tbl.querySelectorAll("tbody tr")).map(tr => {
+        const cells = Array.from(tr.querySelectorAll("td"))
+        return cells.map(td => ({
+          text: extrairTextoCelula(td),
+          links: extrairLinksCelula(td)
+        }))
+      })
+      abasMap[idx === 0 ? "TREINO A" : `TREINO ${String.fromCharCode(65 + idx)}`] = rows
+    })
+  }
 
   academiaAbasCache = abasMap
+  academiaUrlCache = url
   try {
-    localStorage.setItem("cache_ficha_academia_v1", JSON.stringify({ ts: Date.now(), data: abasMap }))
+    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), url, data: abasMap }))
   } catch {}
 
   return abasMap
@@ -1466,7 +1524,7 @@ function estruturarTreinoAcademia(rows = []) {
       mesTitulo = textos[0]
     } else if (/^TREINO [A-Z]/i.test(textos[0] || "")) {
       treinoTitulo = textos[0].replace(/\n/g, " — ")
-    } else if (linhaJoin.toUpperCase().includes("CADÊNCIA")) {
+    } else if (linhaJoin.toUpperCase().includes("CADÊNCIA") || linhaJoin.toUpperCase().includes("CADENCIA")) {
       const prox = rows[i + 1] || []
       const proxTextos = prox.map(c => c.text).filter(Boolean)
       cadencia = proxTextos[0] || ""
@@ -1540,22 +1598,47 @@ function selecionarAbaAcademia(nomeAba, btnEl) {
 }
 window.selecionarAbaAcademia = selecionarAbaAcademia
 
-async function carregarFichaAcademia(nomeAba = "TREINO A") {
+async function carregarFichaAcademia(nomeAbaSolicitada = "") {
   const container = document.getElementById("fichaAcademiaContainer")
+  const tabsRow = document.getElementById("acadTabsContainer")
   if (!container) return
 
-  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${nomeAba}...</p>`
+  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ficha de academia...</p>`
 
   try {
     const abas = await parsearPlanilhaAcademiaPubHtml()
-    const rows = abas[nomeAba]
+    const nomesReais = Object.keys(abas)
 
-    if (!rows || !rows.length) {
-      container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Aba não encontrada. Toque no botão abaixo para abrir a planilha completa.</p>`
+    if (!nomesReais.length) {
+      container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível ler as abas. Toque no botão abaixo para abrir a planilha.</p>`
       return
     }
 
-    if (nomeAba === "EXPLICAÇÕES") {
+    // Encontra a aba correspondente ignorando maiúsculas/acentos/espaços
+    let abaAlvo = nomesReais[0]
+    if (nomeAbaSolicitada) {
+      const encontrada = nomesReais.find(n => normalizeText(n) === normalizeText(nomeAbaSolicitada))
+      if (encontrada) abaAlvo = encontrada
+    }
+
+    // Monta os botões dinamicamente conforme os nomes reais das abas da planilha
+    if (tabsRow) {
+      tabsRow.style.gridTemplateColumns = `repeat(${Math.min(nomesReais.length, 4)}, 1fr)`
+      tabsRow.innerHTML = nomesReais.map(nome => {
+        const isAtiva = normalizeText(nome) === normalizeText(abaAlvo)
+        const nomeLimpo = nome.replace(/\s+/g, " ").trim()
+        const nomeEsc = nome.replace(/'/g, "\\'")
+        return `
+          <button type="button" class="acad-tab-btn ${isAtiva ? "active" : ""}" onclick="selecionarAbaAcademia('${nomeEsc}', this)">
+            ${nomeLimpo}
+          </button>
+        `
+      }).join("")
+    }
+
+    const rows = abas[abaAlvo]
+
+    if (normalizeText(abaAlvo).includes("explicac")) {
       const paragrafos = rows
         .map(r => r.map(c => c.text).filter(Boolean)[0])
         .filter(Boolean)
@@ -1572,7 +1655,7 @@ async function carregarFichaAcademia(nomeAba = "TREINO A") {
     const headerHtml = `
       <div class="acad-header-card">
         <small>${treino.mesTitulo}</small>
-        <h4>${treino.treinoTitulo || nomeAba}</h4>
+        <h4>${treino.treinoTitulo || abaAlvo}</h4>
         <div class="acad-meta-grid">
           <div>
             <strong>Cadência</strong>
