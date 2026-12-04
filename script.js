@@ -753,6 +753,143 @@ function calcularCaloriasPorPeso(peso) {
   return { kcal: 2300, faixa: "Mais de 120kg", contentKey: "diet_plus" }
 }
 
+const PLANILHA_CARDAPIOS_ID = "1l_WiV62HxMvANDJHYQ31A-OBvrl_PC36wBVmIk3PWIk"
+let cardapiosCachePorKcal = {}
+
+function parseCSVLine(line) {
+  const result = []
+  let cur = ""
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(cur.trim())
+      cur = ""
+    } else {
+      cur += ch
+    }
+  }
+  result.push(cur.trim())
+  return result
+}
+
+function parseCSVCompleto(csvText) {
+  const rows = []
+  let curRow = []
+  let curCell = ""
+  let inQuotes = false
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i]
+    if (ch === '"') {
+      if (inQuotes && csvText[i + 1] === '"') {
+        curCell += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === "," && !inQuotes) {
+      curRow.push(curCell.trim())
+      curCell = ""
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && csvText[i + 1] === "\n") i++
+      curRow.push(curCell.trim())
+      if (curRow.some(c => c !== "")) rows.push(curRow)
+      curRow = []
+      curCell = ""
+    } else {
+      curCell += ch
+    }
+  }
+  if (curCell || curRow.length) {
+    curRow.push(curCell.trim())
+    if (curRow.some(c => c !== "")) rows.push(curRow)
+  }
+  return rows
+}
+
+function identificarChaveRefeicaoPlanilha(textoRefeicao = "") {
+  const norm = normalizeText(textoRefeicao)
+  if (norm.includes("cafe")) return "cafe"
+  if (norm.includes("almoco")) return "almoco"
+  if (norm.includes("sobremesa")) return "sobremesa"
+  if (norm.includes("lanche")) return "lanche"
+  if (norm.includes("jantar") || norm.includes("ceia")) return "jantar"
+  return null
+}
+
+async function carregarCardapioKcal(kcal) {
+  if (!kcal) return null
+  if (cardapiosCachePorKcal[kcal]) return cardapiosCachePorKcal[kcal]
+
+  const cacheKey = `cache_cardapio_${kcal}`
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
+    if (saved && Date.now() - saved.ts < 6 * 3600 * 1000 && saved.data) {
+      cardapiosCachePorKcal[kcal] = saved.data
+      return saved.data
+    }
+  } catch {}
+
+  const abaNome = encodeURIComponent(`${kcal} kcal`)
+  const url = `https://docs.google.com/spreadsheets/d/${PLANILHA_CARDAPIOS_ID}/gviz/tq?tqx=out:csv&sheet=${abaNome}`
+
+  try {
+    const res = await fetch(url)
+    const csv = await res.text()
+    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
+      return null
+    }
+
+    const linhas = parseCSVCompleto(csv)
+    const agrupado = {
+      cafe: { kcalInfo: "", opcoes: [] },
+      almoco: { kcalInfo: "", opcoes: [] },
+      sobremesa: { kcalInfo: "", opcoes: [] },
+      lanche: { kcalInfo: "", opcoes: [] },
+      jantar: { kcalInfo: "", opcoes: [] }
+    }
+
+    linhas.forEach(cols => {
+      const refCol = cols[0] || ""
+      const opcaoCol = cols[1] || ""
+      const descCol = cols[2] || ""
+      const qtdCol = cols[3] || ""
+
+      const chave = identificarChaveRefeicaoPlanilha(refCol)
+      if (!chave || !opcaoCol.toLowerCase().includes("op")) return
+
+      const kcalMatch = refCol.match(/\(([^)]+)\)/)
+      if (kcalMatch && !agrupado[chave].kcalInfo) {
+        agrupado[chave].kcalInfo = kcalMatch[1]
+      }
+
+      agrupado[chave].opcoes.push({
+        opcao: opcaoCol,
+        descricao: descCol,
+        quantidades: qtdCol
+      })
+    })
+
+    cardapiosCachePorKcal[kcal] = agrupado
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: agrupado }))
+    } catch {}
+
+    return agrupado
+  } catch (err) {
+    console.error("Erro ao carregar cardápio:", err)
+    return null
+  }
+}
+
 function inicializarRotinaNaPratica(user) {
   if (!user) return
 
@@ -846,10 +983,12 @@ async function salvarPerfilRotina(user) {
   atualizarRotinaUI()
 }
 
-function atualizarRotinaUI() {
+async function atualizarRotinaUI() {
   atualizarBoxCaloriasRotina()
 
   const horaAcordar = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
+  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
+  const calcKcal = calcularCaloriasPorPeso(pesoVal)
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
 
@@ -920,18 +1059,25 @@ function atualizarRotinaUI() {
     treinoSugEl.innerText = `Sugestão (${rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"}): ${treinoHorario}`
   }
 
-  const refeicoes = [
+  // Busca as quantidades reais da planilha conforme o peso (padrão 1700 kcal se ainda não preencheu)
+  const kcalAlvo = calcKcal ? calcKcal.kcal : 1700
+  const dadosCardapio = await carregarCardapioKcal(kcalAlvo)
+
+  const avisoPesoHtml = !calcKcal
+    ? `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 10px; border-radius:10px; font-size:11.5px; margin-bottom:10px;">
+        ⚠️ Exibindo porções base de <strong>1700 kcal</strong>. Informe seu <strong>peso atual</strong> acima para calcular as quantidades exatas para você!
+       </div>`
+    : `<div style="background:#dcfce7; border:1px solid #22c55e; color:#166534; padding:8px 10px; border-radius:10px; font-size:11.5px; margin-bottom:10px;">
+        ✅ Porções calculadas para o seu cardápio de <strong>${kcalAlvo} kcal/dia</strong> (${calcKcal.faixa})
+       </div>`
+
+  const refeicoesBase = [
     {
       chave: "cafe",
       nome: "☕ Café da Manhã",
       horario: `Entre ${horaAcordar} e ${cafeFim}`,
       feito: Boolean(regHoje.cafe),
       linkKey: "breakfast",
-      opcoes: [
-        "Opção 1: Pão + Ovos mexidos + Fruta (conforme seu cardápio)",
-        "Opção 2: Tapioca ou Cuscuz + Queijo/Frango + Café",
-        "Opção 3: Iogurte natural + Aveia + Fruta picada"
-      ],
       substitutos: "Carboidrato: Pão francês / Integral / Tapioca / Cuscuz • Proteína: Ovos / Queijo minas / Frango desfiado • Fruta: Banana / Mamão / Maçã"
     },
     {
@@ -940,11 +1086,6 @@ function atualizarRotinaUI() {
       horario: `Entre ${almocoIni} e ${almocoFim}`,
       feito: Boolean(regHoje.almoco),
       linkKey: "lunch",
-      opcoes: [
-        "Opção 1: Arroz + Feijão + Frango/Carne grelhada + Salada",
-        "Opção 2: Batata ou Macarrão + Proteína magra + Legumes",
-        "Opção 3: Prato prático único (ex: Omelete ou Carne moída com arroz e salada)"
-      ],
       substitutos: "Base: Arroz / Batata inglesa / Batata doce / Macarrão • Proteína: Frango / Patinho / Peixe / Ovos • Vegetais à vontade"
     },
     {
@@ -953,11 +1094,6 @@ function atualizarRotinaUI() {
       horario: "Após o almoço",
       feito: null,
       linkKey: "dessert",
-      opcoes: [
-        "Opção 1: 1 fruta da sua preferência",
-        "Opção 2: 1 quadradinho de chocolate (20g) ou doce encaixado no plano",
-        "Opção 3: Gelatina zero ou doce de leite/paçoca na porção do cardápio"
-      ],
       substitutos: "Troque entre: Fruta doce / Chocolate 20g / Doce de leite 1 colher / Gelatina"
     },
     {
@@ -966,11 +1102,6 @@ function atualizarRotinaUI() {
       horario: `Entre ${lancheIni} e ${lancheFim}`,
       feito: Boolean(regHoje.lanche),
       linkKey: "afternoon_snack",
-      opcoes: [
-        "Opção 1: Sanduíche natural de frango ou queijo + Café/Chá",
-        "Opção 2: Vitamina de fruta com leite/whey + Aveia",
-        "Opção 3: Rap10 / Crepioca recheada + Fruta"
-      ],
       substitutos: "Carboidrato: Pão / Rap10 / Biscoito de arroz / Fruta • Proteína: Whey / Iogurte / Queijo / Frango"
     },
     {
@@ -979,22 +1110,29 @@ function atualizarRotinaUI() {
       horario: `Entre ${jantarIni} e ${jantarFim}`,
       feito: Boolean(regHoje.jantar),
       linkKey: "dinner",
-      opcoes: [
-        "Opção 1: Mesma base do almoço (Arroz + Proteína + Salada)",
-        "Opção 2: Lanche reforçado (Pão/Rap10 + Ovos/Frango + Salada)",
-        "Opção 3: Sopa de legumes com carne/frango ou Omelete completo"
-      ],
       substitutos: "Você pode repetir o almoço ou trocar por lanche proteico equivalente do seu cardápio"
     }
   ]
 
   const container = document.getElementById("rotinaRefeicoesContainer")
   if (container) {
-    container.innerHTML = refeicoes.map((ref, idx) => {
+    container.innerHTML = avisoPesoHtml + refeicoesBase.map((ref, idx) => {
       const temCheckEscada = ref.feito !== null
       const statusBadge = temCheckEscada
         ? (ref.feito ? `<span class="meal-status-tag done">✅ Feita</span>` : `<span class="meal-status-tag">Pendente</span>`)
         : `<span class="meal-status-tag">Opcional</span>`
+
+      const blocoPlanilha = dadosCardapio?.[ref.chave]
+      const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
+
+      const opcoesHtml = (blocoPlanilha?.opcoes?.length)
+        ? blocoPlanilha.opcoes.map(op => `
+            <div class="meal-option-box">
+              <strong>${op.opcao}: ${op.descricao}</strong>
+              <div style="margin-top:4px; color:#334155; white-space:pre-line; font-size:12px; line-height:1.4;">${op.quantidades}</div>
+            </div>
+          `).join("")
+        : `<div class="meal-option-box"><strong>Cardápio:</strong> Abra a tabela completa abaixo para ver as quantidades.</div>`
 
       const checkControls = temCheckEscada
         ? `
@@ -1016,7 +1154,7 @@ function atualizarRotinaUI() {
         <div id="meal-card-${idx}" class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
           <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden'); document.getElementById('meal-card-${idx}').classList.toggle('open')">
             <div>
-              <span class="meal-time-pill">🕒 ${ref.horario}</span>
+              <span class="meal-time-pill">🕒 ${ref.horario}${kcalRefTag}</span>
               <strong>${ref.nome}</strong>
             </div>
             <div class="meal-right-indicator">
@@ -1026,12 +1164,7 @@ function atualizarRotinaUI() {
           </button>
 
           <div id="meal-body-${idx}" class="meal-acc-content hidden">
-            ${ref.opcoes.map(op => `
-              <div class="meal-option-box">
-                <strong>${op.split(":")[0]}:</strong>
-                ${op.split(":").slice(1).join(":")}
-              </div>
-            `).join("")}
+            ${opcoesHtml}
 
             <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
               🔄 Monte sua própria refeição (ver substitutos) ▾
@@ -1047,6 +1180,8 @@ function atualizarRotinaUI() {
       `
     }).join("")
   }
+
+ 
 
   const treinou = Boolean(regHoje.treino)
   document.getElementById("btnTreinoFeitoSim")?.classList.toggle("active", treinou)
