@@ -1181,7 +1181,7 @@ const BLOCO_MONTAR_CAFE_LANCHE = `
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
 
-     // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
+    // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
       const opcoesHtml = (blocoPlanilha?.opcoes?.length)
         ? blocoPlanilha.opcoes.map((op, opIdx) => {
             const isPrimeira = opIdx === 0
