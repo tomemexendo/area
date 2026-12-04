@@ -315,19 +315,24 @@
       </button>
     </div>
 
-    <!-- CARD DA ESCADA DA CONSTÂNCIA COM META EM DESTAQUE -->
+  <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL -->
     <div class="rotina-escada-destaque" onclick="abrirEscadaPelaRotina()">
       <div class="rotina-escada-top">
         <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
         <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
       </div>
+
+      <!-- ESCADINHA VISUAL DOS 6 DEGRAUS -->
+      <div id="rotinaEscadaVisualMini" class="rotina-escada-steps"></div>
+
       <div class="rotina-escada-meta-box">
-        <span class="rotina-escada-only">🎯 META DE HOJE (SÓ PRECISA DISSO):</span>
+        <span class="rotina-escada-only">🎯 SUA META ATUAL É ESSA:</span>
         <strong id="rotinaEscadaMetaDestaque">1 refeição do cardápio por dia</strong>
       </div>
+
       <div class="rotina-escada-footer">
         <small id="rotinaEscadaSub">Feito hoje: 0/1</small>
-        <span class="rotina-escada-link">Abrir escada ›</span>
+        <span class="rotina-escada-link">Ver detalhes da escada ›</span>
       </div>
     </div>
 
@@ -786,16 +791,21 @@
   </div>
 </div>
 
-  <!-- MODAL PLAYER DE TREINO EM TELA CHEIA VERTICAL -->
+ <!-- MODAL PLAYER DE TREINO EM TELA CHEIA VERTICAL -->
 <div id="modalPlayerTreino" class="player-fullscreen-overlay hidden">
   <div class="player-fullscreen-header">
     <div class="player-fullscreen-title">
       <strong id="playerModalTitulo">💪 Treino em Casa</strong>
-      <small>Toque no ícone <strong>☰ (1/7)</strong> no canto do vídeo para escolher o treino</small>
+      <small>Toque no <strong>☰ (1/7)</strong> no canto do vídeo para trocar o dia</small>
     </div>
-    <button type="button" class="player-close-btn" onclick="fecharPlaylistCasaRotina()">
-      ✕ Fechar
-    </button>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" id="btnAbrirListaYoutubeExt" class="player-yt-ext-btn" onclick="abrirListaCompletaYoutubeExterno()">
+        📋 Ver 7 dias
+      </button>
+      <button type="button" class="player-close-btn" onclick="fecharPlaylistCasaRotina()">
+        ✕
+      </button>
+    </div>
   </div>
 
   <div class="player-fullscreen-body">
