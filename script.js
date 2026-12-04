@@ -1392,8 +1392,9 @@ function fecharPlaylistCasaRotina() {
 }
 window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 
-/* =========================================================
-   FICHA DE ACADEMIA INTERATIVA (LÊ LINKS DE VÍDEO + ABAS)
+
+ /* =========================================================
+   FICHA DE ACADEMIA INTERATIVA (A, B, C + HIIT + VÍDEOS)
 ========================================================= */
 
 const ACADEMIA_SHEET_ID = "1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y"
@@ -1411,10 +1412,15 @@ function limparUrlGoogleRedirect(href = "") {
   return href
 }
 
-async function buscarHtmlAbaAcademia(nomeAba) {
+function extrairUrlsTexto(str = "") {
+  const matches = str.match(/https?:\/\/[^\s"'<>]+/g)
+  return matches ? [...new Set(matches)] : []
+}
+
+async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_html_v3_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v4_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1444,11 +1450,16 @@ async function buscarHtmlAbaAcademia(nomeAba) {
         .filter(Boolean)
         .join("\n")
 
-      const links = Array.from(td.querySelectorAll("a"))
+      const aLinks = Array.from(td.querySelectorAll("a"))
         .map(a => limparUrlGoogleRedirect(a.getAttribute("href") || ""))
         .filter(u => u.startsWith("http"))
 
-      return { text, links }
+      const textLinks = extrairUrlsTexto(text)
+
+      return {
+        text,
+        links: [...new Set([...aLinks, ...textLinks])]
+      }
     })
   })
 
@@ -1469,43 +1480,88 @@ function estruturarTreinoAcademiaHTML(rows = []) {
   let descanso = ""
   const notas = []
   const exercicios = []
+  let blocoHiit = null
 
   for (let i = 0; i < rows.length; i++) {
     const cells = rows[i] || []
-    const textos = cells.map(c => c.text).filter(Boolean)
-    const textosUnicos = [...new Set(textos)]
+    const textosUnicos = [...new Set(cells.map(c => c.text).filter(Boolean))]
     const linhaUpper = textosUnicos.join(" | ").toUpperCase()
 
     if (!textosUnicos.length) continue
 
+    // 1. Cabeçalho do mês
     if (linhaUpper.includes("TREINO DE ") && !linhaUpper.includes("ABDÔMEN") && !linhaUpper.includes("ABDOMEN")) {
       mesTitulo = textosUnicos[0].replace(/\n/g, " ")
-    } else if (/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
-      treinoTitulo = textosUnicos[0].replace(/\n/g, " — ")
-    } else if (linhaUpper.includes("CADÊNCIA") || linhaUpper.includes("CADENCIA")) {
-      const proxRow = rows[i + 1] || []
-      const proxUnicos = [...new Set(proxRow.map(c => c.text).filter(Boolean))]
+      continue
+    }
 
-      if (textosUnicos.some(t => t.toUpperCase().includes("MÉTODO") || t.toUpperCase().includes("METODO"))) {
-        // Caso Treino C: MÉTODO | CADÊNCIA | DESCANSO
+    // 2. Título do treino (TREINO A, TREINO B, TREINO C)
+    if (/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
+      treinoTitulo = textosUnicos[0].replace(/\n/g, " — ")
+      continue
+    }
+
+    // 3. Linha de CADÊNCIA e DESCANSO (A, B e C)
+    if (linhaUpper.includes("CADÊNCIA") || linhaUpper.includes("CADENCIA")) {
+      // Procura a próxima linha não vazia com valores
+      let proxUnicos = []
+      let idxValores = i + 1
+      for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
+        const cand = [...new Set((rows[k] || []).map(c => c.text).filter(Boolean))]
+        if (cand.length && !cand.join(" ").toUpperCase().includes("CADÊNCIA")) {
+          proxUnicos = cand
+          idxValores = k
+          break
+        }
+      }
+
+      const temMetodoNaLinha = textosUnicos.some(t => t.toUpperCase().includes("MÉTODO") || t.toUpperCase().includes("METODO"))
+
+      if (temMetodoNaLinha) {
         metodoTreino = proxUnicos[0] || ""
         cadencia = proxUnicos[1] || ""
         descanso = proxUnicos[2] || ""
       } else {
-        // Caso Treino A e B: CADÊNCIA | DESCANSO ENTRE SÉRIES
         cadencia = proxUnicos[0] || ""
         descanso = proxUnicos[1] || ""
       }
 
-      const rowVideoCad = rows[i + 2] || []
+      const rowVideoCad = rows[idxValores + 1] || []
       cadenciaVideo = rowVideoCad.flatMap(c => c.links)[0] || ""
-    } else if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textosUnicos[0] || "")) {
+      continue
+    }
+
+    // 4. Notas (Aquecimento, Alongamento, Cardio)
+    if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textosUnicos[0] || "")) {
       const nota = textosUnicos[0]
       if (!notas.includes(nota)) notas.push(nota)
-    } else if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
+      continue
+    }
+
+    // 5. Bloco HIIT (no Treino C)
+    if (linhaUpper.includes("HIIT") && !/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
+      const itensHiit = []
+      const linksHiit = []
+      for (let h = i + 1; h < rows.length; h++) {
+        const rH = rows[h] || []
+        const tH = [...new Set(rH.map(c => c.text).filter(Boolean))]
+        if (!tH.length) continue
+        if (/^EXERC[IÍ]CIO\s*\d+/i.test(tH[0])) break
+        itensHiit.push(tH.join(" — "))
+        linksHiit.push(...rH.flatMap(c => c.links))
+      }
+      blocoHiit = {
+        titulo: textosUnicos[0],
+        linhas: [...new Set(itensHiit)],
+        links: [...new Set(linksHiit)]
+      }
+      break
+    }
+
+    // 6. Exercícios (EXERCÍCIO 1, 2, 3...)
+    if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
       const labelEx = textosUnicos[0]
 
-      // Procura a próxima linha com nome do exercício (pula duplicadas de merge)
       let nomeEx = ""
       let nomeSub = ""
       let linhaNomeIdx = i + 1
@@ -1533,9 +1589,9 @@ function estruturarTreinoAcademiaHTML(rows = []) {
         const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
         const rJoined = rUnicos.join(" ").toUpperCase()
 
-        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "")) break
+        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "") || rJoined.includes("TREINO HIIT")) break
 
-        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO")) {
+        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
           const metade = Math.ceil(r.length / 2)
           videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
           videosSub.push(...r.slice(metade).flatMap(c => c.links))
@@ -1556,8 +1612,8 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
       exercicios.push({
         label: labelEx,
-        nome: nomeEx,
-        substituicao: nomeSub,
+        nome: nomeEx.replace(/https?:\/\/\S+/g, "").trim(),
+        substituicao: nomeSub.replace(/https?:\/\/\S+/g, "").trim(),
         videosEx: [...new Set(videosEx)],
         videosSub: [...new Set(videosSub)],
         metodo: metodoEx,
@@ -1569,7 +1625,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
     }
   }
 
-  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios }
+  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios, blocoHiit }
 }
 
 function selecionarAbaAcademia(nomeAba, btnEl) {
@@ -1579,6 +1635,39 @@ function selecionarAbaAcademia(nomeAba, btnEl) {
 }
 window.selecionarAbaAcademia = selecionarAbaAcademia
 
+function abrirVideoExercicioAcademia(url, tituloEx) {
+  const modal = document.getElementById("modalPlayerTreino")
+  const wrapper = document.getElementById("playerVideoWrapper")
+  const iframe = document.getElementById("rotinaVideoIframe")
+  const titulo = document.getElementById("playerModalTitulo")
+  const subtitulo = document.getElementById("playerModalSubtitulo")
+  const listaContainer = document.getElementById("listaTreinosSemanaContainer")
+
+  const videoId = extrairVideoIdYoutube(url)
+  if (!modal || !iframe || !videoId) {
+    window.open(url, "_blank")
+    return
+  }
+
+  urlPlaylistYoutubeAtual = url
+  if (titulo) titulo.innerText = "🎬 Execução do Exercício"
+  if (subtitulo) subtitulo.innerText = tituloEx || "Assista a execução correta"
+  iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`
+  wrapper?.classList.remove("hidden")
+  if (listaContainer) {
+    listaContainer.innerHTML = `
+      <div style="text-align:center; padding:14px;">
+        <button type="button" class="btn-video-escada" onclick="window.open('${url}', '_blank')">
+          ▶️ Abrir vídeo direto no YouTube
+        </button>
+      </div>
+    `
+  }
+  modal.classList.remove("hidden")
+  document.body.style.overflow = "hidden"
+}
+window.abrirVideoExercicioAcademia = abrirVideoExercicioAcademia
+
 async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
   const container = document.getElementById("fichaAcademiaContainer")
   const tabsRow = document.getElementById("acadTabsContainer")
@@ -1587,7 +1676,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
   const abaAlvo = nomeAbaSolicitada || "TREINO A"
 
   if (tabsRow) {
-    tabsRow.style.gridTemplateColumns = `repeat(${Math.min(ACADEMIA_ABAS_LISTA.length, 4)}, 1fr)`
+    tabsRow.style.gridTemplateColumns = `repeat(${Math.min(ACADEMIA_ABAS_LISTA.length, 3)}, 1fr)`
     tabsRow.innerHTML = ACADEMIA_ABAS_LISTA.map(nome => {
       const isAtiva = normalizeText(nome) === normalizeText(abaAlvo)
       return `
@@ -1601,7 +1690,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
   container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${abaAlvo}...</p>`
 
   try {
-    const rows = await buscarHtmlAbaAcademia(abaAlvo)
+    const rows = await buscarDadosAbaAcademia(abaAlvo)
 
     if (normalizeText(abaAlvo).includes("explicac") || normalizeText(abaAlvo).includes("informac")) {
       const paragrafos = [...new Set(
@@ -1623,7 +1712,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       <div class="acad-header-card">
         <small>${treino.mesTitulo}</small>
         <h4>${treino.treinoTitulo || abaAlvo}</h4>
-        <div class="acad-meta-grid" style="${treino.metodoTreino ? "grid-template-columns: 1fr 1fr 1fr;" : ""}">
+        <div class="acad-meta-grid ${treino.metodoTreino ? "tres-colunas" : ""}">
           ${treino.metodoTreino ? `
             <div>
               <strong>Método</strong>
@@ -1633,7 +1722,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
           <div>
             <strong>Cadência</strong>
             <span>${treino.cadencia || "-"}</span>
-            ${treino.cadenciaVideo ? `<br><a href="${treino.cadenciaVideo}" target="_blank" style="color:#ff1493; font-size:11px; font-weight:800; display:inline-block; margin-top:4px;">▶️ Vídeo cadência</a>` : ""}
+            ${treino.cadenciaVideo ? `<a href="${treino.cadenciaVideo}" target="_blank" style="color:#ff1493; font-size:10.5px; font-weight:800; display:inline-block; margin-top:4px;">▶️ Vídeo</a>` : ""}
           </div>
           <div>
             <strong>Descanso</strong>
@@ -1648,17 +1737,18 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       : ""
 
     const exerciciosHtml = treino.exercicios.map((ex, idx) => {
+      const nomeEsc = ex.nome.replace(/'/g, "\\'")
       const btnsVideoEx = ex.videosEx.map((v, vIdx) => `
-        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video">
+        <button type="button" class="acad-btn-video" onclick="abrirVideoExercicioAcademia('${v}', '${nomeEsc}')">
           ▶️ Vídeo ${ex.videosEx.length > 1 ? vIdx + 1 : "execução"}
-        </a>
+        </button>
       `).join("")
 
       const temSub = ex.substituicao && ex.substituicao.toLowerCase() !== "pedir no suporte"
       const btnsVideoSub = ex.videosSub.map((v, vIdx) => `
-        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video" style="margin-top:6px;">
+        <button type="button" class="acad-btn-video" style="margin-top:6px;" onclick="abrirVideoExercicioAcademia('${v}', 'Substituição: ${nomeEsc}')">
           ▶️ Vídeo substituição ${ex.videosSub.length > 1 ? vIdx + 1 : ""}
-        </a>
+        </button>
       `).join("")
 
       return `
@@ -1689,11 +1779,11 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
           ${ex.metodo ? `
             <div class="acad-metodo-bar">
               <span>⚡ ${ex.metodo}</span>
-              ${ex.metodoVideo ? `<a href="${ex.metodoVideo}" target="_blank">▶️ Vídeo método</a>` : ""}
+              ${ex.metodoVideo ? `<button type="button" class="acad-btn-video" onclick="abrirVideoExercicioAcademia('${ex.metodoVideo}', '${ex.metodo}')">▶️ Vídeo método</button>` : ""}
             </div>
           ` : ""}
 
-          <div class="acad-specs-grid" style="${!ex.metodo ? "border-top:1px solid #cbd5e1; border-radius:8px;" : ""}">
+          <div class="acad-specs-grid">
             <div><strong>Trabalha</strong>${ex.trabalha}</div>
             <div><strong>Séries</strong>${ex.series}</div>
             <div><strong>Repetições</strong>${ex.reps}</div>
@@ -1702,13 +1792,24 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       `
     }).join("")
 
-    container.innerHTML = headerHtml + notasHtml + exerciciosHtml
+    const hiitHtml = treino.blocoHiit ? `
+      <div class="acad-hiit-card">
+        <div class="acad-hiit-badge">🔥 PROTOCOLO FINAL • ${treino.blocoHiit.titulo}</div>
+        ${treino.blocoHiit.linhas.map(l => `<p>• ${l}</p>`).join("")}
+        ${treino.blocoHiit.links.map((lk, i) => `
+          <button type="button" class="acad-btn-video" style="margin-top:8px;" onclick="abrirVideoExercicioAcademia('${lk}', 'Treino HIIT')">
+            ▶️ Vídeo HIIT ${treino.blocoHiit.links.length > 1 ? i + 1 : ""}
+          </button>
+        `).join("")}
+      </div>
+    ` : ""
+
+    container.innerHTML = headerHtml + notasHtml + exerciciosHtml + hiitHtml
   } catch (err) {
     console.error("Erro ficha academia:", err)
     container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Verifique se a planilha está como "Qualquer pessoa com o link".</p>`
   }
 }
-
 
 function abrirEscadaPelaRotina() {
   origemEscada = "rotinaSection"
