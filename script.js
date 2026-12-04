@@ -1238,7 +1238,7 @@ const BLOCO_MONTAR_CAFE_LANCHE = `
               </button>
               <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
                 ${ref.montarHtml}
-                ${contentData[ref.linkKey]?.link ? `<a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:800; color:#ff1493; display:inline-block; margin-top:10px; font-size:12px;">📄 +9 OPÇÕES PRA VOCÊ VARIAR ›</a>` : ""}
+                ${contentData[ref.linkKey]?.link ? `<a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:800; color:#ff1493; display:inline-block; margin-top:10px; font-size:12px;">📄 +9 OPÇÕES PRONTAS PRA VOCÊ VARIAR ›</a>` : ""}
               </div>
             </div>
 
