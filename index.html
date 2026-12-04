@@ -264,7 +264,7 @@
     <button id="backFromRotina" class="btn blue">← VOLTAR</button>
     <h2>⚡ SUA ROTINA NA PRÁTICA</h2>
 
-    <!-- 1. PERFIL EDITÁVEL (HORÁRIO + PESO + TURNO TREINO) -->
+    <!-- 1. PERFIL EDITÁVEL (ESCURO) -->
     <div class="rotina-perfil-card">
       <div class="rotina-perfil-header">
         <strong>⚙️ Seus Dados do Dia</strong>
@@ -295,16 +295,19 @@
         </div>
       </div>
 
-      <!-- RECOMENDAÇÃO DE CALORIAS -->
-      <div id="rotinaCaloriasBox" class="rotina-kcal-box">
-        <div>
-          <span class="rotina-kcal-label">🔥 RECOMENDAÇÃO DIÁRIA ESTIMADA</span>
-          <div id="rotinaKcalValor" class="rotina-kcal-valor">Informe seu peso acima</div>
-          <small id="rotinaKcalFaixa" class="rotina-kcal-sub">Menos de 60kg: 1400 • 60–90kg: 1700 • 90–120kg: 2000 • +120kg: 2300 kcal</small>
+      <!-- RECOMENDAÇÃO PRO SEU OBJETIVO (FUNDO CLARO NEUTRO) -->
+      <div id="rotinaCaloriasBox" class="rotina-objetivo-box">
+        <span class="rotina-obj-label">🎯 RECOMENDAÇÃO PRO SEU OBJETIVO</span>
+        <div class="rotina-obj-grid">
+          <div class="rotina-obj-left">
+            <span class="rotina-obj-mini">Calorias</span>
+            <strong id="rotinaKcalValor">Informe seu peso</strong>
+          </div>
+          <div class="rotina-obj-right">
+            <span>🍽️ <strong>4 refeições</strong> por dia</span>
+            <span>💪 Treinos na semana: <strong>2 dias no mínimo</strong></span>
+          </div>
         </div>
-        <button type="button" id="btnAbrirCardapioFaixa" class="rotina-kcal-btn hidden">
-          📄 Ver Cardápio
-        </button>
       </div>
 
       <button type="button" id="btnSalvarRotinaPerfil" class="btn-salvar-rotina">
@@ -312,13 +315,20 @@
       </button>
     </div>
 
-    <!-- MINI STATUS DA ESCADA DA CONSTÂNCIA -->
-    <div class="rotina-escada-strip" onclick="abrirEscadaPelaRotina()">
-      <div>
-        <strong id="rotinaEscadaTitulo">🪜 Escada da Constância: Degrau 1/6</strong>
-        <small id="rotinaEscadaSub">Meta hoje: 1 refeição • Feito: 0/1</small>
+    <!-- CARD DA ESCADA DA CONSTÂNCIA COM META EM DESTAQUE -->
+    <div class="rotina-escada-destaque" onclick="abrirEscadaPelaRotina()">
+      <div class="rotina-escada-top">
+        <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
+        <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
       </div>
-      <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
+      <div class="rotina-escada-meta-box">
+        <span class="rotina-escada-only">🎯 META DE HOJE (SÓ PRECISA DISSO):</span>
+        <strong id="rotinaEscadaMetaDestaque">1 refeição do cardápio por dia</strong>
+      </div>
+      <div class="rotina-escada-footer">
+        <small id="rotinaEscadaSub">Feito hoje: 0/1</small>
+        <span class="rotina-escada-link">Abrir escada ›</span>
+      </div>
     </div>
 
     <!-- 2. SANFONA PRINCIPAL: DIETA -->
@@ -364,7 +374,7 @@
 
         <!-- PAINEL TREINO EM CASA -->
         <div id="painelRotinaCasa" class="rotina-treino-panel">
-          <p style="font-size:12px; color:#cbd5e1; margin:0 0 10px;">
+          <p style="font-size:12px; margin:0 0 10px;">
             Assista direto por aqui sem sair do app ou abra a programação completa:
           </p>
           <button type="button" id="btnToggleVideoTreinoRotina" class="btn-video-escada" onclick="toggleVideoTreinoRotina()">
@@ -388,8 +398,8 @@
 
         <!-- PAINEL TREINO NA ACADEMIA -->
         <div id="painelRotinaAcademia" class="rotina-treino-panel hidden">
-          <p style="font-size:12px; color:#cbd5e1; margin:0 0 10px;">
-            Acesse sua ficha de treino da academia (em breve ficha interativa direto aqui!):
+          <p style="font-size:12px; margin:0 0 10px;">
+            Acesse sua ficha de treino da academia:
           </p>
           <button type="button" id="btnAbrirLinkAcademiaCompleto" class="btn green" style="min-height:46px; font-size:13px;">
             📋 ABRIR MINHA FICHA DE ACADEMIA ›
