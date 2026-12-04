@@ -734,14 +734,6 @@ function inicializarRotinaNaPratica(user) {
   }
 
   const isTeste = user.status === "teste"
-  const btnCasa = document.getElementById("btnAbrirLinkCasaCompleto")
-  if (btnCasa) {
-    btnCasa.onclick = () => {
-      const link = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
-      if (link) window.open(link, "_blank")
-    }
-  }
-
   const btnAcad = document.getElementById("btnAbrirLinkAcademiaCompleto")
   if (btnAcad) {
     btnAcad.onclick = () => {
@@ -928,7 +920,7 @@ function atualizarRotinaUI() {
     }
   ]
 
- const container = document.getElementById("rotinaRefeicoesContainer")
+  const container = document.getElementById("rotinaRefeicoesContainer")
   if (container) {
     container.innerHTML = refeicoes.map((ref, idx) => {
       const temCheckEscada = ref.feito !== null
@@ -1006,24 +998,70 @@ function selecionarLocalTreinoRotina(local) {
 }
 window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
 
-function toggleVideoTreinoRotina() {
+function converterYoutubeParaEmbed(url = "") {
+  if (!url) return ""
+  try {
+    const u = new URL(url)
+    const listId = u.searchParams.get("list")
+    if (listId) {
+      return `https://www.youtube.com/embed/videoseries?list=${listId}`
+    }
+    const videoId = u.searchParams.get("v") || (u.hostname.includes("youtu.be") ? u.pathname.slice(1) : "")
+    if (videoId) {
+      return `https://www.youtube.com/embed/${videoId}`
+    }
+  } catch (e) {
+    console.log("Erro URL YouTube:", e)
+  }
+  return url
+}
+
+let playlistCasaAtiva = null
+
+function abrirPlaylistCasaRotina(tipo) {
   const box = document.getElementById("rotinaVideoBox")
   const iframe = document.getElementById("rotinaVideoIframe")
-  const btn = document.getElementById("btnToggleVideoTreinoRotina")
+  const btnFechar = document.getElementById("btnFecharVideoCasaRotina")
   if (!box || !iframe) return
 
-  const fechado = box.classList.contains("hidden")
-  if (fechado) {
-    iframe.src = iframe.dataset.src
-    box.classList.remove("hidden")
-    if (btn) btn.innerText = "✖️ Fechar player de treino"
-  } else {
-    box.classList.add("hidden")
-    iframe.removeAttribute("src")
-    if (btn) btn.innerText = "▶️ ABRIR PLAYER DE TREINO EM CASA"
+  if (!box.classList.contains("hidden") && playlistCasaAtiva === tipo) {
+    fecharPlaylistCasaRotina()
+    return
   }
+
+  const isTeste = currentUser?.status === "teste"
+  let linkOriginal = ""
+
+  if (tipo === "completo") {
+    linkOriginal = isTeste ? LINK_TREINO_CASA_TESTE : (contentData["home_workout"]?.link || "")
+  } else if (tipo === "5min") {
+    linkOriginal = contentData["quick_workouts"]?.link || ""
+  }
+
+  if (!linkOriginal) {
+    alert("Link da playlist ainda não configurado no banco de dados.")
+    return
+  }
+
+  const embedUrl = converterYoutubeParaEmbed(linkOriginal)
+  iframe.src = embedUrl
+  box.classList.remove("hidden")
+  btnFechar?.classList.remove("hidden")
+  playlistCasaAtiva = tipo
 }
-window.toggleVideoTreinoRotina = toggleVideoTreinoRotina
+window.abrirPlaylistCasaRotina = abrirPlaylistCasaRotina
+
+function fecharPlaylistCasaRotina() {
+  const box = document.getElementById("rotinaVideoBox")
+  const iframe = document.getElementById("rotinaVideoIframe")
+  const btnFechar = document.getElementById("btnFecharVideoCasaRotina")
+
+  box?.classList.add("hidden")
+  btnFechar?.classList.add("hidden")
+  iframe?.removeAttribute("src")
+  playlistCasaAtiva = null
+}
+window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 
 function abrirEscadaPelaRotina() {
   origemEscada = "rotinaSection"
