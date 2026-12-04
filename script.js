@@ -1067,6 +1067,66 @@ async function atualizarRotinaUI() {
         ✅ Porções calculadas para o seu cardápio de <strong>${kcalAlvo} kcal/dia</strong> (${calcKcal.faixa})
        </div>`
 
+  
+const BLOCO_MONTAR_CAFE_LANCHE = `
+    <div class="montar-box">
+      <div class="montar-instrucao">Escolha <strong>1 Proteína + 1 Carboidrato</strong>:</div>
+      <div class="montar-grupo">
+        <span class="montar-tag carb">🥖 Carboidratos</span>
+        <div class="montar-chips">
+          <span>Pão de forma</span><span>Pão francês</span><span>Tapioca</span>
+          <span>Cuscuz</span><span>Wrap</span><span>Torradas</span>
+        </div>
+      </div>
+      <div class="montar-grupo">
+        <span class="montar-tag prot">🍳 Proteínas</span>
+        <div class="montar-chips">
+          <span>Ovo mexido</span><span>Frango desfiado</span><span>Patê de atum</span>
+          <span>Whey Protein</span><span>Ovo cozido</span><span>Queijo + Leite</span>
+        </div>
+      </div>
+      <div class="montar-divider">⚡ Ou monte um Lanche Rápido (1 de cada):</div>
+      <div class="montar-grupo">
+        <span class="montar-tag fruta">🍎 Fruta</span>
+        <div class="montar-chips">
+          <span>Banana</span><span>Morango</span><span>Maçã</span><span>Melão</span><span>Uva</span>
+        </div>
+      </div>
+      <div class="montar-grupo">
+        <span class="montar-tag prot">🥛 Proteína</span>
+        <div class="montar-chips">
+          <span>Iogurte</span><span>Leite em pó</span><span>Copo de leite</span><span>Whey</span><span>YoPRO</span>
+        </div>
+      </div>
+      <div class="montar-grupo">
+        <span class="montar-tag carb">🥣 Carboidrato</span>
+        <div class="montar-chips">
+          <span>Aveia</span><span>Sucrilhos</span><span>Granola</span><span>Torradas</span><span>Bolacha água e sal</span>
+        </div>
+      </div>
+    </div>
+  `
+
+  const BLOCO_MONTAR_ALMOCO_JANTAR = `
+    <div class="montar-box">
+      <div class="montar-instrucao">Escolha <strong>1 Proteína + 1 Carboidrato</strong> (+ salada à vontade):</div>
+      <div class="montar-grupo">
+        <span class="montar-tag carb">🍚 Carboidratos</span>
+        <div class="montar-chips">
+          <span>Arroz e feijão</span><span>Batata</span><span>Macarrão</span>
+          <span>Mandioca</span><span>Arroz</span><span>Batata doce</span>
+        </div>
+      </div>
+      <div class="montar-grupo">
+        <span class="montar-tag prot">🍗 Proteínas</span>
+        <div class="montar-chips">
+          <span>Filé de frango</span><span>Filé de peixe</span><span>Bife bovino</span>
+          <span>Lombo suíno</span><span>Carne moída</span><span>Omelete</span>
+        </div>
+      </div>
+    </div>
+  `
+
   const refeicoesBase = [
     {
       chave: "cafe",
@@ -1074,7 +1134,7 @@ async function atualizarRotinaUI() {
       horario: `Entre ${horaAcordar} e ${cafeFim}`,
       feito: Boolean(regHoje.cafe),
       linkKey: "breakfast",
-      substitutos: "Carboidrato: Pão francês / Integral / Tapioca / Cuscuz • Proteína: Ovos / Queijo minas / Frango desfiado • Fruta: Banana / Mamão / Maçã"
+      montarHtml: BLOCO_MONTAR_CAFE_LANCHE
     },
     {
       chave: "almoco",
@@ -1082,7 +1142,7 @@ async function atualizarRotinaUI() {
       horario: `Entre ${almocoIni} e ${almocoFim}`,
       feito: Boolean(regHoje.almoco),
       linkKey: "lunch",
-      substitutos: "Base: Arroz / Batata inglesa / Batata doce / Macarrão • Proteína: Frango / Patinho / Peixe / Ovos • Vegetais à vontade"
+      montarHtml: BLOCO_MONTAR_ALMOCO_JANTAR
     },
     {
       chave: "sobremesa",
@@ -1090,7 +1150,7 @@ async function atualizarRotinaUI() {
       horario: "Após o almoço",
       feito: null,
       linkKey: "dessert",
-      substitutos: "Troque entre: Fruta doce / Chocolate 20g / Doce de leite 1 colher / Gelatina"
+      montarHtml: `<div class="montar-box"><div class="montar-instrucao">Escolha uma das opções da sua tabela de sobremesas do plano.</div></div>`
     },
     {
       chave: "lanche",
@@ -1098,7 +1158,7 @@ async function atualizarRotinaUI() {
       horario: `Entre ${lancheIni} e ${lancheFim}`,
       feito: Boolean(regHoje.lanche),
       linkKey: "afternoon_snack",
-      substitutos: "Carboidrato: Pão / Rap10 / Biscoito de arroz / Fruta • Proteína: Whey / Iogurte / Queijo / Frango"
+      montarHtml: BLOCO_MONTAR_CAFE_LANCHE
     },
     {
       chave: "jantar",
@@ -1106,7 +1166,7 @@ async function atualizarRotinaUI() {
       horario: `Entre ${jantarIni} e ${jantarFim}`,
       feito: Boolean(regHoje.jantar),
       linkKey: "dinner",
-      substitutos: "Você pode repetir o almoço ou trocar por lanche proteico equivalente do seu cardápio"
+      montarHtml: `${BLOCO_MONTAR_ALMOCO_JANTAR}<div style="font-size:11px; color:#64748b; margin-top:6px;">💡 Se preferir lanche à noite, também pode usar as combinações do Café/Lanche.</div>`
     }
   ]
 
@@ -1172,13 +1232,13 @@ async function atualizarRotinaUI() {
             ${opcoesHtml}
 
             <!-- SLOT RESERVADO APÓS A OPÇÃO 3 PARA O MATERIAL DE MONTAR SUA REFEIÇÃO -->
-            <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
+          <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
               <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
-                🔄 Monte sua própria refeição (ver substitutos) ▾
+                🔄 Monte sua própria refeição (ver opções práticas) ▾
               </button>
               <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
-                ${ref.substitutos}
-                ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
+                ${ref.montarHtml}
+                ${contentData[ref.linkKey]?.link ? `<a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:800; color:#ff1493; display:inline-block; margin-top:10px; font-size:12px;">📄 Ver quantidades exatas na tabela completa ›</a>` : ""}
               </div>
             </div>
 
