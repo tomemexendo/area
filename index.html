@@ -372,27 +372,35 @@
           </button>
         </div>
 
-        <!-- PAINEL TREINO EM CASA -->
+    <!-- PAINEL TREINO EM CASA -->
         <div id="painelRotinaCasa" class="rotina-treino-panel">
           <p style="font-size:12px; margin:0 0 10px;">
-            Assista direto por aqui sem sair do app ou abra a programação completa:
+            Escolha uma opção para assistir direto aqui no app:
           </p>
-          <button type="button" id="btnToggleVideoTreinoRotina" class="btn-video-escada" onclick="toggleVideoTreinoRotina()">
-            ▶️ ABRIR PLAYER DE TREINO EM CASA
-          </button>
+
+          <div class="rotina-casa-opcoes">
+            <button type="button" id="btnPlayerTreinoCompleto" class="btn-video-escada" onclick="abrirPlaylistCasaRotina('completo')">
+              ▶️ TREINO COMPLETO PRA CASA
+            </button>
+
+            <button type="button" id="btnPlayerTreino5Min" class="btn-video-escada btn-5min" onclick="abrirPlaylistCasaRotina('5min')">
+              ⚡ TREINO DE 5 MINUTOS
+            </button>
+          </div>
+
           <div id="rotinaVideoBox" class="rotina-video-box hidden">
             <iframe
               id="rotinaVideoIframe"
               src=""
-              data-src="https://www.youtube.com/embed/videoseries?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt"
               title="Treino em Casa Tô Me Mexendo"
               frameborder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowfullscreen>
             </iframe>
           </div>
-          <button type="button" id="btnAbrirLinkCasaCompleto" class="btn green" style="margin-top:10px; min-height:44px; font-size:13px;">
-            📲 ABRIR PLAYLIST COMPLETA NO YOUTUBE ›
+
+          <button type="button" id="btnFecharVideoCasaRotina" class="btn blue hidden" style="margin-top:8px; min-height:38px; font-size:12px;" onclick="fecharPlaylistCasaRotina()">
+            ✖️ Fechar player de vídeo
           </button>
         </div>
 
