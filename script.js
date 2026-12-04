@@ -1458,7 +1458,7 @@ window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 ========================================================= */
 
 const ACADEMIA_SHEET_ID = "1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y"
-const ACADEMIA_ABAS_LISTA = ["TREINO A", "TREINO B", "TREINO C", "INFORMAÇÕES", "EXPLICAÇÕES"]
+const ACADEMIA_ABAS_LISTA = ["TREINO A", "TREINO B", "TREINO C", "EXPLICAÇÕES"]
 let academiaAbasCache = {}
 
 function limparUrlGoogleRedirect(href = "") {
