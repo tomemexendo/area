@@ -9,6 +9,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
 const CODIGO_CONVITE_VALIDO = "vip30"
 const WHATSAPP_COMERCIAL = "5511948128749"
+const WHATSAPP_SUPORTE_INDIVIDUAL = "5511942829387"
 const MSG_WHATSAPP_COMERCIAL = "Gostei do plano! Quero saber a condicao especial pra continuar"
 
 const LINK_TREINO_CASA_TESTE = "https://youtube.com/playlist?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt&si=Xd9SXx3zDzrtioQ6"
@@ -230,6 +231,7 @@ async function entrarNoApp(user) {
   renderDashboard(user)
   setupNavigation(user)
   await carregarEscadaConstancia(user)
+  inicializarRotinaNaPratica(user)
   atualizarCentralNotificacoes(user, diasSemAcessar)
 }
 
@@ -304,7 +306,6 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
   const concluidas = getNotifConcluidas(user)
   const lista = []
 
-  // 1. Notificação dinâmica de sumiço (3+ dias sem acessar)
   const idSumicoHoje = `sumico_${getDataHojeISO()}`
   if (diasSemAcessar >= 3 && !concluidas.includes(idSumicoHoje)) {
     lista.push({
@@ -323,7 +324,6 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     })
   }
 
-  // 2. Aviso nos últimos 5 dias do teste
   if (user.status === "teste" && user.data_expiracao) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
@@ -338,7 +338,6 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     }
   }
 
-  // 3. Passo a passo inicial
   const passosOnboarding = [
     {
       id: "passo_grupo",
@@ -399,8 +398,8 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
   if (homeCount) homeCount.innerText = pendentes > 0 ? pendentes : "✓"
   if (homeSub) {
     homeSub.innerText = pendentes > 0
-      ? `Você tem ${pendentes} passo${pendentes > 1 ? "s" : ""} pendente${pendentes > 1 ? "s" : ""} — toque para abrir`
-      : "Tudo concluído! Toque para rever o passo a passo"
+      ? `${pendentes} passo${pendentes > 1 ? "s" : ""} pendente${pendentes > 1 ? "s" : ""}`
+      : "Tudo concluído! ✓"
   }
 }
 
@@ -560,6 +559,7 @@ function setupNavigation(user) {
 
   const sections = [
     "homeSection",
+    "rotinaSection",
     "dietaSection",
     "treinoSection",
     "desafioSection",
@@ -590,6 +590,12 @@ function setupNavigation(user) {
   showSectionGlobal = showSection
 
   /* MENU PRINCIPAL */
+  document.getElementById("btn_abrir_rotina")?.addEventListener("click", () => {
+    atualizarRotinaUI()
+    showSection("rotinaSection")
+  })
+  document.getElementById("backFromRotina")?.addEventListener("click", () => showSection("homeSection"))
+
   document.getElementById("menu_dieta")?.addEventListener("click", () => showSection("dietaSection"))
   document.getElementById("menu_treino")?.addEventListener("click", () => showSection("treinoSection"))
   document.getElementById("menu_desafio")?.addEventListener("click", () => {
@@ -673,6 +679,388 @@ function setupNavigation(user) {
 
   showSection("homeSection")
 }
+
+/* =========================================================
+   SUA ROTINA NA PRÁTICA (HORÁRIOS, CALORIAS, DIETA E TREINO)
+========================================================= */
+
+let rotinaTurnoSelecionado = "manha"
+
+function somarMinutosHora(horaStr, minutosAdd) {
+  const [h, m] = (horaStr || "06:00").split(":").map(Number)
+  let totalMin = (h * 60 + m + minutosAdd) % (24 * 60)
+  if (totalMin < 0) totalMin += 24 * 60
+  const hh = String(Math.floor(totalMin / 60)).padStart(2, "0")
+  const mm = String(totalMin % 60).padStart(2, "0")
+  return `${hh}:${mm}`
+}
+
+function calcularCaloriasPorPeso(peso) {
+  const p = parseFloat(peso)
+  if (!p || p <= 0) return null
+  if (p < 60) return { kcal: 1400, faixa: "Menos de 60kg", contentKey: "diet_60" }
+  if (p < 90) return { kcal: 1700, faixa: "60 a 90kg", contentKey: "diet_90" }
+  if (p <= 120) return { kcal: 2000, faixa: "90 a 120kg", contentKey: "diet_120" }
+  return { kcal: 2300, faixa: "Mais de 120kg", contentKey: "diet_plus" }
+}
+
+function inicializarRotinaNaPratica(user) {
+  if (!user) return
+
+  const horaInput = document.getElementById("rotinaHoraAcordar")
+  const pesoInput = document.getElementById("rotinaPesoAtual")
+
+  if (horaInput) horaInput.value = user.hora_acordar || "06:00"
+  if (pesoInput && user.peso_atual) pesoInput.value = user.peso_atual
+  rotinaTurnoSelecionado = user.turno_treino || "manha"
+
+  selecionarTurnoTreino(rotinaTurnoSelecionado, false)
+
+  pesoInput?.addEventListener("input", () => atualizarBoxCaloriasRotina())
+  horaInput?.addEventListener("change", () => atualizarRotinaUI())
+
+  const btnSalvar = document.getElementById("btnSalvarRotinaPerfil")
+  if (btnSalvar) {
+    btnSalvar.onclick = () => salvarPerfilRotina(user)
+  }
+
+  const isTeste = user.status === "teste"
+  const btnCasa = document.getElementById("btnAbrirLinkCasaCompleto")
+  if (btnCasa) {
+    btnCasa.onclick = () => {
+      const link = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
+      if (link) window.open(link, "_blank")
+    }
+  }
+
+  const btnAcad = document.getElementById("btnAbrirLinkAcademiaCompleto")
+  if (btnAcad) {
+    btnAcad.onclick = () => {
+      const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
+      if (link) window.open(link, "_blank")
+    }
+  }
+
+  atualizarRotinaUI()
+}
+
+function selecionarTurnoTreino(turno, recalcular = true) {
+  rotinaTurnoSelecionado = turno
+  document.getElementById("btnTurnoManha")?.classList.toggle("active", turno === "manha")
+  document.getElementById("btnTurnoNoite")?.classList.toggle("active", turno === "noite")
+  if (recalcular) atualizarRotinaUI()
+}
+window.selecionarTurnoTreino = selecionarTurnoTreino
+
+function atualizarBoxCaloriasRotina() {
+  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
+  const calc = calcularCaloriasPorPeso(pesoVal)
+  const valorEl = document.getElementById("rotinaKcalValor")
+  const faixaEl = document.getElementById("rotinaKcalFaixa")
+  const btnPdf = document.getElementById("btnAbrirCardapioFaixa")
+
+  if (!calc) {
+    if (valorEl) valorEl.innerText = "Informe seu peso acima"
+    if (faixaEl) faixaEl.innerText = "Menos de 60kg: 1400 • 60–90kg: 1700 • 90–120kg: 2000 • +120kg: 2300 kcal"
+    btnPdf?.classList.add("hidden")
+    return
+  }
+
+  if (valorEl) valorEl.innerText = `${calc.kcal} kcal / dia`
+  if (faixaEl) faixaEl.innerText = `Faixa: ${calc.faixa} • Cardápio calculado pronto`
+  if (btnPdf) {
+    btnPdf.classList.remove("hidden")
+    btnPdf.onclick = () => {
+      if (contentData[calc.contentKey]?.link) {
+        window.open(contentData[calc.contentKey].link, "_blank")
+      }
+    }
+  }
+}
+
+async function salvarPerfilRotina(user) {
+  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
+  const peso = parseFloat(document.getElementById("rotinaPesoAtual")?.value) || null
+  const turno = rotinaTurnoSelecionado
+
+  const btn = document.getElementById("btnSalvarRotinaPerfil")
+  const pill = document.getElementById("rotinaStatusSalvo")
+  if (btn) {
+    btn.disabled = true
+    btn.innerText = "SALVANDO..."
+  }
+
+  const { error } = await supabase
+    .from("users")
+    .update({
+      hora_acordar: hora,
+      peso_atual: peso,
+      turno_treino: turno
+    })
+    .eq("id", user.id)
+
+  if (!error) {
+    user.hora_acordar = hora
+    user.peso_atual = peso
+    user.turno_treino = turno
+    currentUser = user
+    localStorage.setItem("user", JSON.stringify(user))
+    if (pill) pill.innerText = "✓ Salvo agora"
+  } else {
+    alert("Não foi possível salvar no momento. Verifique sua conexão.")
+  }
+
+  if (btn) {
+    btn.disabled = false
+    btn.innerText = "💾 SALVAR E CALCULAR MEUS HORÁRIOS"
+  }
+
+  atualizarRotinaUI()
+}
+
+function atualizarRotinaUI() {
+  atualizarBoxCaloriasRotina()
+
+  const horaAcordar = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
+  const hojeStr = getDataHojeISO()
+  const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
+
+  if (escadaEstado) {
+    const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
+    const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
+    const bateuHoje = totalRef >= infoNivel.refeicoesReq
+
+    const titEl = document.getElementById("rotinaEscadaTitulo")
+    const subEl = document.getElementById("rotinaEscadaSub")
+    const badEl = document.getElementById("rotinaEscadaBadge")
+
+    if (titEl) titEl.innerText = `🪜 Escada da Constância: Degrau ${escadaEstado.nivel_atual}/6`
+    if (subEl) subEl.innerText = `Meta hoje: ${infoNivel.metaTexto} • Feito: ${totalRef}/${infoNivel.refeicoesReq}`
+    if (badEl) {
+      badEl.innerText = bateuHoje ? "✅ Meta cumprida!" : `Falta ${Math.max(0, infoNivel.refeicoesReq - totalRef)}`
+      badEl.classList.toggle("ok", bateuHoje)
+    }
+  }
+
+  const cafeFim = somarMinutosHora(horaAcordar, 180)
+  const almocoIni = somarMinutosHora(horaAcordar, 300)
+  const almocoFim = somarMinutosHora(horaAcordar, 450)
+  const lancheIni = somarMinutosHora(horaAcordar, 540)
+  const lancheFim = somarMinutosHora(horaAcordar, 690)
+  const jantarIni = somarMinutosHora(horaAcordar, 750)
+  const jantarFim = somarMinutosHora(horaAcordar, 900)
+
+  const treinoHorario = rotinaTurnoSelecionado === "manha"
+    ? `entre ${somarMinutosHora(horaAcordar, 60)} e ${somarMinutosHora(horaAcordar, 180)}`
+    : `entre ${somarMinutosHora(horaAcordar, 720)} e ${somarMinutosHora(horaAcordar, 840)}`
+
+  const treinoSugEl = document.getElementById("rotinaHorarioTreinoSugestao")
+  if (treinoSugEl) {
+    treinoSugEl.innerText = `Sugestão (${rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"}): ${treinoHorario}`
+  }
+
+  const refeicoes = [
+    {
+      chave: "cafe",
+      nome: "☕ Café da Manhã",
+      horario: `Entre ${horaAcordar} e ${cafeFim} (até 3h após acordar)`,
+      feito: Boolean(regHoje.cafe),
+      linkKey: "breakfast",
+      opcoes: [
+        "Opção 1: Pão + Ovos mexidos + Fruta (conforme seu cardápio)",
+        "Opção 2: Tapioca ou Cuscuz + Queijo/Frango + Café",
+        "Opção 3: Iogurte natural + Aveia + Fruta picada"
+      ],
+      substitutos: "Carboidrato: Pão francês / Integral / Tapioca / Cuscuz • Proteína: Ovos / Queijo minas / Frango desfiado • Fruta: Banana / Mamão / Maçã"
+    },
+    {
+      chave: "almoco",
+      nome: "🍽️ Almoço",
+      horario: `Entre ${almocoIni} e ${almocoFim} (2h a 5h após o café)`,
+      feito: Boolean(regHoje.almoco),
+      linkKey: "lunch",
+      opcoes: [
+        "Opção 1: Arroz + Feijão + Frango/Carne grelhada + Salada",
+        "Opção 2: Batata ou Macarrão + Proteína magra + Legumes",
+        "Opção 3: Prato prático único (ex: Omelete ou Carne moída com arroz e salada)"
+      ],
+      substitutos: "Base: Arroz / Batata inglesa / Batata doce / Macarrão • Proteína: Frango / Patinho / Peixe / Ovos • Vegetais à vontade"
+    },
+    {
+      chave: "sobremesa",
+      nome: "🍫 Sobremesa",
+      horario: "30 a 90 min após o almoço",
+      feito: null,
+      linkKey: "dessert",
+      opcoes: [
+        "Opção 1: 1 fruta da sua preferência",
+        "Opção 2: 1 quadradinho de chocolate (20g) ou doce encaixado no plano",
+        "Opção 3: Gelatina zero ou doce de leite/paçoca na porção do cardápio"
+      ],
+      substitutos: "Troque entre: Fruta doce / Chocolate 20g / Doce de leite 1 colher / Gelatina"
+    },
+    {
+      chave: "lanche",
+      nome: "🥪 Lanche da Tarde",
+      horario: `Entre ${lancheIni} e ${lancheFim} (2h a 5h após o almoço)`,
+      feito: Boolean(regHoje.lanche),
+      linkKey: "afternoon_snack",
+      opcoes: [
+        "Opção 1: Sanduíche natural de frango ou queijo + Café/Chá",
+        "Opção 2: Vitamina de fruta com leite/whey + Aveia",
+        "Opção 3: Rap10 / Crepioca recheada + Fruta"
+      ],
+      substitutos: "Carboidrato: Pão / Rap10 / Biscoito de arroz / Fruta • Proteína: Whey / Iogurte / Queijo / Frango"
+    },
+    {
+      chave: "jantar",
+      nome: "🥗 Jantar",
+      horario: `Entre ${jantarIni} e ${jantarFim} (2h a 5h após o lanche)`,
+      feito: Boolean(regHoje.jantar),
+      linkKey: "dinner",
+      opcoes: [
+        "Opção 1: Mesma base do almoço (Arroz + Proteína + Salada)",
+        "Opção 2: Lanche reforçado (Pão/Rap10 + Ovos/Frango + Salada)",
+        "Opção 3: Sopa de legumes com carne/frango ou Omelete completo"
+      ],
+      substitutos: "Você pode repetir o almoço ou trocar por lanche proteico equivalente do seu cardápio"
+    }
+  ]
+
+  const container = document.getElementById("rotinaRefeicoesContainer")
+  if (container) {
+    container.innerHTML = refeicoes.map((ref, idx) => {
+      const temCheckEscada = ref.feito !== null
+      const statusBadge = temCheckEscada
+        ? (ref.feito ? `<span class="meal-status-tag done">✅ Feita</span>` : `<span class="meal-status-tag">Pendente</span>`)
+        : `<span class="meal-status-tag">Opcional</span>`
+
+      const checkControls = temCheckEscada
+        ? `
+          <div class="rotina-check-row">
+            <span>Status de hoje:</span>
+            <div class="rotina-check-btns">
+              <button type="button" class="r-chk-btn sim ${ref.feito ? "active" : ""}" onclick="marcarRefeicaoRotina('${ref.chave}', true)">
+                ✅ Fiz
+              </button>
+              <button type="button" class="r-chk-btn nao" onclick="marcarRefeicaoRotina('${ref.chave}', false)">
+                ❌ Não fiz
+              </button>
+            </div>
+          </div>
+        `
+        : ""
+
+      return `
+        <div class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
+          <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden')">
+            <div>
+              <span class="meal-time-pill">🕒 ${ref.horario}</span>
+              <strong>${ref.nome}</strong>
+            </div>
+            ${statusBadge}
+          </button>
+
+          <div id="meal-body-${idx}" class="meal-acc-content hidden">
+            ${ref.opcoes.map(op => `
+              <div class="meal-option-box">
+                <strong>${op.split(":")[0]}:</strong>
+                ${op.split(":").slice(1).join(":")}
+              </div>
+            `).join("")}
+
+            <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
+              🔄 Monte sua própria refeição (ver substitutos) ▾
+            </button>
+            <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
+              ${ref.substitutos}
+              ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="color:#39ff14; font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
+            </div>
+
+            ${checkControls}
+          </div>
+        </div>
+      `
+    }).join("")
+  }
+
+  const treinou = Boolean(regHoje.treino)
+  document.getElementById("btnTreinoFeitoSim")?.classList.toggle("active", treinou)
+}
+
+function toggleRotinaAcc(bodyId) {
+  const body = document.getElementById(bodyId)
+  if (body) body.classList.toggle("hidden")
+}
+window.toggleRotinaAcc = toggleRotinaAcc
+
+function selecionarLocalTreinoRotina(local) {
+  document.getElementById("tabRotinaCasa")?.classList.toggle("active", local === "casa")
+  document.getElementById("tabRotinaAcademia")?.classList.toggle("active", local === "academia")
+  document.getElementById("painelRotinaCasa")?.classList.toggle("hidden", local !== "casa")
+  document.getElementById("painelRotinaAcademia")?.classList.toggle("hidden", local !== "academia")
+}
+window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
+
+function toggleVideoTreinoRotina() {
+  const box = document.getElementById("rotinaVideoBox")
+  const iframe = document.getElementById("rotinaVideoIframe")
+  const btn = document.getElementById("btnToggleVideoTreinoRotina")
+  if (!box || !iframe) return
+
+  const fechado = box.classList.contains("hidden")
+  if (fechado) {
+    iframe.src = iframe.dataset.src
+    box.classList.remove("hidden")
+    if (btn) btn.innerText = "✖️ Fechar player de treino"
+  } else {
+    box.classList.add("hidden")
+    iframe.removeAttribute("src")
+    if (btn) btn.innerText = "▶️ ABRIR PLAYER DE TREINO EM CASA"
+  }
+}
+window.toggleVideoTreinoRotina = toggleVideoTreinoRotina
+
+function abrirEscadaPelaRotina() {
+  showSectionGlobal?.("escadaSection")
+}
+window.abrirEscadaPelaRotina = abrirEscadaPelaRotina
+
+async function marcarRefeicaoRotina(chave, fez) {
+  if (!currentUser || !escadaEstado) return
+  const mapIds = {
+    cafe: "chkCafe",
+    almoco: "chkAlmoco",
+    lanche: "chkLanche",
+    jantar: "chkJantar"
+  }
+  const chk = document.getElementById(mapIds[chave])
+  if (chk) chk.checked = fez
+  await salvarCheckinEscada(currentUser)
+  atualizarRotinaUI()
+}
+window.marcarRefeicaoRotina = marcarRefeicaoRotina
+
+async function marcarTreinoRotina(fez) {
+  if (!currentUser || !escadaEstado) return
+  const chk = document.getElementById("escadaTreinouHoje")
+  if (chk) chk.checked = fez
+  await salvarCheckinEscada(currentUser)
+  atualizarRotinaUI()
+}
+window.marcarTreinoRotina = marcarTreinoRotina
+
+function abrirSuporteIndividualRotina() {
+  const nome = currentUser?.name || "Aluno(a)"
+  const peso = document.getElementById("rotinaPesoAtual")?.value || "não informado"
+  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
+  const calc = calcularCaloriasPorPeso(peso)
+  const kcalTxt = calc ? `${calc.kcal} kcal` : "a definir"
+
+  const texto = `Oi Tainan! Sou ${nome} e estou na tela Sua Rotina na Prática. Gostaria de pedir um ajuste individual (Peso: ${peso}kg | Meta: ${kcalTxt} | Acordo às: ${hora}).`
+  window.open(`https://wa.me/${WHATSAPP_SUPORTE_INDIVIDUAL}?text=${encodeURIComponent(texto)}`, "_blank")
+}
+window.abrirSuporteIndividualRotina = abrirSuporteIndividualRotina
 
 /* ---------------- ONE SIGNAL ---------------- */
 
@@ -1330,6 +1718,7 @@ async function salvarCheckinEscada(user) {
       historico_checkins: novoHistoricoCompleto
     }
     renderizarEscadaUI(msg)
+    atualizarRotinaUI()
   } else {
     alert("Erro ao salvar check-in. Tente novamente.")
   }
