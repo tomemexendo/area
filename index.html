@@ -786,6 +786,30 @@
   </div>
 </div>
 
+  <!-- MODAL PLAYER DE TREINO EM TELA CHEIA VERTICAL -->
+<div id="modalPlayerTreino" class="player-fullscreen-overlay hidden">
+  <div class="player-fullscreen-header">
+    <div class="player-fullscreen-title">
+      <strong id="playerModalTitulo">💪 Treino em Casa</strong>
+      <small>Toque no ícone <strong>☰ (1/7)</strong> no canto do vídeo para escolher o treino</small>
+    </div>
+    <button type="button" class="player-close-btn" onclick="fecharPlaylistCasaRotina()">
+      ✕ Fechar
+    </button>
+  </div>
+
+  <div class="player-fullscreen-body">
+    <iframe
+      id="rotinaVideoIframe"
+      src=""
+      title="Treino em Casa Tô Me Mexendo"
+      frameborder="0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+      allowfullscreen>
+    </iframe>
+  </div>
+</div>
+
 <script type="module" src="script.js"></script>
 </body>
 </html>
