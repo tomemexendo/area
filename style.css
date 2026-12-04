@@ -2782,15 +2782,20 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   font-weight: 900;
 }
 
-/* CARD DA ESCADA DA CONSTÂNCIA COM META EM DESTAQUE */
 
+/* =========================================================
+   ESCADA DA CONSTÂNCIA NA ROTINA (VERSÃO ORIGINAL DA FOTO)
+========================================================= */
 
 .rotina-escada-destaque {
-  padding: 14px;
-  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 14px;
+  border-radius: 18px;
   background: #ffffff;
   border: 2px solid #ff1493;
-  box-shadow: 0 6px 18px rgba(255, 20, 147, 0.12);
+  box-shadow: 0 8px 22px rgba(255, 20, 147, 0.14);
   cursor: pointer;
 }
 
@@ -2799,7 +2804,6 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 9px;
 }
 
 .rotina-escada-degrau {
@@ -2807,13 +2811,96 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   font-weight: 900;
   color: #ff1493;
   letter-spacing: 0.3px;
+  text-transform: uppercase;
 }
 
+.rotina-meta-badge {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.rotina-meta-badge.ok {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #22c55e;
+}
+
+/* Grade dos 6 degraus subindo */
+.rotina-escada-steps {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  align-items: flex-end;
+  gap: 5px;
+  padding: 18px 2px 4px;
+}
+
+.r-step-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.r-step-tag {
+  background: #ff1493;
+  color: #ffffff;
+  font-size: 7.5px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 5px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(255, 20, 147, 0.35);
+}
+
+.r-step-bar {
+  width: 100%;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px 2px;
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #475569;
+  word-break: break-word;
+}
+
+.r-step-bar.done {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.r-step-bar.current {
+  background: #ff1493;
+  border-color: #be185d;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 20, 147, 0.35);
+}
+
+.r-step-bar.goal-step:not(.current):not(.done) {
+  background: #f8fafc;
+  border: 1.5px dashed #94a3b8;
+  color: #475569;
+}
+
+/* Caixa rosa clarinha com a meta em destaque */
 .rotina-escada-meta-box {
   background: #fdf2f8;
   border: 1.5px solid #f9a8d4;
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: 13px;
+  padding: 11px 13px;
 }
 
 .rotina-escada-only {
@@ -2822,6 +2909,7 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   font-weight: 900;
   color: #be185d;
   margin-bottom: 3px;
+  letter-spacing: 0.2px;
 }
 
 .rotina-escada-meta-box strong {
@@ -2836,7 +2924,6 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 8px;
   font-size: 11.5px;
   color: #475569;
 }
@@ -2845,24 +2932,6 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   font-weight: 800;
   color: #ff1493;
 }
-
-.rotina-meta-badge {
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 4px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.rotina-meta-badge.ok {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #22c55e;
-}
-
 
 /* SANFONAS PRINCIPAIS (DIETA E TREINO) */
 .rotina-accordion {
