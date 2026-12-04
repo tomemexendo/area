@@ -161,37 +161,47 @@
       </p>
     </div>
 
-    <!-- ATALHO PASSO A PASSO / NOTIFICAÇÕES INTERNAS -->
-    <button id="cardPassoAPassoHome" class="btn notif-inbox-card" onclick="abrirModalNotificacoes()">
-      <span class="notification-icon" id="homeInboxCount">5</span>
-      <span class="notification-content">
-        <strong>📋 SEU PASSO A PASSO & AVISOS</strong>
-        <small id="homeInboxSubtitle">Clique aqui para completar seus primeiros passos</small>
-      </span>
-      <span class="notification-arrow">›</span>
-    </button>
+    <!-- LINHA COM PASSO A PASSO (ESQUERDA) E ATIVAR NOTIFICAÇÕES (DIREITA) -->
+    <div class="home-top-dual">
+      <button id="cardPassoAPassoHome" class="dual-card dual-steps" onclick="abrirModalNotificacoes()">
+        <div class="dual-top">
+          <span class="dual-badge" id="homeInboxCount">5</span>
+          <span class="dual-arrow">›</span>
+        </div>
+        <strong>📋 PASSO A PASSO</strong>
+        <small id="homeInboxSubtitle">Complete seus passos iniciais</small>
+      </button>
 
-    <!-- NOTIFICAÇÕES PUSH -->
-    <h3>🔔 QUER INCENTIVO DURANTE O DIA? 📢</h3>
-
-    <button id="enablePush" class="btn orange notification-card">
-      <span class="notification-icon">✓</span>
-      <span class="notification-content">
-        <strong>ATIVAR NOTIFICAÇÕES</strong>
-        <small>Vou te lembrar de cuidar de você na correria ⏰️</small>
-      </span>
-      <span class="notification-arrow">›</span>
-    </button>
+      <button id="enablePush" class="dual-card dual-push">
+        <div class="dual-top">
+          <span class="dual-icon">🔔</span>
+          <span class="dual-arrow">›</span>
+        </div>
+        <strong>ATIVAR INCENTIVO</strong>
+        <small>Lembretes diários na correria</small>
+      </button>
+    </div>
 
     <div id="pushBlockedMsg" class="card help hidden">
       <h2>🔔 Notificações bloqueadas</h2>
       <p>Seu navegador bloqueou as notificações. Para ativar:</p>
       <p>
-        1. Clique no 🔒 ao lado da URL<br>
-        2. Vá em “Notificações”<br>
-        3. Mude para “Permitir”
+1. Clique no 🔒 ao lado da URL<br>
+2. Vá em “Notificações”<br>
+3. Mude para “Permitir”
       </p>
     </div>
+
+    <!-- DESTAQUE: SUA ROTINA NA PRÁTICA -->
+    <button id="btn_abrir_rotina" class="rotina-hero-btn">
+      <span class="rotina-hero-icon">⚡</span>
+      <span class="rotina-hero-content">
+        <span class="rotina-hero-tag">GUIA DIÁRIO PERSONALIZADO</span>
+        <strong>SUA ROTINA NA PRÁTICA</strong>
+        <small>Horários das refeições, calorias, dieta, treino e Escada em um só lugar</small>
+      </span>
+      <span class="rotina-hero-arrow">›</span>
+    </button>
 
     <!-- CATEGORIAS -->
     <h3>👇 ACESSE TUDO POR AQUI</h3>
@@ -245,6 +255,163 @@
         <span class="quick-arrow">›</span>
       </button>
     </div>
+  </div>
+
+  <!-- ========================= -->
+  <!-- TELA: SUA ROTINA NA PRÁTICA -->
+  <!-- ========================= -->
+  <div id="rotinaSection" class="layout-single hidden">
+    <button id="backFromRotina" class="btn blue">← VOLTAR</button>
+    <h2>⚡ SUA ROTINA NA PRÁTICA</h2>
+
+    <!-- 1. PERFIL EDITÁVEL (HORÁRIO + PESO + TURNO TREINO) -->
+    <div class="rotina-perfil-card">
+      <div class="rotina-perfil-header">
+        <strong>⚙️ Seus Dados do Dia</strong>
+        <span id="rotinaStatusSalvo" class="rotina-salvo-pill">Salvo na sua conta</span>
+      </div>
+
+      <div class="rotina-inputs-grid">
+        <div class="rotina-field">
+          <label for="rotinaHoraAcordar">⏰ Hora que acorda</label>
+          <input type="time" id="rotinaHoraAcordar" value="06:00">
+        </div>
+
+        <div class="rotina-field">
+          <label for="rotinaPesoAtual">⚖️ Peso atual (kg)</label>
+          <input type="number" id="rotinaPesoAtual" placeholder="Ex: 72" step="0.1" min="30" max="300">
+        </div>
+      </div>
+
+      <div class="rotina-field" style="margin-top:8px;">
+        <label>🏋️ Prefere treinar em qual período?</label>
+        <div class="rotina-turno-tabs">
+          <button type="button" id="btnTurnoManha" class="turno-btn active" onclick="selecionarTurnoTreino('manha')">
+            🌅 Manhã
+          </button>
+          <button type="button" id="btnTurnoNoite" class="turno-btn" onclick="selecionarTurnoTreino('noite')">
+            🌙 Noite
+          </button>
+        </div>
+      </div>
+
+      <!-- RECOMENDAÇÃO DE CALORIAS -->
+      <div id="rotinaCaloriasBox" class="rotina-kcal-box">
+        <div>
+          <span class="rotina-kcal-label">🔥 RECOMENDAÇÃO DIÁRIA ESTIMADA</span>
+          <div id="rotinaKcalValor" class="rotina-kcal-valor">Informe seu peso acima</div>
+          <small id="rotinaKcalFaixa" class="rotina-kcal-sub">Menos de 60kg: 1400 • 60–90kg: 1700 • 90–120kg: 2000 • +120kg: 2300 kcal</small>
+        </div>
+        <button type="button" id="btnAbrirCardapioFaixa" class="rotina-kcal-btn hidden">
+          📄 Ver Cardápio
+        </button>
+      </div>
+
+      <button type="button" id="btnSalvarRotinaPerfil" class="btn-salvar-rotina">
+        💾 SALVAR E CALCULAR MEUS HORÁRIOS
+      </button>
+    </div>
+
+    <!-- MINI STATUS DA ESCADA DA CONSTÂNCIA -->
+    <div class="rotina-escada-strip" onclick="abrirEscadaPelaRotina()">
+      <div>
+        <strong id="rotinaEscadaTitulo">🪜 Escada da Constância: Degrau 1/6</strong>
+        <small id="rotinaEscadaSub">Meta hoje: 1 refeição • Feito: 0/1</small>
+      </div>
+      <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
+    </div>
+
+    <!-- 2. SANFONA PRINCIPAL: DIETA -->
+    <div class="rotina-accordion">
+      <button type="button" class="rotina-acc-header dieta-acc" onclick="toggleRotinaAcc('rotinaDietaBody')">
+        <div class="rotina-acc-title">
+          <span class="rotina-acc-icon">🍎</span>
+          <div>
+            <strong>MINHA DIETA DE HOJE</strong>
+            <small>Horários calculados, opções e check-in automático</small>
+          </div>
+        </div>
+        <span class="rotina-acc-chevron">▼</span>
+      </button>
+
+      <div id="rotinaDietaBody" class="rotina-acc-body">
+        <div id="rotinaRefeicoesContainer"></div>
+      </div>
+    </div>
+
+    <!-- 3. SANFONA PRINCIPAL: TREINO -->
+    <div class="rotina-accordion">
+      <button type="button" class="rotina-acc-header treino-acc" onclick="toggleRotinaAcc('rotinaTreinoBody')">
+        <div class="rotina-acc-title">
+          <span class="rotina-acc-icon">💪</span>
+          <div>
+            <strong>MEU TREINO DE HOJE</strong>
+            <small id="rotinaHorarioTreinoSugestao">Sugestão: calcule seus horários acima</small>
+          </div>
+        </div>
+        <span class="rotina-acc-chevron">▼</span>
+      </button>
+
+      <div id="rotinaTreinoBody" class="rotina-acc-body hidden">
+        <div class="rotina-treino-tabs">
+          <button type="button" id="tabRotinaCasa" class="rotina-sub-tab active" onclick="selecionarLocalTreinoRotina('casa')">
+            🏠 Treino em Casa
+          </button>
+          <button type="button" id="tabRotinaAcademia" class="rotina-sub-tab" onclick="selecionarLocalTreinoRotina('academia')">
+            🏋️ Treino na Academia
+          </button>
+        </div>
+
+        <!-- PAINEL TREINO EM CASA -->
+        <div id="painelRotinaCasa" class="rotina-treino-panel">
+          <p style="font-size:12px; color:#cbd5e1; margin:0 0 10px;">
+            Assista direto por aqui sem sair do app ou abra a programação completa:
+          </p>
+          <button type="button" id="btnToggleVideoTreinoRotina" class="btn-video-escada" onclick="toggleVideoTreinoRotina()">
+            ▶️ ABRIR PLAYER DE TREINO EM CASA
+          </button>
+          <div id="rotinaVideoBox" class="rotina-video-box hidden">
+            <iframe
+              id="rotinaVideoIframe"
+              src=""
+              data-src="https://www.youtube.com/embed/videoseries?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt"
+              title="Treino em Casa Tô Me Mexendo"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen>
+            </iframe>
+          </div>
+          <button type="button" id="btnAbrirLinkCasaCompleto" class="btn green" style="margin-top:10px; min-height:44px; font-size:13px;">
+            📲 ABRIR PLAYLIST COMPLETA NO YOUTUBE ›
+          </button>
+        </div>
+
+        <!-- PAINEL TREINO NA ACADEMIA -->
+        <div id="painelRotinaAcademia" class="rotina-treino-panel hidden">
+          <p style="font-size:12px; color:#cbd5e1; margin:0 0 10px;">
+            Acesse sua ficha de treino da academia (em breve ficha interativa direto aqui!):
+          </p>
+          <button type="button" id="btnAbrirLinkAcademiaCompleto" class="btn green" style="min-height:46px; font-size:13px;">
+            📋 ABRIR MINHA FICHA DE ACADEMIA ›
+          </button>
+        </div>
+
+        <!-- CHECK-IN DO TREINO NA ESCADA -->
+        <div class="rotina-treino-check-box">
+          <span>Concluiu o treino de hoje?</span>
+          <div class="rotina-check-btns">
+            <button type="button" id="btnTreinoFeitoSim" class="r-chk-btn sim" onclick="marcarTreinoRotina(true)">
+              ✅ Fiz o treino
+            </button>
+            <button type="button" id="btnTreinoFeitoNao" class="r-chk-btn nao" onclick="marcarTreinoRotina(false)">
+              ❌ Não fiz
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="height:60px;"></div>
   </div>
 
   <!-- ========================= -->
@@ -566,6 +733,12 @@
     </button>
   </div>
 </div>
+
+<!-- BOTÃO FLUTUANTE SUPORTE INDIVIDUAL (APARECE NA ROTINA NA PRÁTICA) -->
+<button id="btnSuporteRotinaFloat" class="suporte-rotina-float" onclick="abrirSuporteIndividualRotina()">
+  <span>💬</span>
+  <span>Pedir ajuste<br><strong>individual</strong></span>
+</button>
 
 <!-- BOTÃO FLUTUANTE INSTALAR APP -->
 <button id="btnInstalarAppFloat" class="install-float-btn" onclick="abrirModalInstalarApp()">
