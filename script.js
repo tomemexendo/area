@@ -1004,11 +1004,11 @@ function converterYoutubeParaEmbed(url = "") {
     const u = new URL(url)
     const listId = u.searchParams.get("list")
     if (listId) {
-      return `https://www.youtube.com/embed/videoseries?list=${listId}`
+      return `https://www.youtube.com/embed?listType=playlist&list=${listId}&rel=0&modestbranding=1&playsinline=1`
     }
     const videoId = u.searchParams.get("v") || (u.hostname.includes("youtu.be") ? u.pathname.slice(1) : "")
     if (videoId) {
-      return `https://www.youtube.com/embed/${videoId}`
+      return `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1`
     }
   } catch (e) {
     console.log("Erro URL YouTube:", e)
@@ -1019,23 +1019,20 @@ function converterYoutubeParaEmbed(url = "") {
 let playlistCasaAtiva = null
 
 function abrirPlaylistCasaRotina(tipo) {
-  const box = document.getElementById("rotinaVideoBox")
+  const modal = document.getElementById("modalPlayerTreino")
   const iframe = document.getElementById("rotinaVideoIframe")
-  const btnFechar = document.getElementById("btnFecharVideoCasaRotina")
-  if (!box || !iframe) return
-
-  if (!box.classList.contains("hidden") && playlistCasaAtiva === tipo) {
-    fecharPlaylistCasaRotina()
-    return
-  }
+  const titulo = document.getElementById("playerModalTitulo")
+  if (!modal || !iframe) return
 
   const isTeste = currentUser?.status === "teste"
   let linkOriginal = ""
 
   if (tipo === "completo") {
     linkOriginal = isTeste ? LINK_TREINO_CASA_TESTE : (contentData["home_workout"]?.link || "")
+    if (titulo) titulo.innerText = "💪 Treino Completo pra Casa (Semana)"
   } else if (tipo === "5min") {
     linkOriginal = contentData["quick_workouts"]?.link || ""
+    if (titulo) titulo.innerText = "⚡ Treinos de 5 Minutos"
   }
 
   if (!linkOriginal) {
@@ -1043,23 +1040,19 @@ function abrirPlaylistCasaRotina(tipo) {
     return
   }
 
-  const embedUrl = converterYoutubeParaEmbed(linkOriginal)
-  iframe.src = embedUrl
-  box.classList.remove("hidden")
-  btnFechar?.classList.remove("hidden")
-  playlistCasaAtiva = tipo
+  iframe.src = converterYoutubeParaEmbed(linkOriginal)
+  modal.classList.remove("hidden")
+  document.body.style.overflow = "hidden"
 }
 window.abrirPlaylistCasaRotina = abrirPlaylistCasaRotina
 
 function fecharPlaylistCasaRotina() {
-  const box = document.getElementById("rotinaVideoBox")
+  const modal = document.getElementById("modalPlayerTreino")
   const iframe = document.getElementById("rotinaVideoIframe")
-  const btnFechar = document.getElementById("btnFecharVideoCasaRotina")
 
-  box?.classList.add("hidden")
-  btnFechar?.classList.add("hidden")
+  modal?.classList.add("hidden")
   iframe?.removeAttribute("src")
-  playlistCasaAtiva = null
+  document.body.style.overflow = ""
 }
 window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 
