@@ -1488,71 +1488,101 @@ function estruturarTreinoAcademiaHTML(rows = []) {
   const exercicios = []
   let blocoHiit = null
 
+  // Junta todo o texto inicial antes do primeiro "EXERCÍCIO 1" para extrair cabeçalho mesmo se o Google fundir células
+  const blocoTopoLinhas = []
+  const blocoTopoLinks = []
+  let idxPrimeiroExercicio = rows.length
+
   for (let i = 0; i < rows.length; i++) {
+    const cells = rows[i] || []
+    const textos = [...new Set(cells.map(c => c.text).filter(Boolean))]
+    if (!textos.length) continue
+
+    if (/^EXERC[IÍ]CIO\s*1\b/i.test(textos[0]) || textos.some(t => /^EXERC[IÍ]CIO\s*1\b/i.test(t))) {
+      idxPrimeiroExercicio = i
+      break
+    }
+
+    textos.forEach(t => {
+      t.split("\n").forEach(sub => {
+        const limpo = sub.trim()
+        if (limpo && !blocoTopoLinhas.includes(limpo)) blocoTopoLinhas.push(limpo)
+      })
+    })
+    blocoTopoLinks.push(...cells.flatMap(c => c.links))
+  }
+
+  const textoTopoFull = blocoTopoLinhas.join(" \n ")
+
+  // 1. Extrai Título do Mês
+  const matchMes = textoTopoFull.match(/((?:T[ÔO]\s*ME\s*MEXENDO\s*)?ACADEMIA\s+TREINO\s+DE\s+[A-ZÇÃÕÁÉÍÓÚ]+)/i)
+  if (matchMes) mesTitulo = matchMes[1].trim()
+
+  // 2. Extrai Título do Treino (ex: TREINO A PERNAS E GLÚTEOS)
+  const matchTreino = textoTopoFull.match(/(TREINO\s+[A-Z]\b[^\n]*?)(?=\s+M[ÉE]TODO|\s+CAD[ÊE]NCIA|\s+DESCANSO|\n|$)/i)
+  if (matchTreino) {
+    treinoTitulo = matchTreino[1].trim()
+  }
+
+  // 3. Extrai Método do Treino (caso Treino C: CIRCUITO)
+  const matchMetodoTopo = textoTopoFull.match(/M[ÉE]TODO\s*[:\-]?\s*([A-ZÇÃÕÁÉÍÓÚ0-9 ]+?)(?=\s+CAD[ÊE]NCIA|\n|$)/i)
+  if (matchMetodoTopo && !/CAD[ÊE]NCIA/i.test(matchMetodoTopo[1])) {
+    metodoTreino = matchMetodoTopo[1].trim()
+  }
+
+  // 4. Extrai Cadência (ex: 5010 ou CONTROLADA)
+  const matchCadNum = textoTopoFull.match(/CAD[ÊE]NCIA[\s\S]{0,60}?(\b\d{4}\b|\bCONTROLADA\b|\bCADENCIADA\b|\bLENTA\b)/i)
+  if (matchCadNum) {
+    cadencia = matchCadNum[1].trim()
+  } else {
+    // Fallback por linha seguinte à palavra CADÊNCIA
+    const idxCadLinha = blocoTopoLinhas.findIndex(l => /CAD[ÊE]NCIA/i.test(l))
+    if (idxCadLinha !== -1) {
+      for (let k = idxCadLinha + 1; k < blocoTopoLinhas.length; k++) {
+        const cand = blocoTopoLinhas[k]
+        if (!/DESCANSO|V[ÍI]DEO|AQUECIMENTO|ALONGAMENTO|CARDIO/i.test(cand)) {
+          cadencia = cand
+          break
+        }
+      }
+    }
+  }
+
+  // 5. Extrai Descanso entre séries (ex: De 1 minuto e meio a 3 minutos / 30 a 60 segundos)
+  const matchDesc = textoTopoFull.match(/DESCANSO(?:\s+ENTRE\s+S[ÉE]RIES)?[\s\S]{0,40}?\b((?:De\s+)?\d+[^\n]{3,45}?(?:minutos?|segundos?|seg|min))/i)
+  if (matchDesc) {
+    descanso = matchDesc[1].trim()
+  } else {
+    const idxDescLinha = blocoTopoLinhas.findIndex(l => /DESCANSO/i.test(l))
+    if (idxDescLinha !== -1) {
+      for (let k = idxDescLinha + 1; k < blocoTopoLinhas.length; k++) {
+        const cand = blocoTopoLinhas[k]
+        if (!/V[ÍI]DEO|AQUECIMENTO|ALONGAMENTO|CARDIO/i.test(cand) && cand !== cadencia) {
+          descanso = cand
+          break
+        }
+      }
+    }
+  }
+
+  cadenciaVideo = [...new Set(blocoTopoLinks)][0] || ""
+
+  // 6. Notas (Aquecimento, Alongamento, Cardio)
+  blocoTopoLinhas.forEach(l => {
+    if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(l) && !notas.includes(l)) {
+      notas.push(l)
+    }
+  })
+
+  // 7. Percorre os Exercícios e o HIIT a partir do idxPrimeiroExercicio
+  for (let i = idxPrimeiroExercicio; i < rows.length; i++) {
     const cells = rows[i] || []
     const textosUnicos = [...new Set(cells.map(c => c.text).filter(Boolean))]
     const linhaUpper = textosUnicos.join(" | ").toUpperCase()
 
     if (!textosUnicos.length) continue
 
-    // 1. Cabeçalho do mês
-    if (linhaUpper.includes("TREINO DE ") && !linhaUpper.includes("ABDÔMEN") && !linhaUpper.includes("ABDOMEN")) {
-      mesTitulo = textosUnicos[0].replace(/\n/g, " ")
-      continue
-    }
-
-    // 2. Título do treino
-    if (/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
-      treinoTitulo = textosUnicos[0].replace(/\n/g, " — ")
-      continue
-    }
-
-    // 3. Linha de CADÊNCIA e DESCANSO (A, B e C)
-    if (linhaUpper.includes("CADÊNCIA") || linhaUpper.includes("CADENCIA")) {
-      let proxRow = []
-      let idxValores = i + 1
-      for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
-        const cand = [...new Set((rows[k] || []).map(c => c.text).filter(Boolean))]
-        if (cand.length && !cand.join(" ").toUpperCase().includes("CADÊNCIA")) {
-          proxRow = rows[k] || []
-          idxValores = k
-          break
-        }
-      }
-
-      const proxUnicos = [...new Set(proxRow.map(c => c.text).filter(Boolean))]
-      const temMetodoNaLinha = textosUnicos.some(t => t.toUpperCase().includes("MÉTODO") || t.toUpperCase().includes("METODO"))
-
-      if (temMetodoNaLinha) {
-        metodoTreino = proxRow[0]?.text || proxUnicos[0] || ""
-        cadencia = proxRow[1]?.text || proxUnicos[1] || ""
-        descanso = proxRow[2]?.text || proxUnicos[2] || ""
-      } else {
-        // Colunas A-B (índice 0-1) = Cadência | Colunas C-D (índice 2-3) = Descanso
-        cadencia = (proxRow[0]?.text || proxUnicos[0] || "").trim()
-        descanso = (proxRow[2]?.text || proxUnicos[1] || "").trim()
-
-        // Se vieram concatenados na mesma célula (ex: "5010\nDe 1 minuto e meio a 3 minutos")
-        if (!descanso && cadencia.includes("\n")) {
-          const partes = cadencia.split("\n").map(p => p.trim()).filter(Boolean)
-          cadencia = partes[0] || "-"
-          descanso = partes.slice(1).join(" ") || "-"
-        }
-      }
-
-      const rowVideoCad = rows[idxValores + 1] || []
-      cadenciaVideo = rowVideoCad.flatMap(c => c.links)[0] || ""
-      continue
-    }
-
-    // 4. Notas (Aquecimento, Alongamento, Cardio)
-    if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textosUnicos[0] || "")) {
-      const nota = textosUnicos[0]
-      if (!notas.includes(nota)) notas.push(nota)
-      continue
-    }
-
-    // 5. Bloco HIIT (no Treino C)
+    // Bloco HIIT (no Treino C)
     if (linhaUpper.includes("HIIT") && !/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
       const itensHiit = []
       const linksHiit = []
@@ -1583,7 +1613,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       break
     }
 
-    // 6. Exercícios (EXERCÍCIO 1, 2, 3...)
+    // Exercícios (EXERCÍCIO 1, 2, 3...)
     if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
       const labelEx = textosUnicos[0]
 
@@ -1609,7 +1639,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       let series = ""
       let reps = ""
 
-      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 14, rows.length); j++) {
+      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 15, rows.length); j++) {
         const r = rows[j] || []
         const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
         const rJoined = rUnicos.join(" ").toUpperCase()
@@ -1623,23 +1653,28 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
           const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
           if (segMatch) reps = segMatch[1].toLowerCase()
-        } else if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
-          metodoVideo = r.flatMap(c => c.links)[0] || ""
-          const textoMetodoLinha = rUnicos.join(" ").replace(/https?:\/\/\S+/g, "").trim()
+        }
 
-          // Se o valor vier na mesma linha (ex: "MÉTODO: BI-SET" ou coluna ao lado)
-          if (textoMetodoLinha.replace(/^M[ÉE]TODO:?\s*/i, "").trim().length > 0) {
-            metodoEx = textoMetodoLinha
+        if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
+          metodoVideo = r.flatMap(c => c.links)[0] || metodoVideo
+          // Tenta extrair tudo que vem na célula ou nas linhas internas da célula
+          const textoMetodoBruto = rUnicos
+            .join("\n")
+            .replace(/https?:\/\/\S+/g, "")
+            .replace(/▶️\s*V[ÍI]DEO[^\n]*/gi, "")
+            .trim()
+
+          const semPrefixo = textoMetodoBruto.replace(/^M[ÉE]TODO\s*[:\-]?\s*/i, "").trim()
+          if (semPrefixo.length > 0) {
+            metodoEx = `MÉTODO: ${semPrefixo.replace(/\n+/g, " ")}`
           } else {
-            // Se o nome do método estiver na linha imediatamente abaixo
             const proxM = [...new Set((rows[j + 1] || []).map(c => c.text).filter(Boolean))]
             const valProxM = (proxM[0] || "").replace(/https?:\/\/\S+/g, "").trim()
-            metodoEx = valProxM ? `MÉTODO: ${valProxM}` : textoMetodoLinha
-            if (!metodoVideo) {
-              metodoVideo = (rows[j + 1] || []).flatMap(c => c.links)[0] || ""
-            }
+            if (valProxM) metodoEx = `MÉTODO: ${valProxM}`
           }
-        } else if (rJoined.includes("TRABALHA")) {
+        }
+
+        if (rJoined.includes("TRABALHA")) {
           const valRow = rows[j + 1] || []
           const vals = [...new Set(valRow.map(c => c.text).filter(Boolean))]
           trabalha = vals[0] || "-"
