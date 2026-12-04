@@ -1181,19 +1181,22 @@ const BLOCO_MONTAR_CAFE_LANCHE = `
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
 
-      // Todas as opções (1, 2, 3...) vêm fechadas e abrem só ao clicar
+     // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
       const opcoesHtml = (blocoPlanilha?.opcoes?.length)
-        ? blocoPlanilha.opcoes.map((op, opIdx) => `
-              <div id="op-card-${idx}-${opIdx}" class="meal-option-acc">
+        ? blocoPlanilha.opcoes.map((op, opIdx) => {
+            const isPrimeira = opIdx === 0
+            return `
+              <div id="op-card-${idx}-${opIdx}" class="meal-option-acc ${isPrimeira ? "open" : ""}">
                 <button type="button" class="meal-option-header" onclick="toggleOpcaoRefeicao(${idx}, ${opIdx})">
                   <span><strong>${op.opcao}:</strong> ${op.descricao}</span>
                   <span class="op-chevron">▾</span>
                 </button>
-                <div id="op-body-${idx}-${opIdx}" class="meal-option-body hidden">
+                <div id="op-body-${idx}-${opIdx}" class="meal-option-body ${isPrimeira ? "" : "hidden"}">
                   <div style="color:#334155; white-space:pre-line; font-size:12px; line-height:1.45;">${op.quantidades}</div>
                 </div>
               </div>
-            `).join("")
+            `
+          }).join("")
         : `<div class="meal-option-box"><strong>Cardápio:</strong> Abra a tabela completa abaixo para ver as quantidades.</div>`
 
       const checkControls = temCheckEscada
