@@ -3091,3 +3091,16 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
 body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
   display: flex;
 }
+
+
+.rotina-casa-opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-5min {
+  background: linear-gradient(135deg, #ff1493, #be185d) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
