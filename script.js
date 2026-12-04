@@ -504,6 +504,18 @@ function extrairPlaylistUrlYoutube(url = "") {
   return { embed: url, playlistPage: url }
 }
 
+function extrairVideoIdYoutube(url = "") {
+  if (!url) return ""
+  try {
+    const u = new URL(url)
+    if (u.hostname.includes("youtu.be")) return u.pathname.replace("/", "").split("?")[0]
+    if (u.pathname.includes("/shorts/")) return u.pathname.split("/shorts/")[1]?.split("?")[0] || ""
+    return u.searchParams.get("v") || ""
+  } catch {
+    return ""
+  }
+}
+
 /* ---------------- DASHBOARD ---------------- */
 
 function renderDashboard(user) {
@@ -755,30 +767,6 @@ function calcularCaloriasPorPeso(peso) {
 
 const PLANILHA_CARDAPIOS_ID = "1l_WiV62HxMvANDJHYQ31A-OBvrl_PC36wBVmIk3PWIk"
 let cardapiosCachePorKcal = {}
-
-function parseCSVLine(line) {
-  const result = []
-  let cur = ""
-  let inQuotes = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"'
-        i++
-      } else {
-        inQuotes = !inQuotes
-      }
-    } else if (ch === "," && !inQuotes) {
-      result.push(cur.trim())
-      cur = ""
-    } else {
-      cur += ch
-    }
-  }
-  result.push(cur.trim())
-  return result
-}
 
 function parseCSVCompleto(csvText) {
   const rows = []
@@ -1181,8 +1169,6 @@ async function atualizarRotinaUI() {
     }).join("")
   }
 
- 
-
   const treinou = Boolean(regHoje.treino)
   document.getElementById("btnTreinoFeitoSim")?.classList.toggle("active", treinou)
 }
@@ -1198,42 +1184,169 @@ function selecionarLocalTreinoRotina(local) {
   document.getElementById("tabRotinaAcademia")?.classList.toggle("active", local === "academia")
   document.getElementById("painelRotinaCasa")?.classList.toggle("hidden", local !== "casa")
   document.getElementById("painelRotinaAcademia")?.classList.toggle("hidden", local !== "academia")
+
+  if (local === "academia") {
+    carregarFichaAcademia("TREINO A")
+  }
 }
 window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
 
+/* =========================================================
+   TREINOS EM CASA (ABAS TREINOS_SEMANA E TREINOS_5MIN)
+   Colunas esperadas: DIA | TITULO | LINK
+========================================================= */
+
+const PLANILHA_TREINOS_CASA_ID = "1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo"
+let treinosCasaCache = {}
+
+async function carregarTreinosCasaAba(nomeAba) {
+  if (treinosCasaCache[nomeAba]?.length > 0) return treinosCasaCache[nomeAba]
+
+  const cacheKey = `cache_${nomeAba.toLowerCase()}`
+  try {
+    const cache = JSON.parse(localStorage.getItem(cacheKey) || "null")
+    if (cache && Date.now() - cache.ts < 2 * 3600 * 1000 && cache.data?.length) {
+      treinosCasaCache[nomeAba] = cache.data
+      return cache.data
+    }
+  } catch {}
+
+  const url = `https://docs.google.com/spreadsheets/d/${PLANILHA_TREINOS_CASA_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nomeAba)}`
+
+  try {
+    const res = await fetch(url)
+    const csv = await res.text()
+    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) return []
+
+    const linhas = parseCSVCompleto(csv)
+    const lista = []
+
+    for (let i = 0; i < linhas.length; i++) {
+      const col0 = linhas[i][0] || ""
+      const col1 = linhas[i][1] || ""
+      const col2 = linhas[i][2] || ""
+
+      // Ignora linha de cabeçalho caso exista
+      if (normalizeText(col0) === "dia" && normalizeText(col2).includes("link")) continue
+
+      // Suporta 3 colunas (DIA | TITULO | LINK) ou 2 colunas (TITULO | LINK)
+      const link = col2.startsWith("http") ? col2 : (col1.startsWith("http") ? col1 : "")
+      if (!link) continue
+
+      const dia = col2.startsWith("http") ? col0 : `Treino ${lista.length + 1}`
+      const titulo = col2.startsWith("http") ? col1 : col0
+
+      lista.push({
+        dia: dia || `Dia ${lista.length + 1}`,
+        titulo: titulo || "Treino Tô Me Mexendo",
+        link,
+        videoId: extrairVideoIdYoutube(link)
+      })
+    }
+
+    if (lista.length > 0) {
+      treinosCasaCache[nomeAba] = lista
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: lista }))
+      } catch {}
+    }
+
+    return lista
+  } catch (e) {
+    console.error(`Erro ao carregar aba ${nomeAba}:`, e)
+    return []
+  }
+}
+
+function tocarVideoTreinoNaLista(index, link, tituloTexto) {
+  const wrapper = document.getElementById("playerVideoWrapper")
+  const iframe = document.getElementById("rotinaVideoIframe")
+  const sub = document.getElementById("playerModalSubtitulo")
+  if (!wrapper || !iframe) return
+
+  const videoId = extrairVideoIdYoutube(link)
+  if (!videoId) {
+    window.open(link, "_blank")
+    return
+  }
+
+  iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`
+  wrapper.classList.remove("hidden")
+  if (sub) sub.innerText = `▶ Tocando: ${tituloTexto}`
+
+  document.querySelectorAll(".yt-video-card").forEach((el, idx) => {
+    el.classList.toggle("active", idx === index)
+  })
+}
+window.tocarVideoTreinoNaLista = tocarVideoTreinoNaLista
+
 async function abrirPlaylistCasaRotina(tipo) {
   const modal = document.getElementById("modalPlayerTreino")
+  const wrapper = document.getElementById("playerVideoWrapper")
   const iframe = document.getElementById("rotinaVideoIframe")
   const titulo = document.getElementById("playerModalTitulo")
-  if (!modal || !iframe) return
+  const subtitulo = document.getElementById("playerModalSubtitulo")
+  const bannerNome = document.getElementById("ytPlaylistNome")
+  const listaContainer = document.getElementById("listaTreinosSemanaContainer")
+  if (!modal || !listaContainer) return
 
   if (!Object.keys(contentData).length) {
     await loadContent()
   }
 
   const isTeste = currentUser?.status === "teste"
-  let linkOriginal = ""
+  const linkFallback = tipo === "completo"
+    ? (isTeste ? LINK_TREINO_CASA_TESTE : (contentData["home_workout"]?.link || LINK_TREINO_CASA_TESTE))
+    : (contentData["quick_workouts"]?.link || "")
 
-  if (tipo === "completo") {
-    linkOriginal = isTeste
-      ? LINK_TREINO_CASA_TESTE
-      : (contentData["home_workout"]?.link || LINK_TREINO_CASA_TESTE)
-    if (titulo) titulo.innerText = "💪 Treino Completo pra Casa"
-  } else if (tipo === "5min") {
-    linkOriginal = contentData["quick_workouts"]?.link || ""
-    if (titulo) titulo.innerText = "⚡ Treinos de 5 Minutos"
-  }
-
-  if (!linkOriginal) {
-    alert("Link da playlist ainda não configurado no Supabase.")
-    return
-  }
-
-  const urls = extrairPlaylistUrlYoutube(linkOriginal)
+  const urls = extrairPlaylistUrlYoutube(linkFallback)
   urlPlaylistYoutubeAtual = urls.playlistPage
-  iframe.src = urls.embed
+
+  const nomeAba = tipo === "completo" ? "TREINOS_SEMANA" : "TREINOS_5MIN"
+  if (titulo) titulo.innerText = tipo === "completo" ? "💪 Treino Completo pra Casa" : "⚡ Treinos de 5 Minutos"
+  if (subtitulo) subtitulo.innerText = "Escolha o treino do dia abaixo"
+  if (bannerNome) bannerNome.innerText = tipo === "completo" ? "TREINOS COMPLETOS DA SEMANA" : "TREINOS RÁPIDOS DE 5 MINUTOS"
+
+  wrapper?.classList.add("hidden")
+  iframe?.removeAttribute("src")
+
+  listaContainer.innerHTML = `<p style="text-align:center; padding:16px; color:#64748b;">Carregando treinos...</p>`
   modal.classList.remove("hidden")
   document.body.style.overflow = "hidden"
+
+  const treinos = await carregarTreinosCasaAba(nomeAba)
+
+  if (treinos.length > 0) {
+    listaContainer.innerHTML = treinos.map((item, idx) => {
+      const thumbUrl = item.videoId ? `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` : ""
+      const labelEscapada = `${item.dia} | ${item.titulo}`.replace(/'/g, "\\'")
+      return `
+        <button type="button" class="yt-video-card" onclick="tocarVideoTreinoNaLista(${idx}, '${item.link}', '${labelEscapada}')">
+          <div class="yt-thumb-box">
+            ${thumbUrl
+              ? `<img src="${thumbUrl}" alt="${item.dia}" loading="lazy">`
+              : `<span class="yt-thumb-fallback">${item.dia}</span>`}
+          </div>
+          <div class="yt-video-info">
+            <span class="yt-video-day">${item.dia}</span>
+            <span class="yt-video-title">${item.titulo}</span>
+            <span class="yt-video-meta">Tô Me Mexendo • Toque para assistir</span>
+          </div>
+        </button>
+      `
+    }).join("")
+  } else {
+    listaContainer.innerHTML = `
+      <div style="text-align:center; padding:24px 16px;">
+        <p style="font-size:13px; color:#334155; margin-bottom:14px;">
+          Toque no botão abaixo para abrir a playlist completa no YouTube:
+        </p>
+        <button type="button" class="btn-video-escada" onclick="abrirListaCompletaYoutubeExterno()">
+          ▶️ ABRIR PLAYLIST NO YOUTUBE
+        </button>
+      </div>
+    `
+  }
 }
 window.abrirPlaylistCasaRotina = abrirPlaylistCasaRotina
 
@@ -1246,13 +1359,299 @@ window.abrirListaCompletaYoutubeExterno = abrirListaCompletaYoutubeExterno
 
 function fecharPlaylistCasaRotina() {
   const modal = document.getElementById("modalPlayerTreino")
+  const wrapper = document.getElementById("playerVideoWrapper")
   const iframe = document.getElementById("rotinaVideoIframe")
 
   modal?.classList.add("hidden")
+  wrapper?.classList.add("hidden")
   iframe?.removeAttribute("src")
   document.body.style.overflow = ""
 }
 window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
+
+/* =========================================================
+   FICHA DE ACADEMIA INTERATIVA (LÊ ABAS + LINKS DE VÍDEO)
+========================================================= */
+
+const ACADEMIA_PUBHTML_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
+let academiaAbasCache = null
+
+function limparUrlGoogleRedirect(href = "") {
+  if (!href) return ""
+  try {
+    const u = new URL(href)
+    if (u.hostname.includes("google.com") && u.pathname === "/url") {
+      return u.searchParams.get("q") || href
+    }
+  } catch {}
+  return href
+}
+
+function extrairLinksCelula(td) {
+  if (!td) return []
+  return Array.from(td.querySelectorAll("a"))
+    .map(a => limparUrlGoogleRedirect(a.getAttribute("href") || ""))
+    .filter(url => url.startsWith("http"))
+}
+
+function extrairTextoCelula(td) {
+  if (!td) return ""
+  return td.innerText
+    .replace(/\u00a0/g, " ")
+    .split("\n")
+    .map(l => l.trim())
+    .filter(Boolean)
+    .join("\n")
+}
+
+async function parsearPlanilhaAcademiaPubHtml() {
+  if (academiaAbasCache) return academiaAbasCache
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("cache_ficha_academia_v1") || "null")
+    if (saved && Date.now() - saved.ts < 6 * 3600 * 1000 && saved.data) {
+      academiaAbasCache = saved.data
+      return academiaAbasCache
+    }
+  } catch {}
+
+  const res = await fetch(ACADEMIA_PUBHTML_URL)
+  const html = await res.text()
+  const doc = new DOMParser().parseFromString(html, "text/html")
+
+  const menuItens = Array.from(doc.querySelectorAll("#sheet-menu li"))
+  const abasMap = {}
+
+  menuItens.forEach(li => {
+    const nomeAba = li.textContent.trim().toUpperCase()
+    const sheetId = li.id.replace("sheet-button-", "")
+    const container = doc.getElementById(sheetId)
+    if (!container) return
+
+    const rows = Array.from(container.querySelectorAll("table.waffle tbody tr")).map(tr => {
+      const cells = Array.from(tr.querySelectorAll("td"))
+      return cells.map(td => ({
+        text: extrairTextoCelula(td),
+        links: extrairLinksCelula(td)
+      }))
+    })
+
+    abasMap[nomeAba] = rows
+  })
+
+  academiaAbasCache = abasMap
+  try {
+    localStorage.setItem("cache_ficha_academia_v1", JSON.stringify({ ts: Date.now(), data: abasMap }))
+  } catch {}
+
+  return abasMap
+}
+
+function estruturarTreinoAcademia(rows = []) {
+  let mesTitulo = "TREINO DO MÊS"
+  let treinoTitulo = ""
+  let cadencia = ""
+  let cadenciaVideo = ""
+  let descanso = ""
+  const notas = []
+  const exercicios = []
+
+  for (let i = 0; i < rows.length; i++) {
+    const textos = rows[i].map(c => c.text).filter(Boolean)
+    const linhaJoin = textos.join(" | ")
+
+    if (!linhaJoin) continue
+
+    if (linhaJoin.toUpperCase().includes("TREINO DE ")) {
+      mesTitulo = textos[0]
+    } else if (/^TREINO [A-Z]/i.test(textos[0] || "")) {
+      treinoTitulo = textos[0].replace(/\n/g, " — ")
+    } else if (linhaJoin.toUpperCase().includes("CADÊNCIA")) {
+      const prox = rows[i + 1] || []
+      const proxTextos = prox.map(c => c.text).filter(Boolean)
+      cadencia = proxTextos[0] || ""
+      descanso = proxTextos[proxTextos.length - 1] || ""
+      const linhaVideoCad = rows[i + 2] || []
+      cadenciaVideo = linhaVideoCad.flatMap(c => c.links)[0] || ""
+    } else if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textos[0] || "")) {
+      notas.push(textos[0])
+    } else if (/^EXERC[IÍ]CIO\s*\d+/i.test(textos[0] || "")) {
+      const labelEx = textos[0]
+      const linhaNomes = rows[i + 1] || []
+      const colsComTexto = linhaNomes.filter(c => c.text)
+      const nomeEx = colsComTexto[0]?.text || ""
+      const nomeSub = colsComTexto.length > 1 ? colsComTexto[colsComTexto.length - 1].text : ""
+
+      let videosEx = []
+      let videosSub = []
+      let metodo = ""
+      let metodoVideo = ""
+      let trabalha = ""
+      let series = ""
+      let reps = ""
+
+      for (let j = i + 2; j < Math.min(i + 9, rows.length); j++) {
+        const r = rows[j]
+        const rTextos = r.map(c => c.text).filter(Boolean)
+        const rJoined = rTextos.join(" ").toUpperCase()
+
+        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rTextos[0] || "")) break
+
+        if (rJoined.includes("VÍDEO DE EXECUÇÃO") || rJoined.includes("VIDEO DE EXECUCAO")) {
+          const metade = Math.ceil(r.length / 2)
+          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
+          videosSub.push(...r.slice(metade).flatMap(c => c.links))
+        } else if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
+          metodo = rTextos[0] || ""
+          metodoVideo = r.flatMap(c => c.links)[0] || ""
+        } else if (rJoined.includes("TRABALHA")) {
+          const valRow = rows[j + 1] || []
+          const vals = valRow.map(c => c.text).filter(Boolean)
+          trabalha = vals[0] || "-"
+          series = vals[1] || "-"
+          reps = vals[2] || "-"
+        } else if (rJoined.includes("SEG DE EXECU") || rJoined.includes("REPETI")) {
+          reps = rTextos[rTextos.length - 1] || reps
+        }
+      }
+
+      exercicios.push({
+        label: labelEx,
+        nome: nomeEx,
+        substituicao: nomeSub,
+        videosEx: [...new Set(videosEx)],
+        videosSub: [...new Set(videosSub)],
+        metodo,
+        metodoVideo,
+        trabalha: trabalha || "Geral",
+        series: series || "-",
+        reps: reps || "-"
+      })
+    }
+  }
+
+  return { mesTitulo, treinoTitulo, cadencia, cadenciaVideo, descanso, notas, exercicios }
+}
+
+function selecionarAbaAcademia(nomeAba, btnEl) {
+  document.querySelectorAll(".acad-tab-btn").forEach(b => b.classList.remove("active"))
+  if (btnEl) btnEl.classList.add("active")
+  carregarFichaAcademia(nomeAba)
+}
+window.selecionarAbaAcademia = selecionarAbaAcademia
+
+async function carregarFichaAcademia(nomeAba = "TREINO A") {
+  const container = document.getElementById("fichaAcademiaContainer")
+  if (!container) return
+
+  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${nomeAba}...</p>`
+
+  try {
+    const abas = await parsearPlanilhaAcademiaPubHtml()
+    const rows = abas[nomeAba]
+
+    if (!rows || !rows.length) {
+      container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Aba não encontrada. Toque no botão abaixo para abrir a planilha completa.</p>`
+      return
+    }
+
+    if (nomeAba === "EXPLICAÇÕES") {
+      const paragrafos = rows
+        .map(r => r.map(c => c.text).filter(Boolean)[0])
+        .filter(Boolean)
+      container.innerHTML = `
+        <div class="acad-notas-box">
+          ${paragrafos.map(p => `<p>• ${p}</p>`).join("")}
+        </div>
+      `
+      return
+    }
+
+    const treino = estruturarTreinoAcademia(rows)
+
+    const headerHtml = `
+      <div class="acad-header-card">
+        <small>${treino.mesTitulo}</small>
+        <h4>${treino.treinoTitulo || nomeAba}</h4>
+        <div class="acad-meta-grid">
+          <div>
+            <strong>Cadência</strong>
+            <span>${treino.cadencia || "-"}</span>
+            ${treino.cadenciaVideo ? `<br><a href="${treino.cadenciaVideo}" target="_blank" style="color:#39ff14; font-size:10px; font-weight:800;">▶️ Ver vídeo cadência</a>` : ""}
+          </div>
+          <div>
+            <strong>Descanso</strong>
+            <span>${treino.descanso || "-"}</span>
+          </div>
+        </div>
+      </div>
+    `
+
+    const notasHtml = treino.notas.length
+      ? `<div class="acad-notas-box">${treino.notas.map(n => `<p>${n}</p>`).join("")}</div>`
+      : ""
+
+    const exerciciosHtml = treino.exercicios.map((ex, idx) => {
+      const btnsVideoEx = ex.videosEx.map((v, vIdx) => `
+        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video">
+          ▶️ Vídeo ${ex.videosEx.length > 1 ? vIdx + 1 : "execução"}
+        </a>
+      `).join("")
+
+      const temSub = ex.substituicao && ex.substituicao.toLowerCase() !== "pedir no suporte"
+      const btnsVideoSub = ex.videosSub.map((v, vIdx) => `
+        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video" style="margin-top:6px;">
+          ▶️ Vídeo substituição ${ex.videosSub.length > 1 ? vIdx + 1 : ""}
+        </a>
+      `).join("")
+
+      return `
+        <div id="acad-ex-card-${idx}" class="acad-ex-card">
+          <div class="acad-ex-top">
+            <span class="acad-ex-badge">${ex.label}</span>
+            <label class="acad-ex-check">
+              <input type="checkbox" onchange="document.getElementById('acad-ex-card-${idx}').classList.toggle('feito', this.checked)">
+              Feito
+            </label>
+          </div>
+
+          <div class="acad-ex-nome">${ex.nome}</div>
+
+          <div class="acad-ex-actions">
+            ${btnsVideoEx}
+            ${temSub ? `<button type="button" class="acad-btn-sub" onclick="document.getElementById('acad-sub-${idx}').classList.toggle('hidden')">🔄 Ver substituição ▾</button>` : ""}
+          </div>
+
+          ${temSub ? `
+            <div id="acad-sub-${idx}" class="acad-sub-box hidden">
+              <strong>Substituição:</strong><br>
+              <span>${ex.substituicao}</span><br>
+              ${btnsVideoSub}
+            </div>
+          ` : ""}
+
+          ${ex.metodo ? `
+            <div class="acad-metodo-bar">
+              <span>⚡ ${ex.metodo}</span>
+              ${ex.metodoVideo ? `<a href="${ex.metodoVideo}" target="_blank">▶️ Vídeo método</a>` : ""}
+            </div>
+          ` : ""}
+
+          <div class="acad-specs-grid" style="${!ex.metodo ? "border-top:1px solid #cbd5e1; border-radius:8px;" : ""}">
+            <div><strong>Trabalha</strong>${ex.trabalha}</div>
+            <div><strong>Séries</strong>${ex.series}</div>
+            <div><strong>Repetições</strong>${ex.reps}</div>
+          </div>
+        </div>
+      `
+    }).join("")
+
+    container.innerHTML = headerHtml + notasHtml + exerciciosHtml
+  } catch (err) {
+    console.error("Erro ficha academia:", err)
+    container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Use o botão abaixo para abrir a ficha.</p>`
+  }
+}
 
 function abrirEscadaPelaRotina() {
   origemEscada = "rotinaSection"
