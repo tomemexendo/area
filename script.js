@@ -849,11 +849,11 @@ function atualizarRotinaUI() {
   const jantarIni = somarMinutosHora(horaAcordar, 750)
   const jantarFim = somarMinutosHora(horaAcordar, 900)
 
-  // Sugestão do treino: manhã até 3h após acordar | noite até 3h antes do jantar
-  const limiteTreinoNoite = somarMinutosHora(jantarIni, -180)
+  // Sugestão do treino: manhã até 3h após acordar | noite janela de 3h até o horário do jantar
+  const inicioTreinoNoite = somarMinutosHora(jantarFim, -180)
   const treinoHorario = rotinaTurnoSelecionado === "manha"
     ? `Entre ${horaAcordar} e ${cafeFim}`
-    : `Até ${limiteTreinoNoite} (3h antes do jantar)`
+    : `Entre ${inicioTreinoNoite} e ${jantarFim}`
 
   const treinoSugEl = document.getElementById("rotinaHorarioTreinoSugestao")
   if (treinoSugEl) {
