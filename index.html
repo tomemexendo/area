@@ -315,7 +315,7 @@
       </button>
     </div>
 
-  <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL -->
+    <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL -->
     <div class="rotina-escada-destaque" onclick="abrirEscadaPelaRotina()">
       <div class="rotina-escada-top">
         <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
@@ -377,10 +377,10 @@
           </button>
         </div>
 
-    <!-- PAINEL TREINO EM CASA -->
+        <!-- PAINEL TREINO EM CASA -->
         <div id="painelRotinaCasa" class="rotina-treino-panel">
           <p style="font-size:12px; margin:0 0 10px;">
-            Escolha uma opção para assistir direto aqui no app:
+            Escolha uma opção para abrir a lista dos treinos aqui no app:
           </p>
 
           <div class="rotina-casa-opcoes">
@@ -392,20 +392,23 @@
               ⚡ TREINO DE 5 MINUTOS
             </button>
           </div>
-
-    
-          <button type="button" id="btnFecharVideoCasaRotina" class="btn blue hidden" style="margin-top:8px; min-height:38px; font-size:12px;" onclick="fecharPlaylistCasaRotina()">
-            ✖️ Fechar player de vídeo
-          </button>
         </div>
 
         <!-- PAINEL TREINO NA ACADEMIA -->
         <div id="painelRotinaAcademia" class="rotina-treino-panel hidden">
-          <p style="font-size:12px; margin:0 0 10px;">
-            Acesse sua ficha de treino da academia:
-          </p>
-          <button type="button" id="btnAbrirLinkAcademiaCompleto" class="btn green" style="min-height:46px; font-size:13px;">
-            📋 ABRIR MINHA FICHA DE ACADEMIA ›
+          <div class="acad-tabs-row">
+            <button type="button" class="acad-tab-btn active" onclick="selecionarAbaAcademia('TREINO A', this)">🏋️ Treino A</button>
+            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO B', this)">💪 Treino B</button>
+            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO C', this)">🔥 Treino C</button>
+            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('EXPLICAÇÕES', this)">ℹ️ Regras</button>
+          </div>
+
+          <div id="fichaAcademiaContainer" class="acad-ficha-box">
+            <p style="text-align:center; font-size:12px; color:#64748b;">Carregando ficha de academia...</p>
+          </div>
+
+          <button type="button" id="btnAbrirLinkAcademiaCompleto" class="btn-outline-rotina" style="margin-top:10px;">
+            📄 Abrir planilha original completa
           </button>
         </div>
 
@@ -791,32 +794,44 @@
   </div>
 </div>
 
- <!-- MODAL PLAYER DE TREINO EM TELA CHEIA VERTICAL -->
+<!-- MODAL PLAYER + LISTA DA SEMANA ESTILO YOUTUBE -->
 <div id="modalPlayerTreino" class="player-fullscreen-overlay hidden">
   <div class="player-fullscreen-header">
     <div class="player-fullscreen-title">
-      <strong id="playerModalTitulo">💪 Treino em Casa</strong>
-      <small>Toque no <strong>☰ (1/7)</strong> no canto do vídeo para trocar o dia</small>
+      <strong id="playerModalTitulo">💪 Treinos da Semana</strong>
+      <small id="playerModalSubtitulo">Escolha o treino do dia abaixo</small>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
       <button type="button" id="btnAbrirListaYoutubeExt" class="player-yt-ext-btn" onclick="abrirListaCompletaYoutubeExterno()">
-        📋 Ver 7 dias
+        ▶ YouTube
       </button>
       <button type="button" class="player-close-btn" onclick="fecharPlaylistCasaRotina()">
-        ✕
+        ✕ Fechar
       </button>
     </div>
   </div>
 
-  <div class="player-fullscreen-body">
+  <!-- VÍDEO ATIVO -->
+  <div id="playerVideoWrapper" class="player-video-top-box hidden">
     <iframe
       id="rotinaVideoIframe"
       src=""
-      title="Treino em Casa Tô Me Mexendo"
+      title="Treino Tô Me Mexendo"
       frameborder="0"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
       allowfullscreen>
     </iframe>
+  </div>
+
+  <!-- BANNER + LISTA COM BARRA DE ROLAGEM -->
+  <div class="player-playlist-scroll">
+    <div class="yt-playlist-banner">
+      <div class="yt-banner-badge">🎯 META: 3 TREINOS NA SEMANA</div>
+      <h4 id="ytPlaylistNome">TREINOS DA SEMANA</h4>
+      <p>Conseguiu mais: ótimo • Conseguiu menos: ótimo também • <strong>Só não pode passar em branco!</strong></p>
+    </div>
+
+    <div id="listaTreinosSemanaContainer" class="yt-videos-list"></div>
   </div>
 </div>
 
