@@ -1420,7 +1420,7 @@ function extrairUrlsTexto(str = "") {
 async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_v4_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v5_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1544,14 +1544,25 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       const linksHiit = []
       for (let h = i + 1; h < rows.length; h++) {
         const rH = rows[h] || []
+        linksHiit.push(...rH.flatMap(c => c.links))
+
         const tH = [...new Set(rH.map(c => c.text).filter(Boolean))]
         if (!tH.length) continue
         if (/^EXERC[IÍ]CIO\s*\d+/i.test(tH[0])) break
-        itensHiit.push(tH.join(" — "))
-        linksHiit.push(...rH.flatMap(c => c.links))
+
+        const textoLimpo = tH
+          .join(" — ")
+          .replace(/https?:\/\/\S+/g, "")
+          .replace(/▶️\s*V[ÍI]DEO(\s*DE\s*EXECU[ÇC][ÃA]O)?/gi, "")
+          .replace(/\s+/g, " ")
+          .trim()
+
+        if (textoLimpo && textoLimpo !== "—" && textoLimpo !== "-") {
+          itensHiit.push(textoLimpo)
+        }
       }
       blocoHiit = {
-        titulo: textosUnicos[0],
+        titulo: textosUnicos[0].replace(/https?:\/\/\S+/g, "").trim(),
         linhas: [...new Set(itensHiit)],
         links: [...new Set(linksHiit)]
       }
@@ -1737,7 +1748,11 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       : ""
 
     const exerciciosHtml = treino.exercicios.map((ex, idx) => {
-      const nomeEsc = ex.nome.replace(/'/g, "\\'")
+      const nomeEsc = ex.nome
+        .replace(/[\r\n]+/g, " ")
+        .replace(/['"]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
       const btnsVideoEx = ex.videosEx.map((v, vIdx) => `
         <button type="button" class="acad-btn-video" onclick="abrirVideoExercicioAcademia('${v}', '${nomeEsc}')">
           ▶️ Vídeo ${ex.videosEx.length > 1 ? vIdx + 1 : "execução"}
