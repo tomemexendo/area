@@ -32,6 +32,7 @@ let contentData = {}
 let currentUser = null
 let showSectionGlobal = null
 let origemEscada = "extrasSection"
+let urlPlaylistYoutubeAtual = ""
 
 /* ---------------- WHATSAPP COMERCIAL ---------------- */
 
@@ -477,6 +478,32 @@ async function loadContent() {
   contentData = map
 }
 
+/* ---------------- UTILITÁRIO YOUTUBE PLAYLIST ---------------- */
+
+function extrairPlaylistUrlYoutube(url = "") {
+  if (!url) return { embed: "", playlistPage: "" }
+  try {
+    const u = new URL(url)
+    const listId = u.searchParams.get("list")
+    if (listId) {
+      return {
+        embed: `https://www.youtube.com/embed/videoseries?list=${listId}&rel=0&playsinline=1`,
+        playlistPage: `https://www.youtube.com/playlist?list=${listId}`
+      }
+    }
+    const videoId = u.searchParams.get("v") || (u.hostname.includes("youtu.be") ? u.pathname.slice(1) : "")
+    if (videoId) {
+      return {
+        embed: `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1`,
+        playlistPage: url
+      }
+    }
+  } catch (e) {
+    console.log("Erro URL YouTube:", e)
+  }
+  return { embed: url, playlistPage: url }
+}
+
 /* ---------------- DASHBOARD ---------------- */
 
 function renderDashboard(user) {
@@ -513,8 +540,11 @@ function renderDashboard(user) {
   const homeWorkoutBtn = document.getElementById("home_workout")
   if (homeWorkoutBtn) {
     homeWorkoutBtn.onclick = () => {
-      const link = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
-      if (link) window.open(link, "_blank")
+      const rawLink = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
+      if (rawLink) {
+        const urls = extrairPlaylistUrlYoutube(rawLink)
+        window.open(urls.playlistPage, "_blank")
+      }
     }
   }
 
@@ -526,7 +556,17 @@ function renderDashboard(user) {
     }
   }
 
-  bind("quick_workouts", "quick_workouts")
+  const quickWorkoutBtn = document.getElementById("quick_workouts")
+  if (quickWorkoutBtn) {
+    quickWorkoutBtn.onclick = () => {
+      const rawLink = contentData["quick_workouts"]?.link
+      if (rawLink) {
+        const urls = extrairPlaylistUrlYoutube(rawLink)
+        window.open(urls.playlistPage, "_blank")
+      }
+    }
+  }
+
   bind("workout_help", "whatsapp")
 
   /* DESAFIO */
@@ -813,7 +853,7 @@ function atualizarRotinaUI() {
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
 
-  // Atualiza card da Escada da Constância com meta em destaque
+  // Atualiza card da Escada da Constância + Escadinha Visual
   if (escadaEstado) {
     const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
     const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
@@ -823,6 +863,7 @@ function atualizarRotinaUI() {
     const metaEl = document.getElementById("rotinaEscadaMetaDestaque")
     const subEl = document.getElementById("rotinaEscadaSub")
     const badEl = document.getElementById("rotinaEscadaBadge")
+    const stepsEl = document.getElementById("rotinaEscadaVisualMini")
 
     if (titEl) titEl.innerText = `🪜 ESCADA DA CONSTÂNCIA • DEGRAU ${escadaEstado.nivel_atual}/6`
     if (metaEl) metaEl.innerText = infoNivel.metaTexto
@@ -830,6 +871,34 @@ function atualizarRotinaUI() {
     if (badEl) {
       badEl.innerText = bateuHoje ? "✅ Meta cumprida!" : `Falta ${Math.max(0, infoNivel.refeicoesReq - totalRef)}`
       badEl.classList.toggle("ok", bateuHoje)
+    }
+
+    if (stepsEl) {
+      const rotulosCurtos = [
+        "1 REF/DIA",
+        "2 REF/DIA",
+        "3 REF/DIA",
+        "4 REF/DIA",
+        "4 REF + 1 TREINO",
+        "4 REF/DIA + 2 TREINOS/SEM (OBJETIVO)"
+      ]
+
+      stepsEl.innerHTML = rotulosCurtos.map((label, i) => {
+        const degrauNum = i + 1
+        const isCurrent = degrauNum === escadaEstado.nivel_atual
+        const isDone = degrauNum < escadaEstado.nivel_atual
+        const isGoal = degrauNum === 6
+        const altura = 34 + i * 11
+
+        return `
+          <div class="r-step-col">
+            ${isCurrent ? `<span class="r-step-tag">SUA META</span>` : ""}
+            <div class="r-step-bar ${isCurrent ? "current" : isDone ? "done" : ""} ${isGoal ? "goal-step" : ""}" style="min-height:${altura}px;">
+              <span>${label}</span>
+            </div>
+          </div>
+        `
+      }).join("")
     }
   }
 
@@ -841,7 +910,6 @@ function atualizarRotinaUI() {
   const jantarIni = somarMinutosHora(horaAcordar, 750)
   const jantarFim = somarMinutosHora(horaAcordar, 900)
 
-  // Sugestão do treino: manhã até 3h após acordar | noite janela de 3h até o horário do jantar
   const inicioTreinoNoite = somarMinutosHora(jantarFim, -180)
   const treinoHorario = rotinaTurnoSelecionado === "manha"
     ? `Entre ${horaAcordar} e ${cafeFim}`
@@ -998,53 +1066,48 @@ function selecionarLocalTreinoRotina(local) {
 }
 window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
 
-function converterYoutubeParaEmbed(url = "") {
-  if (!url) return ""
-  try {
-    const u = new URL(url)
-    const listId = u.searchParams.get("list")
-    if (listId) {
-      return `https://www.youtube.com/embed?listType=playlist&list=${listId}&rel=0&modestbranding=1&playsinline=1`
-    }
-    const videoId = u.searchParams.get("v") || (u.hostname.includes("youtu.be") ? u.pathname.slice(1) : "")
-    if (videoId) {
-      return `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1`
-    }
-  } catch (e) {
-    console.log("Erro URL YouTube:", e)
-  }
-  return url
-}
-
-let playlistCasaAtiva = null
-
-function abrirPlaylistCasaRotina(tipo) {
+async function abrirPlaylistCasaRotina(tipo) {
   const modal = document.getElementById("modalPlayerTreino")
   const iframe = document.getElementById("rotinaVideoIframe")
   const titulo = document.getElementById("playerModalTitulo")
   if (!modal || !iframe) return
 
+  if (!Object.keys(contentData).length) {
+    await loadContent()
+  }
+
   const isTeste = currentUser?.status === "teste"
   let linkOriginal = ""
 
   if (tipo === "completo") {
-    linkOriginal = isTeste ? LINK_TREINO_CASA_TESTE : (contentData["home_workout"]?.link || "")
-    if (titulo) titulo.innerText = "💪 Treino Completo pra Casa (Semana)"
+    linkOriginal = isTeste
+      ? LINK_TREINO_CASA_TESTE
+      : (contentData["home_workout"]?.link || LINK_TREINO_CASA_TESTE)
+    if (titulo) titulo.innerText = "💪 Treino Completo pra Casa"
   } else if (tipo === "5min") {
     linkOriginal = contentData["quick_workouts"]?.link || ""
     if (titulo) titulo.innerText = "⚡ Treinos de 5 Minutos"
   }
 
   if (!linkOriginal) {
-    alert("Link da playlist ainda não configurado no banco de dados.")
+    alert("Link da playlist ainda não configurado no Supabase.")
     return
   }
 
-  iframe.src = converterYoutubeParaEmbed(linkOriginal)
+  const urls = extrairPlaylistUrlYoutube(linkOriginal)
+  urlPlaylistYoutubeAtual = urls.playlistPage
+  iframe.src = urls.embed
   modal.classList.remove("hidden")
   document.body.style.overflow = "hidden"
 }
 window.abrirPlaylistCasaRotina = abrirPlaylistCasaRotina
+
+function abrirListaCompletaYoutubeExterno() {
+  if (urlPlaylistYoutubeAtual) {
+    window.open(urlPlaylistYoutubeAtual, "_blank")
+  }
+}
+window.abrirListaCompletaYoutubeExterno = abrirListaCompletaYoutubeExterno
 
 function fecharPlaylistCasaRotina() {
   const modal = document.getElementById("modalPlayerTreino")
