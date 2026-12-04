@@ -1064,7 +1064,7 @@ async function atualizarRotinaUI() {
         ⚠️ Exibindo porções base de <strong>1700 kcal</strong>. Informe seu <strong>peso atual</strong> acima para calcular as quantidades exatas para você!
        </div>`
     : `<div style="background:#dcfce7; border:1px solid #22c55e; color:#166534; padding:8px 10px; border-radius:10px; font-size:11.5px; margin-bottom:10px;">
-        ✅ Porções calculadas para o seu cardápio de <strong>${kcalAlvo} kcal/dia</strong> (${calcKcal.faixa})
+        ✅ Porções calculadas de acordo com <strong>O SEU PESO</strong>
        </div>`
 
   
