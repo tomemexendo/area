@@ -1420,7 +1420,7 @@ function extrairUrlsTexto(str = "") {
 async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_v5_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v6_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1441,8 +1441,10 @@ async function buscarDadosAbaAcademia(nomeAba) {
   }
 
   const rows = trs.map(tr => {
+    const expanded = []
     const cells = Array.from(tr.querySelectorAll("td, th"))
-    return cells.map(td => {
+    cells.forEach(td => {
+      const colspan = parseInt(td.getAttribute("colspan") || "1", 10)
       const text = (td.innerText || td.textContent || "")
         .replace(/\u00a0/g, " ")
         .split("\n")
@@ -1455,12 +1457,16 @@ async function buscarDadosAbaAcademia(nomeAba) {
         .filter(u => u.startsWith("http"))
 
       const textLinks = extrairUrlsTexto(text)
-
-      return {
+      const cellObj = {
         text,
         links: [...new Set([...aLinks, ...textLinks])]
       }
+
+      for (let c = 0; c < colspan; c++) {
+        expanded.push(cellObj)
+      }
     })
+    return expanded
   })
 
   academiaAbasCache[nomeAba] = rows
@@ -1495,7 +1501,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       continue
     }
 
-    // 2. Título do treino (TREINO A, TREINO B, TREINO C)
+    // 2. Título do treino
     if (/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
       treinoTitulo = textosUnicos[0].replace(/\n/g, " — ")
       continue
@@ -1503,27 +1509,35 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
     // 3. Linha de CADÊNCIA e DESCANSO (A, B e C)
     if (linhaUpper.includes("CADÊNCIA") || linhaUpper.includes("CADENCIA")) {
-      // Procura a próxima linha não vazia com valores
-      let proxUnicos = []
+      let proxRow = []
       let idxValores = i + 1
       for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
         const cand = [...new Set((rows[k] || []).map(c => c.text).filter(Boolean))]
         if (cand.length && !cand.join(" ").toUpperCase().includes("CADÊNCIA")) {
-          proxUnicos = cand
+          proxRow = rows[k] || []
           idxValores = k
           break
         }
       }
 
+      const proxUnicos = [...new Set(proxRow.map(c => c.text).filter(Boolean))]
       const temMetodoNaLinha = textosUnicos.some(t => t.toUpperCase().includes("MÉTODO") || t.toUpperCase().includes("METODO"))
 
       if (temMetodoNaLinha) {
-        metodoTreino = proxUnicos[0] || ""
-        cadencia = proxUnicos[1] || ""
-        descanso = proxUnicos[2] || ""
+        metodoTreino = proxRow[0]?.text || proxUnicos[0] || ""
+        cadencia = proxRow[1]?.text || proxUnicos[1] || ""
+        descanso = proxRow[2]?.text || proxUnicos[2] || ""
       } else {
-        cadencia = proxUnicos[0] || ""
-        descanso = proxUnicos[1] || ""
+        // Colunas A-B (índice 0-1) = Cadência | Colunas C-D (índice 2-3) = Descanso
+        cadencia = (proxRow[0]?.text || proxUnicos[0] || "").trim()
+        descanso = (proxRow[2]?.text || proxUnicos[1] || "").trim()
+
+        // Se vieram concatenados na mesma célula (ex: "5010\nDe 1 minuto e meio a 3 minutos")
+        if (!descanso && cadencia.includes("\n")) {
+          const partes = cadencia.split("\n").map(p => p.trim()).filter(Boolean)
+          cadencia = partes[0] || "-"
+          descanso = partes.slice(1).join(" ") || "-"
+        }
       }
 
       const rowVideoCad = rows[idxValores + 1] || []
@@ -1595,7 +1609,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       let series = ""
       let reps = ""
 
-      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 9, rows.length); j++) {
+      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 14, rows.length); j++) {
         const r = rows[j] || []
         const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
         const rJoined = rUnicos.join(" ").toUpperCase()
@@ -1610,8 +1624,21 @@ function estruturarTreinoAcademiaHTML(rows = []) {
           const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
           if (segMatch) reps = segMatch[1].toLowerCase()
         } else if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
-          metodoEx = rUnicos[0] || ""
           metodoVideo = r.flatMap(c => c.links)[0] || ""
+          const textoMetodoLinha = rUnicos.join(" ").replace(/https?:\/\/\S+/g, "").trim()
+
+          // Se o valor vier na mesma linha (ex: "MÉTODO: BI-SET" ou coluna ao lado)
+          if (textoMetodoLinha.replace(/^M[ÉE]TODO:?\s*/i, "").trim().length > 0) {
+            metodoEx = textoMetodoLinha
+          } else {
+            // Se o nome do método estiver na linha imediatamente abaixo
+            const proxM = [...new Set((rows[j + 1] || []).map(c => c.text).filter(Boolean))]
+            const valProxM = (proxM[0] || "").replace(/https?:\/\/\S+/g, "").trim()
+            metodoEx = valProxM ? `MÉTODO: ${valProxM}` : textoMetodoLinha
+            if (!metodoVideo) {
+              metodoVideo = (rows[j + 1] || []).flatMap(c => c.links)[0] || ""
+            }
+          }
         } else if (rJoined.includes("TRABALHA")) {
           const valRow = rows[j + 1] || []
           const vals = [...new Set(valRow.map(c => c.text).filter(Boolean))]
