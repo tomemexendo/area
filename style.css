@@ -3106,12 +3106,16 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 }
 
 
-/* PLAYER VERTICAL TELA CHEIA */
+/* =========================================================
+   PLAYER + LISTA PLAYLIST YOUTUBE & FICHA DE ACADEMIA
+   (Cole no final do style.css substituindo o antigo .player-fullscreen-overlay)
+========================================================= */
+
 .player-fullscreen-overlay {
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background: #000000;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   width: 100vw;
@@ -3130,7 +3134,6 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
   padding: 12px 14px;
   background: #0f172a;
   color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
 }
 
@@ -3148,7 +3151,6 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 .player-fullscreen-title small {
   font-size: 11px;
   color: #cbd5e1;
-  line-height: 1.25;
 }
 
 .player-close-btn {
@@ -3156,94 +3158,10 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
   color: #ffffff;
   border: none;
   border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 700;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 800;
   cursor: pointer;
-  flex-shrink: 0;
-}
-
-.player-fullscreen-body {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  background: #000000;
-  position: relative;
-}
-
-.player-fullscreen-body iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  display: block;
-}
-
-
-/* ESCADINHA VISUAL NA ROTINA NA PRÁTICA */
-.rotina-escada-steps {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  align-items: end;
-  gap: 4px;
-  margin: 10px 0 12px;
-  padding: 22px 6px 6px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-}
-
-.r-step-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-}
-
-.r-step-tag {
-  position: absolute;
-  top: -20px;
-  background: #ff1493;
-  color: #ffffff;
-  font-size: 7.5px;
-  font-weight: 900;
-  padding: 2px 4px;
-  border-radius: 4px;
-  white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(255, 20, 147, 0.35);
-}
-
-.r-step-bar {
-  width: 100%;
-  border-radius: 7px 7px 4px 4px;
-  padding: 4px 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-size: 8px;
-  font-weight: 900;
-  line-height: 1.1;
-  background: #e2e8f0;
-  color: #64748b;
-  border: 1px solid #cbd5e1;
-}
-
-.r-step-bar.done {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #22c55e;
-}
-
-.r-step-bar.current {
-  background: linear-gradient(180deg, #ff1493, #be185d);
-  color: #ffffff;
-  border: 1.5px solid #39ff14;
-  box-shadow: 0 4px 10px rgba(255, 20, 147, 0.28);
-}
-
-.r-step-bar.goal-step:not(.current) {
-  border: 1.5px dashed #16a34a;
 }
 
 .player-yt-ext-btn {
@@ -3255,5 +3173,364 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
   font-size: 12px;
   font-weight: 900;
   cursor: pointer;
-  white-space: nowrap;
+}
+
+.player-video-top-box {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 36vh;
+  background: #000000;
+  flex-shrink: 0;
+}
+
+.player-video-top-box.hidden {
+  display: none;
+}
+
+.player-video-top-box iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.player-playlist-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #ffffff;
+  padding-bottom: 24px;
+}
+
+.yt-playlist-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  padding: 14px 16px;
+  border-bottom: 3px solid #39ff14;
+}
+
+.yt-banner-badge {
+  display: inline-block;
+  background: #39ff14;
+  color: #0f172a;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.yt-playlist-banner h4 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.yt-playlist-banner p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.yt-videos-list {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  gap: 10px;
+}
+
+.yt-video-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.yt-video-card.active {
+  border: 2px solid #ff1493;
+  background: #fff1f8;
+}
+
+.yt-thumb-box {
+  position: relative;
+  width: 132px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0f172a;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yt-thumb-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.yt-thumb-fallback {
+  color: #39ff14;
+  font-weight: 900;
+  font-size: 11px;
+  text-align: center;
+  padding: 4px;
+}
+
+.yt-video-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-video-day {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.yt-video-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 2px;
+}
+
+.yt-video-meta {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+/* FICHA DE ACADEMIA INTERATIVA */
+.acad-tabs-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.acad-tab-btn {
+  padding: 9px 4px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.acad-tab-btn.active {
+  background: #0f172a;
+  color: #39ff14;
+  border-color: #0f172a;
+}
+
+.acad-header-card {
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.acad-header-card small {
+  display: block;
+  color: #39ff14;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.acad-header-card h4 {
+  margin: 3px 0 8px;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.acad-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.acad-meta-grid strong {
+  display: block;
+  color: #94a3b8;
+  font-size: 9.5px;
+  text-transform: uppercase;
+}
+
+.acad-notas-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  color: #334155;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.acad-notas-box p {
+  margin: 0 0 5px;
+}
+
+.acad-notas-box p:last-child {
+  margin-bottom: 0;
+}
+
+.acad-ex-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.acad-ex-card.feito {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.acad-ex-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.acad-ex-badge {
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.acad-ex-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.acad-ex-nome {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 4px 0 8px;
+  line-height: 1.3;
+  white-space: pre-line;
+}
+
+.acad-ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.acad-btn-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ff1493;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.acad-btn-sub {
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.acad-sub-box {
+  background: #fff1f8;
+  border: 1px dashed #ff1493;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.acad-metodo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1e293b;
+  color: #39ff14;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 8px 8px 0 0;
+}
+
+.acad-metodo-bar a {
+  color: #ffffff;
+  text-decoration: underline;
+  font-size: 10px;
+}
+
+.acad-specs-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.7fr 1fr;
+  border: 1px solid #cbd5e1;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+  text-align: center;
+  font-size: 11px;
+}
+
+.acad-specs-grid div {
+  padding: 6px 4px;
+  border-right: 1px solid #e2e8f0;
+}
+
+.acad-specs-grid div:last-child {
+  border-right: none;
+}
+
+.acad-specs-grid strong {
+  display: block;
+  font-size: 9px;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 2px;
 }
