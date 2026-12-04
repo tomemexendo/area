@@ -9,7 +9,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
 const CODIGO_CONVITE_VALIDO = "vip30"
 const WHATSAPP_COMERCIAL = "5511948128749"
-const WHATSAPP_SUPORTE_INDIVIDUAL = "5511942829387"
+const WHATSAPP_SUPORTE_INDIVIDUAL = "5511972627812"
 const MSG_WHATSAPP_COMERCIAL = "Gostei do plano! Quero saber a condicao especial pra continuar"
 
 const LINK_TREINO_CASA_TESTE = "https://youtube.com/playlist?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt&si=Xd9SXx3zDzrtioQ6"
@@ -31,6 +31,7 @@ function normalizeText(text = "") {
 let contentData = {}
 let currentUser = null
 let showSectionGlobal = null
+let origemEscada = "extrasSection"
 
 /* ---------------- WHATSAPP COMERCIAL ---------------- */
 
@@ -371,7 +372,10 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
       id: "passo_escada",
       titulo: "5) Acesse a Escada da Constância",
       desc: "Marque seu primeiro degrau hoje",
-      acao: () => showSectionGlobal?.("escadaSection")
+      acao: () => {
+        origemEscada = "homeSection"
+        showSectionGlobal?.("escadaSection")
+      }
     }
   ]
 
@@ -650,8 +654,13 @@ function setupNavigation(user) {
     renderizarBibliotecaExtras(e.target.value)
   })
 
-  document.getElementById("btn_abrir_escada")?.addEventListener("click", () => showSection("escadaSection"))
-  document.getElementById("backFromEscada")?.addEventListener("click", () => showSection("extrasSection"))
+  document.getElementById("btn_abrir_escada")?.addEventListener("click", () => {
+    origemEscada = "extrasSection"
+    showSection("escadaSection")
+  })
+  document.getElementById("backFromEscada")?.addEventListener("click", () => {
+    showSection(origemEscada)
+  })
 
   document.getElementById("btnToggleVideoEscada")?.addEventListener("click", () => {
     const box = document.getElementById("escadaVideoBox")
@@ -756,26 +765,13 @@ function atualizarBoxCaloriasRotina() {
   const pesoVal = document.getElementById("rotinaPesoAtual")?.value
   const calc = calcularCaloriasPorPeso(pesoVal)
   const valorEl = document.getElementById("rotinaKcalValor")
-  const faixaEl = document.getElementById("rotinaKcalFaixa")
-  const btnPdf = document.getElementById("btnAbrirCardapioFaixa")
 
   if (!calc) {
-    if (valorEl) valorEl.innerText = "Informe seu peso acima"
-    if (faixaEl) faixaEl.innerText = "Menos de 60kg: 1400 • 60–90kg: 1700 • 90–120kg: 2000 • +120kg: 2300 kcal"
-    btnPdf?.classList.add("hidden")
+    if (valorEl) valorEl.innerText = "Informe seu peso"
     return
   }
 
-  if (valorEl) valorEl.innerText = `${calc.kcal} kcal / dia`
-  if (faixaEl) faixaEl.innerText = `Faixa: ${calc.faixa} • Cardápio calculado pronto`
-  if (btnPdf) {
-    btnPdf.classList.remove("hidden")
-    btnPdf.onclick = () => {
-      if (contentData[calc.contentKey]?.link) {
-        window.open(contentData[calc.contentKey].link, "_blank")
-      }
-    }
-  }
+  if (valorEl) valorEl.innerText = `${calc.kcal} kcal/dia`
 }
 
 async function salvarPerfilRotina(user) {
@@ -825,17 +821,20 @@ function atualizarRotinaUI() {
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
 
+  // Atualiza card da Escada da Constância com meta em destaque
   if (escadaEstado) {
     const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
     const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
     const bateuHoje = totalRef >= infoNivel.refeicoesReq
 
     const titEl = document.getElementById("rotinaEscadaTitulo")
+    const metaEl = document.getElementById("rotinaEscadaMetaDestaque")
     const subEl = document.getElementById("rotinaEscadaSub")
     const badEl = document.getElementById("rotinaEscadaBadge")
 
-    if (titEl) titEl.innerText = `🪜 Escada da Constância: Degrau ${escadaEstado.nivel_atual}/6`
-    if (subEl) subEl.innerText = `Meta hoje: ${infoNivel.metaTexto} • Feito: ${totalRef}/${infoNivel.refeicoesReq}`
+    if (titEl) titEl.innerText = `🪜 ESCADA DA CONSTÂNCIA • DEGRAU ${escadaEstado.nivel_atual}/6`
+    if (metaEl) metaEl.innerText = infoNivel.metaTexto
+    if (subEl) subEl.innerText = `Feito hoje: ${totalRef}/${infoNivel.refeicoesReq} refeições`
     if (badEl) {
       badEl.innerText = bateuHoje ? "✅ Meta cumprida!" : `Falta ${Math.max(0, infoNivel.refeicoesReq - totalRef)}`
       badEl.classList.toggle("ok", bateuHoje)
@@ -850,9 +849,11 @@ function atualizarRotinaUI() {
   const jantarIni = somarMinutosHora(horaAcordar, 750)
   const jantarFim = somarMinutosHora(horaAcordar, 900)
 
+  // Sugestão do treino: manhã até 3h após acordar | noite até 3h antes do jantar
+  const limiteTreinoNoite = somarMinutosHora(jantarIni, -180)
   const treinoHorario = rotinaTurnoSelecionado === "manha"
-    ? `entre ${somarMinutosHora(horaAcordar, 60)} e ${somarMinutosHora(horaAcordar, 180)}`
-    : `entre ${somarMinutosHora(horaAcordar, 720)} e ${somarMinutosHora(horaAcordar, 840)}`
+    ? `Entre ${horaAcordar} e ${cafeFim}`
+    : `Até ${limiteTreinoNoite} (3h antes do jantar)`
 
   const treinoSugEl = document.getElementById("rotinaHorarioTreinoSugestao")
   if (treinoSugEl) {
@@ -863,7 +864,7 @@ function atualizarRotinaUI() {
     {
       chave: "cafe",
       nome: "☕ Café da Manhã",
-      horario: `Entre ${horaAcordar} e ${cafeFim} (até 3h após acordar)`,
+      horario: `Entre ${horaAcordar} e ${cafeFim}`,
       feito: Boolean(regHoje.cafe),
       linkKey: "breakfast",
       opcoes: [
@@ -876,7 +877,7 @@ function atualizarRotinaUI() {
     {
       chave: "almoco",
       nome: "🍽️ Almoço",
-      horario: `Entre ${almocoIni} e ${almocoFim} (2h a 5h após o café)`,
+      horario: `Entre ${almocoIni} e ${almocoFim}`,
       feito: Boolean(regHoje.almoco),
       linkKey: "lunch",
       opcoes: [
@@ -889,7 +890,7 @@ function atualizarRotinaUI() {
     {
       chave: "sobremesa",
       nome: "🍫 Sobremesa",
-      horario: "30 a 90 min após o almoço",
+      horario: "Após o almoço",
       feito: null,
       linkKey: "dessert",
       opcoes: [
@@ -902,7 +903,7 @@ function atualizarRotinaUI() {
     {
       chave: "lanche",
       nome: "🥪 Lanche da Tarde",
-      horario: `Entre ${lancheIni} e ${lancheFim} (2h a 5h após o almoço)`,
+      horario: `Entre ${lancheIni} e ${lancheFim}`,
       feito: Boolean(regHoje.lanche),
       linkKey: "afternoon_snack",
       opcoes: [
@@ -915,7 +916,7 @@ function atualizarRotinaUI() {
     {
       chave: "jantar",
       nome: "🥗 Jantar",
-      horario: `Entre ${jantarIni} e ${jantarFim} (2h a 5h após o lanche)`,
+      horario: `Entre ${jantarIni} e ${jantarFim}`,
       feito: Boolean(regHoje.jantar),
       linkKey: "dinner",
       opcoes: [
@@ -974,7 +975,7 @@ function atualizarRotinaUI() {
             </button>
             <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
               ${ref.substitutos}
-              ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="color:#39ff14; font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
+              ${contentData[ref.linkKey]?.link ? `<br><a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:bold; display:inline-block; margin-top:6px;">📄 Abrir tabela completa dessa refeição ›</a>` : ""}
             </div>
 
             ${checkControls}
@@ -1022,6 +1023,7 @@ function toggleVideoTreinoRotina() {
 window.toggleVideoTreinoRotina = toggleVideoTreinoRotina
 
 function abrirEscadaPelaRotina() {
+  origemEscada = "rotinaSection"
   showSectionGlobal?.("escadaSection")
 }
 window.abrirEscadaPelaRotina = abrirEscadaPelaRotina
