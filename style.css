@@ -2889,17 +2889,35 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
 .rotina-acc-title strong { display: block; font-size: 15px; font-weight: 900; }
 .rotina-acc-title small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.9); margin-top: 2px; }
 .rotina-acc-chevron { font-size: 14px; }
-.rotina-acc-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #f8fafc; }
+.rotina-acc-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+}
+
+/* Fundo suave seguindo a cor de cada cabeçalho */
+#rotinaDietaBody {
+  background: #ecfdf5;
+}
+
+#rotinaTreinoBody {
+  background: #e2e8f0;
+}
 
 /* SUB-SANFONAS DE REFEIÇÕES */
 .meal-acc-card {
   background: #ffffff;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid #cbd5e1;
   border-radius: 14px;
   overflow: hidden;
 }
 
-.meal-acc-card.meal-done { border-color: #22c55e; background: #f0fdf4; }
+.meal-acc-card.meal-done {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
 
 .meal-acc-btn {
   width: 100%;
@@ -2913,20 +2931,57 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   text-align: left;
 }
 
+/* Horário em rosa clarinho para contrastar */
 .meal-time-pill {
   display: inline-block;
-  background: #dcfce7;
-  color: #15803d;
+  background: #fce7f3;
+  color: #be185d;
+  border: 1px solid #fbcfe8;
   font-size: 11px;
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 6px;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
-.meal-acc-btn strong { display: block; font-size: 14.5px; color: #0f172a; }
-.meal-status-tag { font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 8px; background: #f1f5f9; color: #475569; white-space: nowrap; }
-.meal-status-tag.done { background: #dcfce7; color: #15803d; }
+.meal-acc-btn strong {
+  display: block;
+  font-size: 14.5px;
+  color: #0f172a;
+}
+
+.meal-right-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.meal-chevron {
+  font-size: 14px;
+  font-weight: 900;
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+
+.meal-acc-card.open .meal-chevron {
+  transform: rotate(180deg);
+}
+
+.meal-status-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.meal-status-tag.done {
+  background: #dcfce7;
+  color: #15803d;
+}
 
 .meal-acc-content {
   padding: 10px 12px 12px;
