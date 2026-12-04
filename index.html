@@ -396,7 +396,7 @@
 
         <!-- PAINEL TREINO NA ACADEMIA -->
         <div id="painelRotinaAcademia" class="rotina-treino-panel hidden">
-          <div class="acad-tabs-row">
+          <div id="acadTabsContainer" class="acad-tabs-row">
             <button type="button" class="acad-tab-btn active" onclick="selecionarAbaAcademia('TREINO A', this)">🏋️ Treino A</button>
             <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO B', this)">💪 Treino B</button>
             <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO C', this)">🔥 Treino C</button>
@@ -823,12 +823,25 @@
     </iframe>
   </div>
 
-  <!-- BANNER + LISTA COM BARRA DE ROLAGEM -->
+  <!-- BANNER + CHECK-IN + LISTA COM BARRA DE ROLAGEM -->
   <div class="player-playlist-scroll">
     <div class="yt-playlist-banner">
       <div class="yt-banner-badge">🎯 META: 3 TREINOS NA SEMANA</div>
       <h4 id="ytPlaylistNome">TREINOS DA SEMANA</h4>
       <p>Conseguiu mais: ótimo • Conseguiu menos: ótimo também • <strong>Só não pode passar em branco!</strong></p>
+
+      <!-- CHECK-IN DIRETO NA PLAYLIST -->
+      <div class="yt-checkin-bar">
+        <span>Concluiu o treino?</span>
+        <div class="rotina-check-btns">
+          <button type="button" id="btnPlaylistTreinoSim" class="r-chk-btn sim" onclick="marcarTreinoRotina(true)">
+            ✅ Fiz o treino
+          </button>
+          <button type="button" id="btnPlaylistTreinoNao" class="r-chk-btn nao" onclick="marcarTreinoRotina(false)">
+            ❌ Não fiz
+          </button>
+        </div>
+      </div>
     </div>
 
     <div id="listaTreinosSemanaContainer" class="yt-videos-list"></div>
