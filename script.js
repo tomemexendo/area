@@ -928,7 +928,7 @@ function atualizarRotinaUI() {
     }
   ]
 
-  const container = document.getElementById("rotinaRefeicoesContainer")
+ const container = document.getElementById("rotinaRefeicoesContainer")
   if (container) {
     container.innerHTML = refeicoes.map((ref, idx) => {
       const temCheckEscada = ref.feito !== null
@@ -953,13 +953,16 @@ function atualizarRotinaUI() {
         : ""
 
       return `
-        <div class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
-          <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden')">
+        <div id="meal-card-${idx}" class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
+          <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden'); document.getElementById('meal-card-${idx}').classList.toggle('open')">
             <div>
               <span class="meal-time-pill">🕒 ${ref.horario}</span>
               <strong>${ref.nome}</strong>
             </div>
-            ${statusBadge}
+            <div class="meal-right-indicator">
+              ${statusBadge}
+              <span class="meal-chevron">▾</span>
+            </div>
           </button>
 
           <div id="meal-body-${idx}" class="meal-acc-content hidden">
