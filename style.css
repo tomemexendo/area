@@ -3774,7 +3774,7 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 #playerVideoWrapper {
   position: relative;
   width: 100%;
-  max-width: 310px;
+  max-height: 68vh; width: auto;
   aspect-ratio: 9 / 16;
   height: auto !important;
   padding-bottom: 0 !important;
