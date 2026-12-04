@@ -1015,7 +1015,7 @@ async function atualizarRotinaUI() {
         "2 REF/DIA",
         "3 REF/DIA",
         "4 REF/DIA",
-        "4 REF/DIA + <br>1 TREINO/<br>SEMANA",
+        "4 REF/DIA + 1 TREINO/<br>SEMANA",
         "4 REF/DIA + 2 TREINOS/<br>SEMANA"
       ]
 
