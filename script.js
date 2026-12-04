@@ -1480,7 +1480,7 @@ function extrairUrlsTexto(str = "") {
 async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_v8_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v9_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
