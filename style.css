@@ -2534,7 +2534,8 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
 
 
 /* =========================================================
-   HOME TOP DUAL + SUA ROTINA NA PRÁTICA (TEMA FUNDO BRANCO)
+/* =========================================================
+   HOME TOP DUAL + SUA ROTINA NA PRÁTICA
 ========================================================= */
 
 .home-top-dual {
@@ -2550,28 +2551,19 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   text-align: left;
   padding: 12px;
   border-radius: 16px;
+  color: #ffffff;
   min-height: 92px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 
 .dual-steps {
-  background: #ffffff;
-  border: 2px solid #16a34a;
-  color: #0f172a;
-}
-
-.dual-steps small {
-  color: #475569;
+  background: linear-gradient(135deg, #0f2942, #1e3a5f);
+  border: 1.5px solid #39ff14;
 }
 
 .dual-push {
   background: linear-gradient(135deg, #f97316, #ea580c);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  color: #ffffff;
-}
-
-.dual-push small {
-  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .dual-top {
@@ -2595,28 +2587,12 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   justify-content: center;
 }
 
-.dual-icon {
-  font-size: 20px;
-}
+.dual-icon { font-size: 20px; }
+.dual-arrow { font-size: 20px; opacity: 0.8; }
+.dual-card strong { font-size: 12.5px; font-weight: 900; line-height: 1.2; }
+.dual-card small { font-size: 10.5px; color: rgba(255, 255, 255, 0.88); line-height: 1.25; margin-top: 2px; }
 
-.dual-arrow {
-  font-size: 20px;
-  opacity: 0.75;
-}
-
-.dual-card strong {
-  font-size: 12.5px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
-.dual-card small {
-  font-size: 10.5px;
-  line-height: 1.25;
-  margin-top: 2px;
-}
-
-/* DESTAQUE: SUA ROTINA NA PRÁTICA NA HOME */
+/* DESTAQUE: SUA ROTINA NA PRÁTICA NA HOME (COR ANTERIOR) */
 .rotina-hero-btn {
   width: 100%;
   display: flex;
@@ -2624,10 +2600,10 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   text-align: left;
   padding: 14px;
   border-radius: 18px;
-  background: #ffffff;
-  border: 2.5px solid #ff1493;
-  color: #0f172a;
-  box-shadow: 0 6px 20px rgba(255, 20, 147, 0.14);
+  background: linear-gradient(135deg, #ff1493, #9d174d);
+  border: 2px solid #39ff14;
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(255, 20, 147, 0.28);
 }
 
 .rotina-hero-icon {
@@ -2638,51 +2614,18 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   align-items: center;
   justify-content: center;
   font-size: 24px;
-  background: rgba(255, 20, 147, 0.12);
+  background: rgba(0, 0, 0, 0.25);
   border-radius: 12px;
   margin-right: 12px;
 }
 
-.rotina-hero-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
+.rotina-hero-content { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rotina-hero-tag { font-size: 9.5px; font-weight: 900; color: #39ff14; letter-spacing: 0.5px; }
+.rotina-hero-content strong { font-size: 15.5px; font-weight: 900; color: #ffffff; }
+.rotina-hero-content small { font-size: 11px; color: rgba(255, 255, 255, 0.92); line-height: 1.25; }
+.rotina-hero-arrow { font-size: 28px; margin-left: 8px; opacity: 0.85; color: #ffffff; }
 
-.rotina-hero-tag {
-  display: inline-block;
-  width: fit-content;
-  background: #39ff14;
-  color: #0f172a;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 9.5px;
-  font-weight: 900;
-  letter-spacing: 0.4px;
-}
-
-.rotina-hero-content strong {
-  font-size: 15.5px;
-  font-weight: 900;
-  color: #0f172a;
-  margin-top: 2px;
-}
-
-.rotina-hero-content small {
-  font-size: 11px;
-  color: #475569;
-  line-height: 1.25;
-}
-
-.rotina-hero-arrow {
-  font-size: 28px;
-  margin-left: 8px;
-  color: #ff1493;
-  font-weight: 700;
-}
-
-/* TELA: SUA ROTINA NA PRÁTICA (FUNDO CLARO / BRANCO) */
+/* TELA: SUA ROTINA NA PRÁTICA */
 #rotinaSection h2 {
   color: #0f172a;
 }
@@ -2697,13 +2640,14 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   box-shadow: none;
 }
 
+/* CARD ESCURO: SEUS DADOS DO DIA */
 .rotina-perfil-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: linear-gradient(145deg, #1a3044, #112233);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 18px;
   padding: 15px;
-  color: #0f172a;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
 }
 
 .rotina-perfil-header {
@@ -2712,15 +2656,14 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   align-items: center;
   margin-bottom: 12px;
   font-size: 14px;
-  color: #0f172a;
+  color: #ffffff;
 }
 
 .rotina-salvo-pill {
   font-size: 10px;
   font-weight: 800;
-  color: #15803d;
-  background: #dcfce7;
-  border: 1px solid #86efac;
+  color: #39ff14;
+  background: rgba(57, 255, 20, 0.14);
   padding: 3px 8px;
   border-radius: 999px;
 }
@@ -2735,7 +2678,7 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   display: block;
   font-size: 11.5px;
   font-weight: 700;
-  color: #334155;
+  color: #cbd5e1;
   margin-bottom: 5px;
 }
 
@@ -2744,14 +2687,9 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   padding: 11px 12px;
   font-size: 15px;
   font-weight: 700;
-  background: #f8fafc;
-  border: 1.5px solid #cbd5e1;
-  color: #0f172a;
-}
-
-.rotina-field input:focus {
-  border-color: #ff1493;
-  background: #ffffff;
+  background: #081421;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .rotina-turno-tabs {
@@ -2763,62 +2701,74 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
 .turno-btn {
   padding: 10px;
   border-radius: 12px;
-  background: #f1f5f9;
-  border: 1.5px solid #cbd5e1;
-  color: #334155;
+  background: #081421;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
   font-size: 13px;
   font-weight: 800;
 }
 
 .turno-btn.active {
-  background: rgba(255, 20, 147, 0.1);
-  border: 2px solid #ff1493;
-  color: #be185d;
+  background: rgba(255, 20, 147, 0.22);
+  border: 1.5px solid #ff1493;
+  color: #ffffff;
 }
 
-.rotina-kcal-box {
+/* RECOMENDAÇÃO PRO SEU OBJETIVO (COR CLARA NEUTRA) */
+.rotina-objetivo-box {
   margin-top: 12px;
   padding: 12px;
   border-radius: 14px;
-  background: #f0fdf4;
-  border: 1.5px solid #22c55e;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.rotina-kcal-label {
-  display: block;
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #15803d;
-  letter-spacing: 0.4px;
-}
-
-.rotina-kcal-valor {
-  font-size: 20px;
-  font-weight: 900;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   color: #0f172a;
-  margin: 2px 0;
 }
 
-.rotina-kcal-sub {
+.rotina-obj-label {
   display: block;
   font-size: 10px;
-  color: #475569;
-  line-height: 1.3;
+  font-weight: 900;
+  color: #ff1493;
+  letter-spacing: 0.4px;
+  margin-bottom: 8px;
 }
 
-.rotina-kcal-btn {
-  padding: 9px 11px;
+.rotina-obj-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.rotina-obj-left {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  background: #39ff14;
-  color: #0f172a;
-  border: 1px solid #16a34a;
-  font-size: 11.5px;
+  padding: 8px 10px;
+}
+
+.rotina-obj-mini {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rotina-obj-left strong {
+  display: block;
+  font-size: 16px;
   font-weight: 900;
-  white-space: nowrap;
+  color: #0f172a;
+  margin-top: 2px;
+}
+
+.rotina-obj-right {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #334155;
+  line-height: 1.3;
 }
 
 .btn-salvar-rotina {
@@ -2830,34 +2780,68 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 900;
-  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.22);
 }
 
-/* FAIXA MINI DA ESCADA DA CONSTÂNCIA */
-.rotina-escada-strip {
+/* CARD DA ESCADA DA CONSTÂNCIA COM META EM DESTAQUE */
+.rotina-escada-destaque {
+  padding: 14px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #ff1493;
+  box-shadow: 0 6px 18px rgba(255, 20, 147, 0.12);
+  cursor: pointer;
+}
+
+.rotina-escada-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #ffffff;
-  border: 2px solid #ff1493;
-  cursor: pointer;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+  gap: 8px;
+  margin-bottom: 9px;
 }
 
-.rotina-escada-strip strong {
-  display: block;
-  font-size: 13px;
-  color: #0f172a;
-}
-
-.rotina-escada-strip small {
-  display: block;
+.rotina-escada-degrau {
   font-size: 11px;
+  font-weight: 900;
+  color: #ff1493;
+  letter-spacing: 0.3px;
+}
+
+.rotina-escada-meta-box {
+  background: #fdf2f8;
+  border: 1.5px solid #f9a8d4;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.rotina-escada-only {
+  display: block;
+  font-size: 10px;
+  font-weight: 900;
+  color: #be185d;
+  margin-bottom: 3px;
+}
+
+.rotina-escada-meta-box strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.rotina-escada-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11.5px;
   color: #475569;
-  margin-top: 2px;
+}
+
+.rotina-escada-link {
+  font-weight: 800;
+  color: #ff1493;
 }
 
 .rotina-meta-badge {
@@ -2897,48 +2881,15 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   text-align: left;
 }
 
-.dieta-acc {
-  background: linear-gradient(135deg, #22c55e, #166534);
-}
+.dieta-acc { background: linear-gradient(135deg, #22c55e, #166534); }
+.treino-acc { background: linear-gradient(135deg, #1e293b, #0f172a); }
 
-.treino-acc {
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-}
-
-.rotina-acc-title {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.rotina-acc-icon {
-  font-size: 26px;
-}
-
-.rotina-acc-title strong {
-  display: block;
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.rotina-acc-title small {
-  display: block;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.9);
-  margin-top: 2px;
-}
-
-.rotina-acc-chevron {
-  font-size: 14px;
-}
-
-.rotina-acc-body {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: #f8fafc;
-}
+.rotina-acc-title { display: flex; align-items: center; gap: 11px; }
+.rotina-acc-icon { font-size: 26px; }
+.rotina-acc-title strong { display: block; font-size: 15px; font-weight: 900; }
+.rotina-acc-title small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.9); margin-top: 2px; }
+.rotina-acc-chevron { font-size: 14px; }
+.rotina-acc-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #f8fafc; }
 
 /* SUB-SANFONAS DE REFEIÇÕES */
 .meal-acc-card {
@@ -2948,10 +2899,7 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   overflow: hidden;
 }
 
-.meal-acc-card.meal-done {
-  border-color: #22c55e;
-  background: #f0fdf4;
-}
+.meal-acc-card.meal-done { border-color: #22c55e; background: #f0fdf4; }
 
 .meal-acc-btn {
   width: 100%;
@@ -2976,26 +2924,9 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   margin-bottom: 3px;
 }
 
-.meal-acc-btn strong {
-  display: block;
-  font-size: 14.5px;
-  color: #0f172a;
-}
-
-.meal-status-tag {
-  font-size: 12px;
-  font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: #f1f5f9;
-  color: #475569;
-  white-space: nowrap;
-}
-
-.meal-status-tag.done {
-  background: #dcfce7;
-  color: #15803d;
-}
+.meal-acc-btn strong { display: block; font-size: 14.5px; color: #0f172a; }
+.meal-status-tag { font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 8px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+.meal-status-tag.done { background: #dcfce7; color: #15803d; }
 
 .meal-acc-content {
   padding: 10px 12px 12px;
@@ -3016,12 +2947,7 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   color: #1e293b;
 }
 
-.meal-option-box strong {
-  display: block;
-  color: #15803d;
-  font-size: 12px;
-  margin-bottom: 3px;
-}
+.meal-option-box strong { display: block; color: #15803d; font-size: 12px; margin-bottom: 3px; }
 
 .meal-sub-toggle {
   width: 100%;
@@ -3045,9 +2971,7 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   line-height: 1.45;
 }
 
-.meal-sub-panel a {
-  color: #be185d !important;
-}
+.meal-sub-panel a { color: #be185d !important; }
 
 .rotina-check-row {
   display: flex;
@@ -3062,99 +2986,20 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
   color: #334155;
 }
 
-.rotina-check-btns {
-  display: flex;
-  gap: 6px;
-}
-
-.r-chk-btn {
-  padding: 7px 11px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 800;
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
-}
-
-.r-chk-btn.sim.active {
-  background: #22c55e;
-  color: #ffffff;
-  border-color: #16a34a;
-}
-
-.r-chk-btn.nao.active {
-  background: #dc2626;
-  color: #ffffff;
-  border-color: #b91c1c;
-}
+.rotina-check-btns { display: flex; gap: 6px; }
+.r-chk-btn { padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 800; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.r-chk-btn.sim.active { background: #22c55e; color: #ffffff; border-color: #16a34a; }
+.r-chk-btn.nao.active { background: #dc2626; color: #ffffff; border-color: #b91c1c; }
 
 /* TREINO NA ROTINA */
-.rotina-treino-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.rotina-sub-tab {
-  padding: 10px;
-  border-radius: 10px;
-  background: #ffffff;
-  color: #334155;
-  font-size: 12.5px;
-  font-weight: 800;
-  border: 1.5px solid #cbd5e1;
-}
-
-.rotina-sub-tab.active {
-  background: #ff1493;
-  color: #ffffff;
-  border-color: #ff1493;
-}
-
-.rotina-treino-panel {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 12px;
-}
-
-.rotina-treino-panel p {
-  color: #475569 !important;
-}
-
-.rotina-video-box {
-  margin-top: 10px;
-  position: relative;
-  width: 100%;
-  padding-bottom: 56.25%;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 2px solid #22c55e;
-  background: #000;
-}
-
-.rotina-video-box iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.rotina-treino-check-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 11px 12px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #0f172a;
-}
+.rotina-treino-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rotina-sub-tab { padding: 10px; border-radius: 10px; background: #ffffff; color: #334155; font-size: 12.5px; font-weight: 800; border: 1.5px solid #cbd5e1; }
+.rotina-sub-tab.active { background: #ff1493; color: #ffffff; border-color: #ff1493; }
+.rotina-treino-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+.rotina-treino-panel p { color: #475569 !important; }
+.rotina-video-box { margin-top: 10px; position: relative; width: 100%; padding-bottom: 56.25%; border-radius: 12px; overflow: hidden; border: 2px solid #22c55e; background: #000; }
+.rotina-video-box iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.rotina-treino-check-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; font-size: 12.5px; font-weight: 800; color: #0f172a; }
 
 /* BOTÃO FLUTUANTE SUPORTE INDIVIDUAL NA ROTINA */
 .suporte-rotina-float {
