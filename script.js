@@ -1393,21 +1393,28 @@ function fecharPlaylistCasaRotina() {
 window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 
 /* =========================================================
-   FICHA DE ACADEMIA INTERATIVA (LÊ ABAS + LINKS DE VÍDEO)
-========================================================= */
-
-/* =========================================================
-   FICHA DE ACADEMIA INTERATIVA (PLANILHA FIXA VIA CSV)
+   FICHA DE ACADEMIA INTERATIVA (LÊ LINKS DE VÍDEO + ABAS)
 ========================================================= */
 
 const ACADEMIA_SHEET_ID = "1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y"
 const ACADEMIA_ABAS_LISTA = ["TREINO A", "TREINO B", "TREINO C", "INFORMAÇÕES", "EXPLICAÇÕES"]
 let academiaAbasCache = {}
 
-async function buscarCsvAbaAcademia(nomeAba) {
+function limparUrlGoogleRedirect(href = "") {
+  if (!href) return ""
+  try {
+    const u = new URL(href)
+    if (u.hostname.includes("google.com") && u.pathname === "/url") {
+      return u.searchParams.get("q") || href
+    }
+  } catch {}
+  return href
+}
+
+async function buscarHtmlAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_csv_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_html_v3_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1416,15 +1423,35 @@ async function buscarCsvAbaAcademia(nomeAba) {
     }
   } catch {}
 
-  const url = `https://docs.google.com/spreadsheets/d/${ACADEMIA_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nomeAba)}`
+  const url = `https://docs.google.com/spreadsheets/d/${ACADEMIA_SHEET_ID}/gviz/tq?tqx=out:html&sheet=${encodeURIComponent(nomeAba)}`
   const res = await fetch(url)
-  const csv = await res.text()
+  const html = await res.text()
 
-  if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
-    throw new Error("Planilha restrita")
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  const trs = Array.from(doc.querySelectorAll("table tr"))
+
+  if (!trs.length) {
+    throw new Error("Planilha restrita ou vazia")
   }
 
-  const rows = parseCSVCompleto(csv)
+  const rows = trs.map(tr => {
+    const cells = Array.from(tr.querySelectorAll("td, th"))
+    return cells.map(td => {
+      const text = (td.innerText || td.textContent || "")
+        .replace(/\u00a0/g, " ")
+        .split("\n")
+        .map(l => l.trim())
+        .filter(Boolean)
+        .join("\n")
+
+      const links = Array.from(td.querySelectorAll("a"))
+        .map(a => limparUrlGoogleRedirect(a.getAttribute("href") || ""))
+        .filter(u => u.startsWith("http"))
+
+      return { text, links }
+    })
+  })
+
   academiaAbasCache[nomeAba] = rows
   try {
     localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: rows }))
@@ -1433,68 +1460,97 @@ async function buscarCsvAbaAcademia(nomeAba) {
   return rows
 }
 
-function extrairLinksTexto(str = "") {
-  const matches = str.match(/https?:\/\/[^\s"'<>]+/g)
-  return matches ? [...new Set(matches)] : []
-}
-
-function estruturarTreinoAcademiaCSV(rows = []) {
+function estruturarTreinoAcademiaHTML(rows = []) {
   let mesTitulo = "TREINO DO MÊS"
   let treinoTitulo = ""
+  let metodoTreino = ""
   let cadencia = ""
+  let cadenciaVideo = ""
   let descanso = ""
   const notas = []
   const exercicios = []
 
   for (let i = 0; i < rows.length; i++) {
-    const cols = rows[i].map(c => (c || "").trim())
-    const textos = cols.filter(Boolean)
-    const linhaJoin = textos.join(" | ")
-    if (!linhaJoin) continue
+    const cells = rows[i] || []
+    const textos = cells.map(c => c.text).filter(Boolean)
+    const textosUnicos = [...new Set(textos)]
+    const linhaUpper = textosUnicos.join(" | ").toUpperCase()
 
-    if (linhaJoin.toUpperCase().includes("TREINO DE ")) {
-      mesTitulo = textos[0]
-    } else if (/^TREINO [A-Z]/i.test(textos[0] || "")) {
-      treinoTitulo = textos[0].replace(/\n/g, " — ")
-    } else if (linhaJoin.toUpperCase().includes("CADÊNCIA") || linhaJoin.toUpperCase().includes("CADENCIA")) {
-      const prox = (rows[i + 1] || []).map(c => (c || "").trim()).filter(Boolean)
-      cadencia = prox[0] || ""
-      descanso = prox[prox.length - 1] || ""
-    } else if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textos[0] || "")) {
-      notas.push(textos[0])
-    } else if (/^EXERC[IÍ]CIO\s*\d+/i.test(textos[0] || "")) {
-      const labelEx = textos[0]
-      const linhaNomes = (rows[i + 1] || []).map(c => (c || "").trim()).filter(Boolean)
-      const nomeEx = linhaNomes[0] || ""
-      const nomeSub = linhaNomes.length > 1 ? linhaNomes[linhaNomes.length - 1] : ""
+    if (!textosUnicos.length) continue
+
+    if (linhaUpper.includes("TREINO DE ") && !linhaUpper.includes("ABDÔMEN") && !linhaUpper.includes("ABDOMEN")) {
+      mesTitulo = textosUnicos[0].replace(/\n/g, " ")
+    } else if (/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
+      treinoTitulo = textosUnicos[0].replace(/\n/g, " — ")
+    } else if (linhaUpper.includes("CADÊNCIA") || linhaUpper.includes("CADENCIA")) {
+      const proxRow = rows[i + 1] || []
+      const proxUnicos = [...new Set(proxRow.map(c => c.text).filter(Boolean))]
+
+      if (textosUnicos.some(t => t.toUpperCase().includes("MÉTODO") || t.toUpperCase().includes("METODO"))) {
+        // Caso Treino C: MÉTODO | CADÊNCIA | DESCANSO
+        metodoTreino = proxUnicos[0] || ""
+        cadencia = proxUnicos[1] || ""
+        descanso = proxUnicos[2] || ""
+      } else {
+        // Caso Treino A e B: CADÊNCIA | DESCANSO ENTRE SÉRIES
+        cadencia = proxUnicos[0] || ""
+        descanso = proxUnicos[1] || ""
+      }
+
+      const rowVideoCad = rows[i + 2] || []
+      cadenciaVideo = rowVideoCad.flatMap(c => c.links)[0] || ""
+    } else if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textosUnicos[0] || "")) {
+      const nota = textosUnicos[0]
+      if (!notas.includes(nota)) notas.push(nota)
+    } else if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
+      const labelEx = textosUnicos[0]
+
+      // Procura a próxima linha com nome do exercício (pula duplicadas de merge)
+      let nomeEx = ""
+      let nomeSub = ""
+      let linhaNomeIdx = i + 1
+
+      for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
+        const cand = [...new Set((rows[k] || []).map(c => c.text).filter(Boolean))]
+        if (cand.length && cand[0] !== labelEx) {
+          nomeEx = cand[0] || ""
+          nomeSub = cand.length > 1 ? cand[cand.length - 1] : ""
+          linhaNomeIdx = k
+          break
+        }
+      }
 
       let videosEx = []
       let videosSub = []
-      let metodo = ""
+      let metodoEx = ""
+      let metodoVideo = ""
       let trabalha = ""
       let series = ""
       let reps = ""
 
-      for (let j = i + 2; j < Math.min(i + 9, rows.length); j++) {
-        const r = (rows[j] || []).map(c => (c || "").trim())
-        const rTextos = r.filter(Boolean)
-        const rJoined = rTextos.join(" ").toUpperCase()
+      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 9, rows.length); j++) {
+        const r = rows[j] || []
+        const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
+        const rJoined = rUnicos.join(" ").toUpperCase()
 
-        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rTextos[0] || "")) break
+        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "")) break
 
-        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
+        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO")) {
           const metade = Math.ceil(r.length / 2)
-          videosEx.push(...r.slice(0, metade).flatMap(extrairLinksTexto))
-          videosSub.push(...r.slice(metade).flatMap(extrairLinksTexto))
+          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
+          videosSub.push(...r.slice(metade).flatMap(c => c.links))
+
+          const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
+          if (segMatch) reps = segMatch[1].toLowerCase()
         } else if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
-          metodo = rTextos[0] || ""
+          metodoEx = rUnicos[0] || ""
+          metodoVideo = r.flatMap(c => c.links)[0] || ""
         } else if (rJoined.includes("TRABALHA")) {
-          const vals = (rows[j + 1] || []).map(c => (c || "").trim()).filter(Boolean)
+          const valRow = rows[j + 1] || []
+          const vals = [...new Set(valRow.map(c => c.text).filter(Boolean))]
           trabalha = vals[0] || "-"
           series = vals[1] || "-"
-          reps = vals[2] || "-"
-        } else if (rJoined.includes("SEG DE EXECU") || rJoined.includes("REPETI")) {
-          reps = rTextos[rTextos.length - 1] || reps
+          reps = vals[2] || reps || "-"
         }
       }
 
@@ -1504,15 +1560,16 @@ function estruturarTreinoAcademiaCSV(rows = []) {
         substituicao: nomeSub,
         videosEx: [...new Set(videosEx)],
         videosSub: [...new Set(videosSub)],
-        metodo,
-        trabalha: trabalha || "Geral",
-        series: series || "-",
+        metodo: metodoEx,
+        metodoVideo,
+        trabalha: trabalha || (metodoTreino ? "Abdômen / Core" : "Geral"),
+        series: series || (metodoTreino ? "Circuito" : "-"),
         reps: reps || "-"
       })
     }
   }
 
-  return { mesTitulo, treinoTitulo, cadencia, descanso, notas, exercicios }
+  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios }
 }
 
 function selecionarAbaAcademia(nomeAba, btnEl) {
@@ -1544,12 +1601,14 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
   container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${abaAlvo}...</p>`
 
   try {
-    const rows = await buscarCsvAbaAcademia(abaAlvo)
+    const rows = await buscarHtmlAbaAcademia(abaAlvo)
 
     if (normalizeText(abaAlvo).includes("explicac") || normalizeText(abaAlvo).includes("informac")) {
-      const paragrafos = rows
-        .map(r => r.filter(Boolean).join(" • "))
-        .filter(Boolean)
+      const paragrafos = [...new Set(
+        rows
+          .map(r => [...new Set(r.map(c => c.text).filter(Boolean))].join(" • "))
+          .filter(Boolean)
+      )]
       container.innerHTML = `
         <div class="acad-notas-box">
           ${paragrafos.map(p => `<p>• ${p}</p>`).join("")}
@@ -1558,16 +1617,23 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       return
     }
 
-    const treino = estruturarTreinoAcademiaCSV(rows)
+    const treino = estruturarTreinoAcademiaHTML(rows)
 
     const headerHtml = `
       <div class="acad-header-card">
         <small>${treino.mesTitulo}</small>
         <h4>${treino.treinoTitulo || abaAlvo}</h4>
-        <div class="acad-meta-grid">
+        <div class="acad-meta-grid" style="${treino.metodoTreino ? "grid-template-columns: 1fr 1fr 1fr;" : ""}">
+          ${treino.metodoTreino ? `
+            <div>
+              <strong>Método</strong>
+              <span>${treino.metodoTreino}</span>
+            </div>
+          ` : ""}
           <div>
             <strong>Cadência</strong>
             <span>${treino.cadencia || "-"}</span>
+            ${treino.cadenciaVideo ? `<br><a href="${treino.cadenciaVideo}" target="_blank" style="color:#ff1493; font-size:11px; font-weight:800; display:inline-block; margin-top:4px;">▶️ Vídeo cadência</a>` : ""}
           </div>
           <div>
             <strong>Descanso</strong>
@@ -1623,6 +1689,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
           ${ex.metodo ? `
             <div class="acad-metodo-bar">
               <span>⚡ ${ex.metodo}</span>
+              ${ex.metodoVideo ? `<a href="${ex.metodoVideo}" target="_blank">▶️ Vídeo método</a>` : ""}
             </div>
           ` : ""}
 
@@ -1641,7 +1708,6 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
     container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Verifique se a planilha está como "Qualquer pessoa com o link".</p>`
   }
 }
-
 
 
 function abrirEscadaPelaRotina() {
