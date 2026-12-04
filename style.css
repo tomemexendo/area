@@ -2840,4 +2840,254 @@ body:has(#login[style*="display: none"]):has(#homeSection.hidden) .install-float
 }
 
 .rotina-escada-link {
-  font-weight:
+  font-weight: 800;
+  color: #ff1493;
+}
+
+.rotina-meta-badge {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.rotina-meta-badge.ok {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #22c55e;
+}
+
+/* SANFONAS PRINCIPAIS (DIETA E TREINO) */
+.rotina-accordion {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.rotina-acc-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 14px;
+  color: #ffffff;
+  text-align: left;
+}
+
+.dieta-acc { background: linear-gradient(135deg, #22c55e, #166534); }
+.treino-acc { background: linear-gradient(135deg, #1e293b, #0f172a); }
+
+.rotina-acc-title { display: flex; align-items: center; gap: 11px; }
+.rotina-acc-icon { font-size: 26px; }
+.rotina-acc-title strong { display: block; font-size: 15px; font-weight: 900; }
+.rotina-acc-title small { display: block; font-size: 11px; color: rgba(255, 255, 255, 0.9); margin-top: 2px; }
+.rotina-acc-chevron { font-size: 14px; }
+.rotina-acc-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+}
+
+/* Fundo igual ao título de cada sanfona */
+#rotinaDietaBody {
+  background: #166534;
+}
+
+#rotinaTreinoBody {
+  background: #0f172a;
+}
+
+/* SUB-SANFONAS DE REFEIÇÕES */
+.meal-acc-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.meal-acc-card.meal-done {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.meal-acc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  background: transparent;
+  color: #0f172a;
+  text-align: left;
+}
+
+/* Horário em rosa clarinho para contrastar */
+.meal-time-pill {
+  display: inline-block;
+  background: #fce7f3;
+  color: #be185d;
+  border: 1px solid #fbcfe8;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
+.meal-acc-btn strong {
+  display: block;
+  font-size: 14.5px;
+  color: #0f172a;
+}
+
+.meal-right-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.meal-chevron {
+  font-size: 14px;
+  font-weight: 900;
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+
+.meal-acc-card.open .meal-chevron {
+  transform: rotate(180deg);
+}
+
+.meal-status-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.meal-status-tag.done {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.meal-acc-content {
+  padding: 10px 12px 12px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meal-option-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #1e293b;
+}
+
+.meal-option-box strong { display: block; color: #15803d; font-size: 12px; margin-bottom: 3px; }
+
+.meal-sub-toggle {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 20, 147, 0.08);
+  border: 1.5px dashed #ff1493;
+  color: #be185d;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.meal-sub-panel {
+  background: #fdf2f8;
+  border: 1px solid #fbcfe8;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+  color: #1e293b;
+  line-height: 1.45;
+}
+
+.meal-sub-panel a { color: #be185d !important; }
+
+.rotina-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.rotina-check-btns { display: flex; gap: 6px; }
+.r-chk-btn { padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 800; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.r-chk-btn.sim.active { background: #22c55e; color: #ffffff; border-color: #16a34a; }
+.r-chk-btn.nao.active { background: #dc2626; color: #ffffff; border-color: #b91c1c; }
+
+/* TREINO NA ROTINA */
+.rotina-treino-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rotina-sub-tab { padding: 10px; border-radius: 10px; background: #ffffff; color: #334155; font-size: 12.5px; font-weight: 800; border: 1.5px solid #cbd5e1; }
+.rotina-sub-tab.active { background: #ff1493; color: #ffffff; border-color: #ff1493; }
+.rotina-treino-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+.rotina-treino-panel p { color: #475569 !important; }
+.rotina-video-box { margin-top: 10px; position: relative; width: 100%; padding-bottom: 56.25%; border-radius: 12px; overflow: hidden; border: 2px solid #22c55e; background: #000; }
+.rotina-video-box iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.rotina-treino-check-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* BOTÃO FLUTUANTE SUPORTE INDIVIDUAL NA ROTINA */
+.suporte-rotina-float {
+  position: fixed;
+  right: 12px;
+  bottom: 14px;
+  z-index: 95;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #25d366, #16a34a);
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  text-align: left;
+  font-size: 10.5px;
+  line-height: 1.15;
+}
+
+body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
+  display: flex;
+}
