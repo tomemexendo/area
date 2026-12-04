@@ -13,7 +13,7 @@ const WHATSAPP_SUPORTE_INDIVIDUAL = "5511972627812"
 const MSG_WHATSAPP_COMERCIAL = "Gostei do plano! Quero saber a condicao especial pra continuar"
 
 const LINK_TREINO_CASA_TESTE = "https://youtube.com/playlist?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt&si=Xd9SXx3zDzrtioQ6"
-const LINK_TREINO_ACADEMIA_TESTE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
+const LINK_TREINO_ACADEMIA_TESTE = "https://docs.google.com/spreadsheets/d/1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y/edit?usp=sharing"
 
 /* ---------------- NORMALIZAÇÃO ---------------- */
 
@@ -1396,128 +1396,60 @@ window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
    FICHA DE ACADEMIA INTERATIVA (LÊ ABAS + LINKS DE VÍDEO)
 ========================================================= */
 
-const ACADEMIA_PUBHTML_DEFAULT = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSaG9NfTwMHLwgT7IlL7X2myqmVU523RgdQGWFRkTVQl0spTIdf_FumOr-vUwWn6Hoh3pm3KEOhmxIk/pubhtml"
-let academiaAbasCache = null
-let academiaUrlCache = ""
+/* =========================================================
+   FICHA DE ACADEMIA INTERATIVA (PLANILHA FIXA VIA CSV)
+========================================================= */
 
-function limparUrlGoogleRedirect(href = "") {
-  if (!href) return ""
-  try {
-    const u = new URL(href)
-    if (u.hostname.includes("google.com") && u.pathname === "/url") {
-      return u.searchParams.get("q") || href
-    }
-  } catch {}
-  return href
-}
+const ACADEMIA_SHEET_ID = "1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y"
+const ACADEMIA_ABAS_LISTA = ["TREINO A", "TREINO B", "TREINO C", "INFORMAÇÕES", "EXPLICAÇÕES"]
+let academiaAbasCache = {}
 
-function extrairLinksCelula(td) {
-  if (!td) return []
-  return Array.from(td.querySelectorAll("a"))
-    .map(a => limparUrlGoogleRedirect(a.getAttribute("href") || ""))
-    .filter(url => url.startsWith("http"))
-}
+async function buscarCsvAbaAcademia(nomeAba) {
+  if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-function extrairTextoCelula(td) {
-  if (!td) return ""
-  return td.innerText
-    .replace(/\u00a0/g, " ")
-    .split("\n")
-    .map(l => l.trim())
-    .filter(Boolean)
-    .join("\n")
-}
-
-function obterUrlAcademiaPubHtml() {
-  const isTeste = currentUser?.status === "teste"
-  const raw = isTeste
-    ? LINK_TREINO_ACADEMIA_TESTE
-    : (contentData["gym_workout"]?.link || ACADEMIA_PUBHTML_DEFAULT)
-
-  // Se for link /pubhtml usa direto; se for /edit ou /view com ID, converte para /pubhtml
-  if (raw.includes("/pubhtml")) return raw.split("?")[0]
-  const matchId = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)
-  if (matchId && !raw.includes("/d/e/")) {
-    return `https://docs.google.com/spreadsheets/d/${matchId[1]}/pubhtml`
-  }
-  return ACADEMIA_PUBHTML_DEFAULT
-}
-
-async function parsearPlanilhaAcademiaPubHtml() {
-  const url = obterUrlAcademiaPubHtml()
-  if (academiaAbasCache && academiaUrlCache === url) return academiaAbasCache
-
-  const cacheKey = "cache_ficha_academia_v2"
+  const cacheKey = `cache_acad_csv_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
-    if (saved && saved.url === url && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data) {
-      academiaAbasCache = saved.data
-      academiaUrlCache = url
-      return academiaAbasCache
+    if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
+      academiaAbasCache[nomeAba] = saved.data
+      return saved.data
     }
   } catch {}
 
+  const url = `https://docs.google.com/spreadsheets/d/${ACADEMIA_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nomeAba)}`
   const res = await fetch(url)
-  const html = await res.text()
-  const doc = new DOMParser().parseFromString(html, "text/html")
+  const csv = await res.text()
 
-  const abasMap = {}
-  const menuItens = Array.from(doc.querySelectorAll("#sheet-menu li"))
-
-  if (menuItens.length > 0) {
-    menuItens.forEach(li => {
-      const nomeAba = li.textContent.trim()
-      const sheetId = li.id.replace("sheet-button-", "")
-      const container = doc.getElementById(sheetId)
-      if (!container) return
-
-      const rows = Array.from(container.querySelectorAll("table.waffle tbody tr")).map(tr => {
-        const cells = Array.from(tr.querySelectorAll("td"))
-        return cells.map(td => ({
-          text: extrairTextoCelula(td),
-          links: extrairLinksCelula(td)
-        }))
-      })
-
-      abasMap[nomeAba] = rows
-    })
-  } else {
-    // Fallback caso a planilha publicada tenha apenas 1 aba sem #sheet-menu
-    const tables = Array.from(doc.querySelectorAll("table.waffle"))
-    tables.forEach((tbl, idx) => {
-      const rows = Array.from(tbl.querySelectorAll("tbody tr")).map(tr => {
-        const cells = Array.from(tr.querySelectorAll("td"))
-        return cells.map(td => ({
-          text: extrairTextoCelula(td),
-          links: extrairLinksCelula(td)
-        }))
-      })
-      abasMap[idx === 0 ? "TREINO A" : `TREINO ${String.fromCharCode(65 + idx)}`] = rows
-    })
+  if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
+    throw new Error("Planilha restrita")
   }
 
-  academiaAbasCache = abasMap
-  academiaUrlCache = url
+  const rows = parseCSVCompleto(csv)
+  academiaAbasCache[nomeAba] = rows
   try {
-    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), url, data: abasMap }))
+    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: rows }))
   } catch {}
 
-  return abasMap
+  return rows
 }
 
-function estruturarTreinoAcademia(rows = []) {
+function extrairLinksTexto(str = "") {
+  const matches = str.match(/https?:\/\/[^\s"'<>]+/g)
+  return matches ? [...new Set(matches)] : []
+}
+
+function estruturarTreinoAcademiaCSV(rows = []) {
   let mesTitulo = "TREINO DO MÊS"
   let treinoTitulo = ""
   let cadencia = ""
-  let cadenciaVideo = ""
   let descanso = ""
   const notas = []
   const exercicios = []
 
   for (let i = 0; i < rows.length; i++) {
-    const textos = rows[i].map(c => c.text).filter(Boolean)
+    const cols = rows[i].map(c => (c || "").trim())
+    const textos = cols.filter(Boolean)
     const linhaJoin = textos.join(" | ")
-
     if (!linhaJoin) continue
 
     if (linhaJoin.toUpperCase().includes("TREINO DE ")) {
@@ -1525,46 +1457,39 @@ function estruturarTreinoAcademia(rows = []) {
     } else if (/^TREINO [A-Z]/i.test(textos[0] || "")) {
       treinoTitulo = textos[0].replace(/\n/g, " — ")
     } else if (linhaJoin.toUpperCase().includes("CADÊNCIA") || linhaJoin.toUpperCase().includes("CADENCIA")) {
-      const prox = rows[i + 1] || []
-      const proxTextos = prox.map(c => c.text).filter(Boolean)
-      cadencia = proxTextos[0] || ""
-      descanso = proxTextos[proxTextos.length - 1] || ""
-      const linhaVideoCad = rows[i + 2] || []
-      cadenciaVideo = linhaVideoCad.flatMap(c => c.links)[0] || ""
+      const prox = (rows[i + 1] || []).map(c => (c || "").trim()).filter(Boolean)
+      cadencia = prox[0] || ""
+      descanso = prox[prox.length - 1] || ""
     } else if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(textos[0] || "")) {
       notas.push(textos[0])
     } else if (/^EXERC[IÍ]CIO\s*\d+/i.test(textos[0] || "")) {
       const labelEx = textos[0]
-      const linhaNomes = rows[i + 1] || []
-      const colsComTexto = linhaNomes.filter(c => c.text)
-      const nomeEx = colsComTexto[0]?.text || ""
-      const nomeSub = colsComTexto.length > 1 ? colsComTexto[colsComTexto.length - 1].text : ""
+      const linhaNomes = (rows[i + 1] || []).map(c => (c || "").trim()).filter(Boolean)
+      const nomeEx = linhaNomes[0] || ""
+      const nomeSub = linhaNomes.length > 1 ? linhaNomes[linhaNomes.length - 1] : ""
 
       let videosEx = []
       let videosSub = []
       let metodo = ""
-      let metodoVideo = ""
       let trabalha = ""
       let series = ""
       let reps = ""
 
       for (let j = i + 2; j < Math.min(i + 9, rows.length); j++) {
-        const r = rows[j]
-        const rTextos = r.map(c => c.text).filter(Boolean)
+        const r = (rows[j] || []).map(c => (c || "").trim())
+        const rTextos = r.filter(Boolean)
         const rJoined = rTextos.join(" ").toUpperCase()
 
         if (/^EXERC[IÍ]CIO\s*\d+/i.test(rTextos[0] || "")) break
 
-        if (rJoined.includes("VÍDEO DE EXECUÇÃO") || rJoined.includes("VIDEO DE EXECUCAO")) {
+        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
           const metade = Math.ceil(r.length / 2)
-          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
-          videosSub.push(...r.slice(metade).flatMap(c => c.links))
+          videosEx.push(...r.slice(0, metade).flatMap(extrairLinksTexto))
+          videosSub.push(...r.slice(metade).flatMap(extrairLinksTexto))
         } else if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
           metodo = rTextos[0] || ""
-          metodoVideo = r.flatMap(c => c.links)[0] || ""
         } else if (rJoined.includes("TRABALHA")) {
-          const valRow = rows[j + 1] || []
-          const vals = valRow.map(c => c.text).filter(Boolean)
+          const vals = (rows[j + 1] || []).map(c => (c || "").trim()).filter(Boolean)
           trabalha = vals[0] || "-"
           series = vals[1] || "-"
           reps = vals[2] || "-"
@@ -1580,7 +1505,6 @@ function estruturarTreinoAcademia(rows = []) {
         videosEx: [...new Set(videosEx)],
         videosSub: [...new Set(videosSub)],
         metodo,
-        metodoVideo,
         trabalha: trabalha || "Geral",
         series: series || "-",
         reps: reps || "-"
@@ -1588,7 +1512,7 @@ function estruturarTreinoAcademia(rows = []) {
     }
   }
 
-  return { mesTitulo, treinoTitulo, cadencia, cadenciaVideo, descanso, notas, exercicios }
+  return { mesTitulo, treinoTitulo, cadencia, descanso, notas, exercicios }
 }
 
 function selecionarAbaAcademia(nomeAba, btnEl) {
@@ -1598,21 +1522,125 @@ function selecionarAbaAcademia(nomeAba, btnEl) {
 }
 window.selecionarAbaAcademia = selecionarAbaAcademia
 
-async function carregarFichaAcademia(nomeAbaSolicitada = "") {
+async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
   const container = document.getElementById("fichaAcademiaContainer")
   const tabsRow = document.getElementById("acadTabsContainer")
   if (!container) return
 
-  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ficha de academia...</p>`
+  const abaAlvo = nomeAbaSolicitada || "TREINO A"
+
+  if (tabsRow) {
+    tabsRow.style.gridTemplateColumns = `repeat(${Math.min(ACADEMIA_ABAS_LISTA.length, 4)}, 1fr)`
+    tabsRow.innerHTML = ACADEMIA_ABAS_LISTA.map(nome => {
+      const isAtiva = normalizeText(nome) === normalizeText(abaAlvo)
+      return `
+        <button type="button" class="acad-tab-btn ${isAtiva ? "active" : ""}" onclick="selecionarAbaAcademia('${nome}', this)">
+          ${nome}
+        </button>
+      `
+    }).join("")
+  }
+
+  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${abaAlvo}...</p>`
 
   try {
-    const abas = await parsearPlanilhaAcademiaPubHtml()
-    const nomesReais = Object.keys(abas)
+    const rows = await buscarCsvAbaAcademia(abaAlvo)
 
-    if (!nomesReais.length) {
-      container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível ler as abas. Toque no botão abaixo para abrir a planilha.</p>`
+    if (normalizeText(abaAlvo).includes("explicac") || normalizeText(abaAlvo).includes("informac")) {
+      const paragrafos = rows
+        .map(r => r.filter(Boolean).join(" • "))
+        .filter(Boolean)
+      container.innerHTML = `
+        <div class="acad-notas-box">
+          ${paragrafos.map(p => `<p>• ${p}</p>`).join("")}
+        </div>
+      `
       return
     }
+
+    const treino = estruturarTreinoAcademiaCSV(rows)
+
+    const headerHtml = `
+      <div class="acad-header-card">
+        <small>${treino.mesTitulo}</small>
+        <h4>${treino.treinoTitulo || abaAlvo}</h4>
+        <div class="acad-meta-grid">
+          <div>
+            <strong>Cadência</strong>
+            <span>${treino.cadencia || "-"}</span>
+          </div>
+          <div>
+            <strong>Descanso</strong>
+            <span>${treino.descanso || "-"}</span>
+          </div>
+        </div>
+      </div>
+    `
+
+    const notasHtml = treino.notas.length
+      ? `<div class="acad-notas-box">${treino.notas.map(n => `<p>${n}</p>`).join("")}</div>`
+      : ""
+
+    const exerciciosHtml = treino.exercicios.map((ex, idx) => {
+      const btnsVideoEx = ex.videosEx.map((v, vIdx) => `
+        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video">
+          ▶️ Vídeo ${ex.videosEx.length > 1 ? vIdx + 1 : "execução"}
+        </a>
+      `).join("")
+
+      const temSub = ex.substituicao && ex.substituicao.toLowerCase() !== "pedir no suporte"
+      const btnsVideoSub = ex.videosSub.map((v, vIdx) => `
+        <a href="${v}" target="_blank" rel="noopener noreferrer" class="acad-btn-video" style="margin-top:6px;">
+          ▶️ Vídeo substituição ${ex.videosSub.length > 1 ? vIdx + 1 : ""}
+        </a>
+      `).join("")
+
+      return `
+        <div id="acad-ex-card-${idx}" class="acad-ex-card">
+          <div class="acad-ex-top">
+            <span class="acad-ex-badge">${ex.label}</span>
+            <label class="acad-ex-check">
+              <input type="checkbox" onchange="document.getElementById('acad-ex-card-${idx}').classList.toggle('feito', this.checked)">
+              Feito
+            </label>
+          </div>
+
+          <div class="acad-ex-nome">${ex.nome}</div>
+
+          <div class="acad-ex-actions">
+            ${btnsVideoEx}
+            ${temSub ? `<button type="button" class="acad-btn-sub" onclick="document.getElementById('acad-sub-${idx}').classList.toggle('hidden')">🔄 Ver substituição ▾</button>` : ""}
+          </div>
+
+          ${temSub ? `
+            <div id="acad-sub-${idx}" class="acad-sub-box hidden">
+              <strong>Substituição:</strong><br>
+              <span>${ex.substituicao}</span><br>
+              ${btnsVideoSub}
+            </div>
+          ` : ""}
+
+          ${ex.metodo ? `
+            <div class="acad-metodo-bar">
+              <span>⚡ ${ex.metodo}</span>
+            </div>
+          ` : ""}
+
+          <div class="acad-specs-grid" style="${!ex.metodo ? "border-top:1px solid #cbd5e1; border-radius:8px;" : ""}">
+            <div><strong>Trabalha</strong>${ex.trabalha}</div>
+            <div><strong>Séries</strong>${ex.series}</div>
+            <div><strong>Repetições</strong>${ex.reps}</div>
+          </div>
+        </div>
+      `
+    }).join("")
+
+    container.innerHTML = headerHtml + notasHtml + exerciciosHtml
+  } catch (err) {
+    console.error("Erro ficha academia:", err)
+    container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Verifique se a planilha está como "Qualquer pessoa com o link".</p>`
+  }
+}
 
     // Encontra a aba correspondente ignorando maiúsculas/acentos/espaços
     let abaAlvo = nomesReais[0]
