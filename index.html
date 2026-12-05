@@ -264,7 +264,25 @@
     <button id="backFromRotina" class="btn blue">← VOLTAR</button>
     <h2>⚡ SUA ROTINA NA PRÁTICA</h2>
 
-    <!-- 1. PERFIL EDITÁVEL (ESCURO) -->
+
+
+    <!-- CARD SEUS DADOS DO DIA (MINIMIZADO APÓS SALVAR) -->
+    <div id="rotinaDadosCard" class="rotina-dados-card">
+      <button type="button" class="rotina-dados-toggle-header" onclick="toggleDadosDiaRotina()">
+        <div class="rotina-dados-header-text">
+          <span class="rotina-dados-mini-label">⚙️ SEUS DADOS DO DIA</span>
+          <strong id="rotinaDadosResumo" class="rotina-dados-resumo">⏰ 06:00 • Informe seu peso • 🏋️ Manhã</strong>
+        </div>
+        <div class="rotina-dados-header-right">
+          <span class="rotina-dados-edit-tag">Editar</span>
+          <span id="rotinaDadosChevron" class="rotina-dados-chevron">▾</span>
+        </div>
+      </button>
+
+      <!-- FORMULÁRIO EXPANSÍVEL -->
+      <div id="rotinaDadosExpandBody" class="rotina-dados-expand">
+
+  <!-- 1. PERFIL EDITÁVEL (ESCURO) -->
     <div class="rotina-perfil-card">
       <div class="rotina-perfil-header">
         <strong>⚙️ Seus Dados do Dia</strong>
@@ -313,6 +331,9 @@
       <button type="button" id="btnSalvarRotinaPerfil" class="btn-salvar-rotina">
         💾 SALVAR E CALCULAR MEUS HORÁRIOS
       </button>
+    </div>
+        
+      </div>
     </div>
 
 <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL (MINIMIZADO POR PADRÃO) -->
