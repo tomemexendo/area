@@ -4051,8 +4051,8 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 
 #rotinaEscadaTitulo {
   display: inline-block;
-  background: #ff1493;
-  color: #ffffff !important;
+  background: rgba(255, 20, 147, 0.14);
+  color: #ff1493 !important;
   padding: 4px 10px;
   border-radius: 8px;
   font-weight: 800;
