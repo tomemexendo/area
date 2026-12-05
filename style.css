@@ -4047,3 +4047,26 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 .rotina-dados-expand.hidden {
   display: none !important;
 }
+
+
+/* Destaque no cabeçalho do card Meta Atual / Escada da Constância */
+#rotinaEscadaCard {
+  overflow: hidden; /* garante que o fundo rosa respeite os cantos arredondados do card */
+}
+
+#rotinaEscadaCard .rotina-escada-header,
+#rotinaEscadaCard > button:first-child {
+  background: linear-gradient(135deg, #ff1493, #ff4da6);
+  color: #ffffff;
+  padding: 12px 14px;
+  border-radius: 12px 12px 0 0;
+}
+
+#rotinaEscadaTitulo {
+  color: #ffffff !important;
+  font-weight: 800;
+}
+
+#rotinaEscadaMetaResumo {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
