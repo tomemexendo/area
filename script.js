@@ -904,6 +904,8 @@ function inicializarRotinaNaPratica(user) {
     btnAcad.onclick = () => {
       const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
       if (link) window.open(link, "_blank")
+
+      
     }
   }
 
@@ -1998,6 +2000,37 @@ function toggleEscadaRotina() {
   card.classList.toggle("open")
 }
 window.toggleEscadaRotina = toggleEscadaRotina
+
+function toggleDadosDiaRotina(forcarEstado = null) {
+  const body = document.getElementById("rotinaDadosExpandBody")
+  const card = document.getElementById("rotinaDadosCard")
+  if (!body || !card) return
+
+  if (forcarEstado === "fechar") {
+    body.classList.add("hidden")
+    card.classList.remove("open")
+  } else if (forcarEstado === "abrir") {
+    body.classList.remove("hidden")
+    card.classList.add("open")
+  } else {
+    body.classList.toggle("hidden")
+    card.classList.toggle("open")
+  }
+}
+window.toggleDadosDiaRotina = toggleDadosDiaRotina
+
+function atualizarResumoDadosDia() {
+  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
+  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
+  const calc = calcularCaloriasPorPeso(pesoVal)
+  const turnoTxt = rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"
+  const resumoEl = document.getElementById("rotinaDadosResumo")
+
+  if (resumoEl) {
+    const pesoParte = calc ? `${pesoVal}kg (${calc.kcal} kcal)` : "Informe seu peso"
+    resumoEl.innerText = `⏰ ${hora} • ⚖️ ${pesoParte} • 🏋️ ${turnoTxt}`
+  }
+}
 
 function abrirSuporteIndividualRotina() {
   const nome = currentUser?.name || "Aluno(a)"
