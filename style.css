@@ -3891,3 +3891,72 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 .meal-sub-toggle:active {
   background: #e2e8f0 !important;
 }
+
+
+/* =========================================================
+   ESCADA DA CONSTÂNCIA MINIMIZADA NA ROTINA
+========================================================= */
+
+.rotina-escada-toggle-header {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rotina-escada-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rotina-escada-mini-label {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ff1493;
+  letter-spacing: 0.3px;
+}
+
+.rotina-escada-meta-resumo {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.rotina-escada-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rotina-escada-chevron {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ff1493;
+  transition: transform 0.2s ease;
+}
+
+.rotina-escada-destaque.open .rotina-escada-chevron {
+  transform: rotate(180deg);
+}
+
+.rotina-escada-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #f9a8d4;
+}
+
+.rotina-escada-expand.hidden {
+  display: none !important;
+}
