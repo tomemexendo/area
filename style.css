@@ -3960,3 +3960,90 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
 .rotina-escada-expand.hidden {
   display: none !important;
 }
+
+/* =========================================================
+   SEUS DADOS DO DIA MINIMIZADO NA ROTINA
+========================================================= */
+
+.rotina-dados-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.rotina-dados-toggle-header {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rotina-dados-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rotina-dados-mini-label {
+  font-size: 10px;
+  font-weight: 900;
+  color: #64748b;
+  letter-spacing: 0.3px;
+}
+
+.rotina-dados-resumo {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rotina-dados-header-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.rotina-dados-edit-tag {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.rotina-dados-chevron {
+  font-size: 14px;
+  font-weight: 900;
+  color: #334155;
+  transition: transform 0.2s ease;
+}
+
+.rotina-dados-card.open .rotina-dados-chevron {
+  transform: rotate(180deg);
+}
+
+.rotina-dados-expand {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.rotina-dados-expand.hidden {
+  display: none !important;
+}
