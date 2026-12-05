@@ -1978,6 +1978,15 @@ async function marcarTreinoRotina(fez) {
 }
 window.marcarTreinoRotina = marcarTreinoRotina
 
+function toggleEscadaRotina() {
+  const body = document.getElementById("rotinaEscadaExpandBody")
+  const card = document.getElementById("rotinaEscadaCard")
+  if (!body || !card) return
+  body.classList.toggle("hidden")
+  card.classList.toggle("open")
+}
+window.toggleEscadaRotina = toggleEscadaRotina
+
 function abrirSuporteIndividualRotina() {
   const nome = currentUser?.name || "Aluno(a)"
   const peso = document.getElementById("rotinaPesoAtual")?.value || "não informado"
