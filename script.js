@@ -997,6 +997,18 @@ async function atualizarRotinaUI() {
 
     const titEl = document.getElementById("rotinaEscadaTitulo")
     const metaEl = document.getElementById("rotinaEscadaMetaDestaque")
+    const metaResumoEl = document.getElementById("rotinaEscadaMetaResumo")
+    const textosResumoPorNivel = {
+      1: "Incluir 1 refeição da dieta no seu dia",
+      2: "Incluir 2 refeições da dieta no seu dia",
+      3: "Incluir 3 refeições da dieta no seu dia",
+      4: "Incluir 4 refeições da dieta no seu dia",
+      5: "4 refeições/dia + 1 treino na semana",
+      6: "4 refeições/dia + 2 treinos na semana"
+    }
+    if (metaResumoEl) {
+      metaResumoEl.innerText = textosResumoPorNivel[escadaEstado.nivel_atual] || infoNivel.metaTexto
+    }
     const subEl = document.getElementById("rotinaEscadaSub")
     const badEl = document.getElementById("rotinaEscadaBadge")
     const stepsEl = document.getElementById("rotinaEscadaVisualMini")
