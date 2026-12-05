@@ -904,11 +904,11 @@ function inicializarRotinaNaPratica(user) {
     btnAcad.onclick = () => {
       const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
       if (link) window.open(link, "_blank")
-
-      
     }
   }
 
+  atualizarResumoDadosDia()
+  toggleDadosDiaRotina(user.peso_atual ? "fechar" : "abrir")
   atualizarRotinaUI()
 }
 
@@ -961,6 +961,8 @@ async function salvarPerfilRotina(user) {
     currentUser = user
     localStorage.setItem("user", JSON.stringify(user))
     if (pill) pill.innerText = "✓ Salvo agora"
+    atualizarResumoDadosDia()
+    toggleDadosDiaRotina("fechar")
   } else {
     alert("Não foi possível salvar no momento. Verifique sua conexão.")
   }
@@ -984,6 +986,7 @@ window.toggleOpcaoRefeicao = toggleOpcaoRefeicao
 
 async function atualizarRotinaUI() {
   atualizarBoxCaloriasRotina()
+  atualizarResumoDadosDia()
 
   const horaAcordar = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
   const pesoVal = document.getElementById("rotinaPesoAtual")?.value
@@ -1081,8 +1084,7 @@ async function atualizarRotinaUI() {
         ✅ Porções calculadas de acordo com <strong>O SEU PESO</strong>
        </div>`
 
-  
-const BLOCO_MONTAR_CAFE_LANCHE = `
+  const BLOCO_MONTAR_CAFE_LANCHE = `
     <div class="montar-box">
       <div class="montar-instrucao">Escolha <strong>1 Proteína + 1 Carboidrato</strong>:</div>
       <div class="montar-grupo">
@@ -1195,7 +1197,7 @@ const BLOCO_MONTAR_CAFE_LANCHE = `
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
 
-    // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
+      // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
       const opcoesHtml = (blocoPlanilha?.opcoes?.length)
         ? blocoPlanilha.opcoes.map((op, opIdx) => {
             const isPrimeira = opIdx === 0
@@ -1246,7 +1248,7 @@ const BLOCO_MONTAR_CAFE_LANCHE = `
             ${opcoesHtml}
 
             <!-- SLOT RESERVADO APÓS A OPÇÃO 3 PARA O MATERIAL DE MONTAR SUA REFEIÇÃO -->
-          <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
+            <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
               <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
                 🔄 Monte sua própria refeição (ver opções práticas) ▾
               </button>
@@ -1466,8 +1468,7 @@ function fecharPlaylistCasaRotina() {
 }
 window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
 
-
- /* =========================================================
+/* =========================================================
    FICHA DE ACADEMIA INTERATIVA (A, B, C + HIIT + VÍDEOS)
 ========================================================= */
 
@@ -1562,7 +1563,6 @@ function estruturarTreinoAcademiaHTML(rows = []) {
   const exercicios = []
   let blocoHiit = null
 
-  // Junta todo o texto inicial antes do primeiro "EXERCÍCIO 1" para extrair cabeçalho mesmo se o Google fundir células
   const blocoTopoLinhas = []
   const blocoTopoLinks = []
   let idxPrimeiroExercicio = rows.length
@@ -1592,24 +1592,23 @@ function estruturarTreinoAcademiaHTML(rows = []) {
   const matchMes = textoTopoFull.match(/((?:T[ÔO]\s*ME\s*MEXENDO\s*)?ACADEMIA\s+TREINO\s+DE\s+[A-ZÇÃÕÁÉÍÓÚ]+)/i)
   if (matchMes) mesTitulo = matchMes[1].trim()
 
-  // 2. Extrai Título do Treino (ex: TREINO A PERNAS E GLÚTEOS)
+  // 2. Extrai Título do Treino
   const matchTreino = textoTopoFull.match(/(TREINO\s+[A-Z]\b[^\n]*?)(?=\s+M[ÉE]TODO|\s+CAD[ÊE]NCIA|\s+DESCANSO|\n|$)/i)
   if (matchTreino) {
     treinoTitulo = matchTreino[1].trim()
   }
 
-  // 3. Extrai Método do Treino (caso Treino C: CIRCUITO)
+  // 3. Extrai Método do Treino
   const matchMetodoTopo = textoTopoFull.match(/M[ÉE]TODO\s*[:\-]?\s*([A-ZÇÃÕÁÉÍÓÚ0-9 ]+?)(?=\s+CAD[ÊE]NCIA|\n|$)/i)
   if (matchMetodoTopo && !/CAD[ÊE]NCIA/i.test(matchMetodoTopo[1])) {
     metodoTreino = matchMetodoTopo[1].trim()
   }
 
-  // 4. Extrai Cadência (ex: 5010 ou CONTROLADA)
+  // 4. Extrai Cadência
   const matchCadNum = textoTopoFull.match(/CAD[ÊE]NCIA[\s\S]{0,60}?(\b\d{4}\b|\bCONTROLADA\b|\bCADENCIADA\b|\bLENTA\b)/i)
   if (matchCadNum) {
     cadencia = matchCadNum[1].trim()
   } else {
-    // Fallback por linha seguinte à palavra CADÊNCIA
     const idxCadLinha = blocoTopoLinhas.findIndex(l => /CAD[ÊE]NCIA/i.test(l))
     if (idxCadLinha !== -1) {
       for (let k = idxCadLinha + 1; k < blocoTopoLinhas.length; k++) {
@@ -1622,7 +1621,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
     }
   }
 
-  // 5. Extrai Descanso entre séries (ex: De 1 minuto e meio a 3 minutos / 30 a 60 segundos)
+  // 5. Extrai Descanso entre séries
   const matchDesc = textoTopoFull.match(/DESCANSO(?:\s+ENTRE\s+S[ÉE]RIES)?[\s\S]{0,40}?\b((?:De\s+)?\d+[^\n]{3,45}?(?:minutos?|segundos?|seg|min))/i)
   if (matchDesc) {
     descanso = matchDesc[1].trim()
@@ -1641,14 +1640,14 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
   cadenciaVideo = [...new Set(blocoTopoLinks)][0] || ""
 
-  // 6. Notas (Aquecimento, Alongamento, Cardio)
+  // 6. Notas
   blocoTopoLinhas.forEach(l => {
     if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(l) && !notas.includes(l)) {
       notas.push(l)
     }
   })
 
-  // 7. Percorre os Exercícios e o HIIT a partir do idxPrimeiroExercicio
+  // 7. Exercícios e HIIT
   for (let i = idxPrimeiroExercicio; i < rows.length; i++) {
     const cells = rows[i] || []
     const textosUnicos = [...new Set(cells.map(c => c.text).filter(Boolean))]
@@ -1687,7 +1686,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
       break
     }
 
-    // Exercícios (EXERCÍCIO 1, 2, 3...)
+    // Exercícios
     if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
       const labelEx = textosUnicos[0]
 
@@ -1731,7 +1730,6 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
         if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
           metodoVideo = r.flatMap(c => c.links)[0] || metodoVideo
-          // Tenta extrair tudo que vem na célula ou nas linhas internas da célula
           const textoMetodoBruto = rUnicos
             .join("\n")
             .replace(/https?:\/\/\S+/g, "")
