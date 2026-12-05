@@ -315,24 +315,37 @@
       </button>
     </div>
 
-    <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL -->
-    <div class="rotina-escada-destaque" onclick="abrirEscadaPelaRotina()">
-      <div class="rotina-escada-top">
-        <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
-        <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
-      </div>
+<!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL (MINIMIZADO POR PADRÃO) -->
+    <div id="rotinaEscadaCard" class="rotina-escada-destaque">
+      <button type="button" class="rotina-escada-toggle-header" onclick="toggleEscadaRotina()">
+        <div class="rotina-escada-header-text">
+          <span class="rotina-escada-mini-label">🎯 SUA META ATUAL:</span>
+          <strong id="rotinaEscadaMetaResumo" class="rotina-escada-meta-resumo">Incluir 1 refeição do cardápio por dia</strong>
+        </div>
+        <div class="rotina-escada-header-right">
+          <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
+          <span id="rotinaEscadaChevron" class="rotina-escada-chevron">▾</span>
+        </div>
+      </button>
 
-      <!-- ESCADINHA VISUAL DOS 6 DEGRAUS -->
-      <div id="rotinaEscadaVisualMini" class="rotina-escada-steps"></div>
+      <!-- CONTEÚDO EXPANSÍVEL COM O DESIGN COMPLETO DA ESCADA -->
+      <div id="rotinaEscadaExpandBody" class="rotina-escada-expand hidden">
+        <div class="rotina-escada-top">
+          <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
+        </div>
 
-      <div class="rotina-escada-meta-box">
-        <span class="rotina-escada-only">🎯 SUA META ATUAL É ESSA:</span>
-        <strong id="rotinaEscadaMetaDestaque">1 refeição do cardápio por dia</strong>
-      </div>
+        <!-- ESCADINHA VISUAL DOS 6 DEGRAUS -->
+        <div id="rotinaEscadaVisualMini" class="rotina-escada-steps"></div>
 
-      <div class="rotina-escada-footer">
-        <small id="rotinaEscadaSub">Feito hoje: 0/1</small>
-        <span class="rotina-escada-link">Ver detalhes da escada ›</span>
+        <div class="rotina-escada-meta-box">
+          <span class="rotina-escada-only">🎯 SUA META ATUAL É ESSA:</span>
+          <strong id="rotinaEscadaMetaDestaque">1 refeição do cardápio por dia</strong>
+        </div>
+
+        <div class="rotina-escada-footer" onclick="abrirEscadaPelaRotina()">
+          <small id="rotinaEscadaSub">Feito hoje: 0/1</small>
+          <span class="rotina-escada-link">Ver detalhes da escada ›</span>
+        </div>
       </div>
     </div>
 
