@@ -446,31 +446,37 @@ window.addEventListener("DOMContentLoaded", () => {
     atualizarAcessos()
   }
 
-  /* ---------------- ESCADA DA CONSTÂNCIA NO ADMIN ---------------- */
+  /* ---------------- ESCADA DA CONSTÂNCIA NO ADMIN (ATÉ 7 DIAS + SINALIZAÇÃO TESTE) ---------------- */
 
   window.showEscada = async () => {
     area.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <h2 style="margin:0;">🪜 Escada da Constância (Quem já marcou)</h2>
+        <h2 style="margin:0;">🪜 Escada da Constância (Ativos nos últimos 7 dias)</h2>
         <button onclick="showEscada()" style="padding:6px 12px; cursor:pointer;">🔄 Atualizar</button>
       </div>
       <input
         id="searchEscada"
-        placeholder="Buscar por nome, degrau (ex: Degrau 2) ou status..."
+        placeholder="Buscar por nome, degrau (ex: Degrau 2), status ou teste..."
         style="padding:8px; width:100%; margin-bottom:16px; box-sizing:border-box;"
       />
       <div id="escadaAdminList">Carregando registros...</div>
     `
+
+    const dataLimite = new Date()
+    dataLimite.setDate(dataLimite.getDate() - 7)
+    const offset = dataLimite.getTimezoneOffset() * 60000
+    const limiteISO = new Date(dataLimite - offset).toISOString().split("T")[0]
 
     const [{ data: escadas, error: errEscada }, { data: usuarios, error: errUsers }] = await Promise.all([
       supabase
         .from("escada_constancia")
         .select("*")
         .not("ultimo_checkin", "is", null)
+        .gte("ultimo_checkin", limiteISO)
         .order("ultimo_checkin", { ascending: true }),
       supabase
         .from("users")
-        .select("id, name, phone")
+        .select("id, name, phone, status, data_expiracao")
     ])
 
     const listDiv = document.getElementById("escadaAdminList")
@@ -481,48 +487,66 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 
     if (!escadas || escadas.length === 0) {
-      listDiv.innerHTML = "<p>Nenhuma aluna iniciou o check-in da Escada ainda.</p>"
+      listDiv.innerHTML = "<p>Nenhuma aluna marcou a Escada nos últimos 7 dias.</p>"
       return
     }
 
     const hoje = new Date()
     hoje.setHours(0, 0, 0, 0)
+    const agora = new Date()
 
-    const registrosFormatados = escadas.map((reg, idx) => {
-      const user = usuarios.find(u => String(u.id) === String(reg.user_id)) || { name: "Aluna removida", phone: "" }
-      const [ano, mes, dia] = reg.ultimo_checkin.split("-")
-      const dataUltima = new Date(`${ano}-${mes}-${dia}T00:00:00`)
-      const diasSemMarcar = Math.floor((hoje - dataUltima) / 86400000)
+    const registrosFormatados = escadas
+      .map((reg, idx) => {
+        const user = usuarios.find(u => String(u.id) === String(reg.user_id)) || { name: "Aluna removida", phone: "", status: "ativo" }
+        const [ano, mes, dia] = reg.ultimo_checkin.split("-")
+        const dataUltima = new Date(`${ano}-${mes}-${dia}T00:00:00`)
+        const diasSemMarcar = Math.floor((hoje - dataUltima) / 86400000)
 
-      let statusTexto = ""
-      let statusCor = "#334155"
+        let statusTexto = ""
+        let statusCor = "#334155"
 
-      if (diasSemMarcar <= 0) {
-        statusTexto = "✅ Marcou hoje"
-        statusCor = "#16a34a"
-      } else if (diasSemMarcar === 1) {
-        statusTexto = "🟡 Última: ontem"
-        statusCor = "#ca8a04"
-      } else {
-        statusTexto = `🚨 ${diasSemMarcar} dias sem marcar`
-        statusCor = "#dc2626"
-      }
+        if (diasSemMarcar <= 0) {
+          statusTexto = "✅ Marcou hoje"
+          statusCor = "#16a34a"
+        } else if (diasSemMarcar === 1) {
+          statusTexto = "🟡 Última: ontem"
+          statusCor = "#ca8a04"
+        } else {
+          statusTexto = `🚨 ${diasSemMarcar} dias sem marcar`
+          statusCor = "#dc2626"
+        }
 
-      return {
-        idx,
-        nome: user.name,
-        senha: user.phone,
-        nivel: reg.nivel_atual,
-        diasValidos: reg.dias_validos_ciclo,
-        tSem1: reg.treinos_semana_1,
-        tSem2: reg.treinos_semana_2,
-        ultimaDataBR: `${dia}/${mes}/${ano}`,
-        diasSemMarcar,
-        statusTexto,
-        statusCor,
-        historico: Array.isArray(reg.historico_checkins) ? [...reg.historico_checkins].reverse() : []
-      }
-    })
+        const isTeste = user.status === "teste"
+        let testeBadge = ""
+        let testeBusca = ""
+
+        if (isTeste) {
+          const exp = user.data_expiracao ? new Date(user.data_expiracao) : null
+          const expirou = exp && agora > exp
+          testeBadge = expirou
+            ? `<span style="background:#7f1d1d; color:#fecaca; font-size:11px; font-weight:bold; padding:2px 7px; border-radius:6px; margin-left:6px;">🧪 Teste (expirado)</span>`
+            : `<span style="background:#d97706; color:#fff; font-size:11px; font-weight:bold; padding:2px 7px; border-radius:6px; margin-left:6px;">🧪 Teste</span>`
+          testeBusca = "teste"
+        }
+
+        return {
+          idx,
+          nome: user.name,
+          senha: user.phone,
+          testeBadge,
+          testeBusca,
+          nivel: reg.nivel_atual,
+          diasValidos: reg.dias_validos_ciclo,
+          tSem1: reg.treinos_semana_1,
+          tSem2: reg.treinos_semana_2,
+          ultimaDataBR: `${dia}/${mes}/${ano}`,
+          diasSemMarcar,
+          statusTexto,
+          statusCor,
+          historico: Array.isArray(reg.historico_checkins) ? [...reg.historico_checkins].reverse() : []
+        }
+      })
+      .filter(item => item.diasSemMarcar <= 7)
 
     function renderEscadaList(lista) {
       if (!lista.length) {
@@ -551,6 +575,7 @@ window.addEventListener("DOMContentLoaded", () => {
               <div>
                 <strong style="font-size:16px;">${item.nome}</strong>
                 <span style="color:#94a3b8; font-size:13px;">(${item.senha})</span>
+                ${item.testeBadge}
                 <span style="background:#ff1493; color:#fff; font-size:11px; font-weight:bold; padding:2px 8px; border-radius:999px; margin-left:6px;">
                   Degrau ${item.nivel}/6
                 </span>
@@ -590,6 +615,7 @@ window.addEventListener("DOMContentLoaded", () => {
         registrosFormatados.filter(item =>
           item.nome.toLowerCase().includes(termo) ||
           String(item.senha).includes(termo) ||
+          item.testeBusca.includes(termo) ||
           `degrau ${item.nivel}`.includes(termo) ||
           item.statusTexto.toLowerCase().includes(termo)
         )
