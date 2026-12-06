@@ -307,18 +307,29 @@ async function buscarNotificacoesCampanhaUsuario(user) {
 
     if (error || !data) return []
 
+    const userIdStr = String(user?.id || "")
     const phoneUser4 = String(user?.phone || "").replace(/\D/g, "").slice(-4)
     const isTeste = user?.status === "teste"
 
     return data.filter(n => {
+      const idsExcluir = Array.isArray(n.usuarios_excluir) ? n.usuarios_excluir.map(String) : []
+      const idsIncluir = Array.isArray(n.usuarios_incluir) ? n.usuarios_incluir.map(String) : []
       const excluir4 = extrairUltimos4Lista(n.telefones_excluir)
-      if (phoneUser4 && excluir4.includes(phoneUser4)) return false
+      const incluir4 = extrairUltimos4Lista(n.telefones_incluir)
 
+      // 1. Exclusão (prioriza ID exato; usa 4 dígitos apenas se não houver IDs específicos na exclusão)
+      if (userIdStr && idsExcluir.includes(userIdStr)) return false
+      if (idsExcluir.length === 0 && phoneUser4 && excluir4.includes(phoneUser4)) return false
+
+      // 2. Público alvo
       if (n.publico === "teste") return isTeste
       if (n.publico === "ativos") return !isTeste
-      if (n.publico === "especificos") {
-        const incluir4 = extrairUltimos4Lista(n.telefones_incluir)
-        return Boolean(phoneUser4 && incluir4.includes(phoneUser4))
+
+      if (["especificos", "sumidos", "inativos", "nunca"].includes(n.publico)) {
+        if (userIdStr && idsIncluir.includes(userIdStr)) return true
+        // Apoio caso tenha sido colado um número de quem ainda não tinha ID no momento do envio
+        if (n.publico === "especificos" && phoneUser4 && incluir4.includes(phoneUser4)) return true
+        return false
       }
 
       return true
