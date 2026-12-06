@@ -234,7 +234,7 @@ async function entrarNoApp(user) {
   setupNavigation(user)
   await carregarEscadaConstancia(user)
   inicializarRotinaNaPratica(user)
-  atualizarCentralNotificacoes(user, diasSemAcessar)
+  await atualizarCentralNotificacoes(user, diasSemAcessar)
 }
 
 /* ---------------- REGRAS VISUAIS DE PLANO (TESTE VS ATIVO) ---------------- */
@@ -279,7 +279,7 @@ function aplicarRegrasDePlano(user) {
   }
 }
 
-/* ---------------- CENTRAL DE NOTIFICAÇÕES (SALVA NO USUÁRIO) ---------------- */
+/* ---------------- CENTRAL DE NOTIFICAÇÕES (SALVA NO USUÁRIO + CAMPANHAS) ---------------- */
 
 let notificacoesAtuais = []
 
@@ -304,10 +304,74 @@ async function marcarNotifConcluida(user, notifId) {
   }
 }
 
-function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
+function extrairUltimos4Lista(lista = []) {
+  if (!Array.isArray(lista)) return []
+  return lista
+    .map(item => String(item).replace(/\D/g, "").slice(-4))
+    .filter(d => d.length === 4)
+}
+
+async function buscarNotificacoesCampanhaUsuario(user) {
+  try {
+    const agoraIso = new Date().toISOString()
+    const { data, error } = await supabase
+      .from("notificacoes_site")
+      .select("*")
+      .eq("ativa", true)
+      .lte("data_inicio", agoraIso)
+      .gte("data_fim", agoraIso)
+      .order("created_at", { ascending: false })
+
+    if (error || !data) return []
+
+    const phoneUser4 = String(user?.phone || "").replace(/\D/g, "").slice(-4)
+    const isTeste = user?.status === "teste"
+
+    return data.filter(n => {
+      const excluir4 = extrairUltimos4Lista(n.telefones_excluir)
+      if (phoneUser4 && excluir4.includes(phoneUser4)) return false
+
+      if (n.publico === "teste") return isTeste
+      if (n.publico === "ativos") return !isTeste
+      if (n.publico === "especificos") {
+        const incluir4 = extrairUltimos4Lista(n.telefones_incluir)
+        return Boolean(phoneUser4 && incluir4.includes(phoneUser4))
+      }
+
+      return true
+    })
+  } catch (err) {
+    console.error("Erro ao buscar notificações do site:", err)
+    return []
+  }
+}
+
+async function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
   const concluidas = getNotifConcluidas(user)
   const lista = []
 
+  // 1. Campanhas temporárias e segmentadas criadas no Admin
+  const campanhas = await buscarNotificacoesCampanhaUsuario(user)
+  campanhas.forEach(camp => {
+    const campId = `camp_${camp.id}`
+    lista.push({
+      id: campId,
+      titulo: camp.titulo,
+      desc: camp.descricao,
+      destaque: Boolean(camp.destaque),
+      concluida: concluidas.includes(campId),
+      acao: () => {
+        if (!camp.destino) return
+        if (camp.tipo_acao === "tela") {
+          showSectionGlobal?.(camp.destino)
+        } else {
+          window.open(camp.destino, "_blank")
+        }
+      }
+    })
+  })
+
+  // 2. Alerta de sumiço (3+ dias)
   const idSumicoHoje = `sumico_${getDataHojeISO()}`
   if (diasSemAcessar >= 3 && !concluidas.includes(idSumicoHoje)) {
     lista.push({
@@ -326,6 +390,7 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     })
   }
 
+  // 3. Reta final do teste grátis
   if (user.status === "teste" && user.data_expiracao) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
@@ -340,6 +405,7 @@ function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     }
   }
 
+  // 4. Passos fixos de onboarding
   const passosOnboarding = [
     {
       id: "passo_grupo",
@@ -439,7 +505,7 @@ async function executarNotificacao(index) {
   await marcarNotifConcluida(currentUser, item.id)
   fecharModalNotificacoes()
   item.acao()
-  atualizarCentralNotificacoes(currentUser, 0)
+  await atualizarCentralNotificacoes(currentUser, 0)
 }
 
 window.abrirModalNotificacoes = abrirModalNotificacoes
