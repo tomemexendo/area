@@ -41,6 +41,7 @@
     <button onclick="showUsers()">Alunos</button>
     <button onclick="showAccess()">Acessos</button>
     <button onclick="showEscada()">🪜 Escada da Constância</button>
+    <button onclick="showNotificacoes()" style="background:#ff1493; color:white; border:none; padding:6px 10px; border-radius:6px; font-weight:bold; cursor:pointer;">🔔 Notificações Sininho</button>
   </div>
 
   <div id="contentArea"></div>
@@ -207,7 +208,7 @@ window.addEventListener("DOMContentLoaded", () => {
     atualizarLista()
   }
 
- function renderUsers(users, todos = users) {
+  function renderUsers(users, todos = users) {
     const list = document.getElementById("userList")
 
     const contagemChaves = {}
@@ -226,7 +227,7 @@ window.addEventListener("DOMContentLoaded", () => {
         ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:4px 9px; border-radius:6px; cursor:pointer; margin-left:6px;">✅ Ativar Plano</button>`
         : ""
 
-            return `
+      return `
         <div style="margin-bottom:10px; padding:12px; background:#132338; border-radius:10px; display:flex; flex-direction:column; gap:8px;">
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
             <strong style="font-size:15px;">${user.name}</strong>
@@ -242,12 +243,10 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
       `
-
     }).join("")
   }
-  
 
-window.ativarAluno = async (id) => {
+  window.ativarAluno = async (id) => {
     const { data, error } = await supabase
       .from("users")
       .update({ status: "ativo", data_expiracao: null })
@@ -596,6 +595,221 @@ window.ativarAluno = async (id) => {
         )
       )
     }
+  }
+
+  /* ---------------- NOTIFICAÇÕES TEMPORÁRIAS NO SININHO ---------------- */
+
+  function parseListaTelefones(texto = "") {
+    return texto
+      .split(/[\n,;]+/)
+      .map(s => s.replace(/\D/g, ""))
+      .filter(s => s.length >= 4)
+  }
+
+  window.definirPrazoNotifDias = (dias) => {
+    const dt = new Date()
+    dt.setDate(dt.getDate() + dias)
+    const offset = dt.getTimezoneOffset() * 60000
+    const localISO = new Date(dt - offset).toISOString().slice(0, 16)
+    const input = document.getElementById("admNotifFim")
+    if (input) input.value = localISO
+  }
+
+  window.showNotificacoes = async () => {
+    area.innerHTML = `
+      <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
+        <h2 style="margin:0 0 14px 0; font-size:18px;">🔔 Nova Notificação no Sininho</h2>
+
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Título</label>
+        <input id="admNotifTitulo" type="text" placeholder="Ex: 🔥 Condição VIP até dia 20!" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Descrição curta</label>
+        <input id="admNotifDesc" type="text" placeholder="Ex: Toque aqui para falar no WhatsApp e garantir sua vaga" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Ao clicar, abrir:</label>
+            <select id="admNotifTipoAcao" onchange="document.getElementById('admNotifDestino').placeholder = this.value === 'tela' ? 'rotinaSection / dietaSection / treinoSection' : 'https://wa.me/5511948128749?text=...'" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+              <option value="link">Link externo (WhatsApp / Site)</option>
+              <option value="tela">Tela interna do App</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Sumir sozinha em:</label>
+            <input id="admNotifFim" type="datetime-local" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          <span style="font-size:11px; color:#94a3b8; align-self:center;">Atalhos de prazo:</span>
+          <button type="button" onclick="definirPrazoNotifDias(1)" style="background:#1e3a5f; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">+24h</button>
+          <button type="button" onclick="definirPrazoNotifDias(3)" style="background:#1e3a5f; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">+3 dias</button>
+          <button type="button" onclick="definirPrazoNotifDias(7)" style="background:#1e3a5f; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">+7 dias</button>
+        </div>
+
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Link ou ID da tela (opcional)</label>
+        <input id="admNotifDestino" type="text" placeholder="https://wa.me/5511948128749?text=Quero%20a%20oferta" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber?</label>
+        <select id="admNotifPublico" onchange="document.getElementById('admBoxIncluir').style.display = this.value === 'especificos' ? 'block' : 'none'" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+          <option value="todos">Todos os usuários (Teste + Ativos)</option>
+          <option value="teste">🧪 Somente Teste Grátis</option>
+          <option value="ativos">💎 Somente Alunos Ativos</option>
+          <option value="especificos">🎯 Somente contatos específicos (colar da planilha)</option>
+        </select>
+
+        <div id="admBoxIncluir" style="display:none; margin-bottom:12px;">
+          <label style="display:block; font-size:12px; color:#4ade80; margin-bottom:4px;">📋 Cole os números que VÃO receber (aceita completo, com DDD ou 4 dígitos):</label>
+          <textarea id="admNotifIncluir" rows="4" placeholder="11948128749&#10;8749&#10;5511999998888" style="width:100%; padding:10px; border-radius:8px; border:1px solid #16a34a; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:12px; color:#fca5a5; margin-bottom:4px;">🚫 Excluir contatos específicos (opcional — ex: quem renovou esse mês):</label>
+          <textarea id="admNotifExcluir" rows="3" placeholder="Cole aqui os números que NÃO devem ver essa oferta..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #dc2626; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
+        </div>
+
+        <button type="button" onclick="salvarNotificacaoAdmin()" style="width:100%; background:#ff1493; color:white; border:none; border-radius:10px; padding:12px; font-weight:bold; font-size:14px; cursor:pointer;">
+          🚀 PUBLICAR NO SININHO AGORA
+        </button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;">Notificações cadastradas</h3>
+        <button type="button" onclick="carregarNotificacoesAdmin()" style="padding:5px 10px; cursor:pointer;">🔄 Atualizar</button>
+      </div>
+      <div id="admListaNotificacoes">Carregando...</div>
+    `
+
+    definirPrazoNotifDias(3)
+    await carregarNotificacoesAdmin()
+  }
+
+  window.salvarNotificacaoAdmin = async () => {
+    const titulo = document.getElementById("admNotifTitulo").value.trim()
+    const descricao = document.getElementById("admNotifDesc").value.trim()
+    const tipo_acao = document.getElementById("admNotifTipoAcao").value
+    const destino = document.getElementById("admNotifDestino").value.trim()
+    const publico = document.getElementById("admNotifPublico").value
+    const fimVal = document.getElementById("admNotifFim").value
+    const telefones_incluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
+    const telefones_excluir = parseListaTelefones(document.getElementById("admNotifExcluir").value)
+
+    if (!titulo || !descricao || !fimVal) {
+      alert("Preencha título, descrição e a data/hora para sumir.")
+      return
+    }
+
+    if (publico === "especificos" && telefones_incluir.length === 0) {
+      alert("Cole pelo menos 1 número na lista de contatos que vão receber.")
+      return
+    }
+
+    const { error } = await supabase.from("notificacoes_site").insert([{
+      titulo,
+      descricao,
+      tipo_acao,
+      destino,
+      publico,
+      telefones_incluir,
+      telefones_excluir,
+      data_inicio: new Date().toISOString(),
+      data_fim: new Date(fimVal).toISOString(),
+      destaque: true,
+      ativa: true
+    }])
+
+    if (error) {
+      alert("Erro ao salvar notificação: " + error.message)
+      return
+    }
+
+    alert("✅ Notificação publicada no sininho!")
+    showNotificacoes()
+  }
+
+  window.carregarNotificacoesAdmin = async () => {
+    const box = document.getElementById("admListaNotificacoes")
+    if (!box) return
+
+    const { data, error } = await supabase
+      .from("notificacoes_site")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(30)
+
+    if (error) {
+      box.innerHTML = `<p style="color:#f87171;">Erro ao carregar notificações: ${error.message}</p>`
+      return
+    }
+
+    const agora = new Date()
+    const labelsPublico = {
+      todos: "Todos",
+      teste: "🧪 Teste Grátis",
+      ativos: "💎 Ativos",
+      especificos: "🎯 Específicos"
+    }
+
+    box.innerHTML = (data || []).map(n => {
+      const expirou = new Date(n.data_fim) < agora
+      const statusBadge = !n.ativa
+        ? `<span style="background:#64748b; padding:2px 8px; border-radius:6px; font-size:11px;">⏸️ Pausada</span>`
+        : expirou
+          ? `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px;">⌛ Expirada</span>`
+          : `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:11px;">🟢 No ar</span>`
+
+      const qtdInc = n.telefones_incluir?.length ? ` (${n.telefones_incluir.length} contatos)` : ""
+      const qtdExc = n.telefones_excluir?.length ? ` • Exceto ${n.telefones_excluir.length}` : ""
+
+      return `
+        <div style="background:#132338; border:1px solid #263c5a; border-radius:10px; padding:12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:15px;">${n.titulo}</strong>
+            ${statusBadge}
+          </div>
+          <div style="color:#cbd5e1; font-size:13px; margin:6px 0;">${n.descricao}</div>
+          <div style="color:#94a3b8; font-size:12px; margin-bottom:10px;">
+            Público: <strong>${labelsPublico[n.publico] || n.publico}${qtdInc}${qtdExc}</strong><br>
+            Expira em: <strong>${new Date(n.data_fim).toLocaleString("pt-BR")}</strong>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="alternarStatusNotifAdmin('${n.id}', ${!n.ativa})" style="background:#1e3a5f; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
+              ${n.ativa ? "⏸️ Pausar" : "▶️ Reativar"}
+            </button>
+            <button type="button" onclick="excluirNotificacaoAdmin('${n.id}')" style="background:#7f1d1d; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
+              🗑️ Excluir
+            </button>
+          </div>
+        </div>
+      `
+    }).join("") || "<p style='color:#94a3b8;'>Nenhuma notificação criada ainda.</p>"
+  }
+
+  window.alternarStatusNotifAdmin = async (id, novoStatus) => {
+    const { error } = await supabase
+      .from("notificacoes_site")
+      .update({ ativa: novoStatus })
+      .eq("id", id)
+
+    if (error) {
+      alert("Erro ao atualizar status: " + error.message)
+      return
+    }
+    carregarNotificacoesAdmin()
+  }
+
+  window.excluirNotificacaoAdmin = async (id) => {
+    if (!confirm("Excluir esta notificação?")) return
+    const { error } = await supabase
+      .from("notificacoes_site")
+      .delete()
+      .eq("id", id)
+
+    if (error) {
+      alert("Erro ao excluir: " + error.message)
+      return
+    }
+    carregarNotificacoesAdmin()
   }
 
   window.saveItem = async (type) => {
