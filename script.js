@@ -321,11 +321,12 @@ async function buscarNotificacoesCampanhaUsuario(user) {
       if (userIdStr && idsExcluir.includes(userIdStr)) return false
       if (idsExcluir.length === 0 && phoneUser4 && excluir4.includes(phoneUser4)) return false
 
-      // 2. Público alvo
+      // 2. Público alvo por Plano
       if (n.publico === "teste") return isTeste
       if (n.publico === "ativos") return !isTeste
 
-      if (["especificos", "sumidos", "inativos", "nunca"].includes(n.publico)) {
+      // 3. Público alvo por Frequência de Acesso ou Específicos
+      if (["especificos", "acesso_ativo", "sumidos", "inativos", "nunca"].includes(n.publico)) {
         if (userIdStr && idsIncluir.includes(userIdStr)) return true
         // Apoio caso tenha sido colado um número de quem ainda não tinha ID no momento do envio
         if (n.publico === "especificos" && phoneUser4 && incluir4.includes(phoneUser4)) return true
