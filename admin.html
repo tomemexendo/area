@@ -139,7 +139,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     const enriquecidos = data.map(u => {
       let categoria = "ativo"
-      let badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">🟢 Ativo</span>`
+      let badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">💎 Plano Ativo</span>`
 
       if (u.status === "teste") {
         const exp = u.data_expiracao ? new Date(u.data_expiracao) : null
@@ -161,7 +161,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const totalExpirados = enriquecidos.filter(u => u.categoria === "expirado").length
 
     area.innerHTML = `
-      <h2>Adicionar novo (Ativo)</h2>
+      <h2>Adicionar novo (Plano Ativo)</h2>
       <input id="newName" placeholder="Nome" style="padding:6px;" />
       <input id="newPhone" placeholder="Senha (4 dígitos)" style="padding:6px;" />
       <button onclick="addUser()" style="padding:6px 12px;">Adicionar</button>
@@ -175,7 +175,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <button onclick="filtrarCategoria('todos')">Todos (${enriquecidos.length})</button>
-        <button onclick="filtrarCategoria('ativo')">🟢 Ativos (${totalAtivos})</button>
+        <button onclick="filtrarCategoria('ativo')">💎 Plano Ativo (${totalAtivos})</button>
         <button onclick="filtrarCategoria('teste')">🧪 Em Teste (${totalTestes})</button>
         <button onclick="filtrarCategoria('expirado')">🔴 Expirados (${totalExpirados})</button>
       </div>
@@ -346,8 +346,8 @@ window.addEventListener("DOMContentLoaded", () => {
       if (ultimo) {
         const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
         if (dias <= 7) {
-          categoriaAcesso = "ativo"
-          status = "🟢 Ativo"
+          categoriaAcesso = "acesso_ativo"
+          status = "🟢 Acesso Recente (≤7d)"
         } else if (dias <= 30) {
           categoriaAcesso = "sumido"
           status = "🟡 Sumido"
@@ -380,7 +380,7 @@ window.addEventListener("DOMContentLoaded", () => {
       }
     })
 
-    const totalAtivos = lista.filter(u => u.categoriaAcesso === "ativo").length
+    const totalAtivos = lista.filter(u => u.categoriaAcesso === "acesso_ativo").length
     const totalSumidos = lista.filter(u => u.categoriaAcesso === "sumido").length
     const totalInativos = lista.filter(u => u.categoriaAcesso === "inativo").length
     const totalNunca = lista.filter(u => u.categoriaAcesso === "nunca").length
@@ -390,7 +390,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <button onclick="filtrarAcessos('todos')">Todos (${lista.length})</button>
-        <button onclick="filtrarAcessos('ativo')">🟢 Ativos (${totalAtivos})</button>
+        <button onclick="filtrarAcessos('acesso_ativo')">🟢 Acesso Recente (${totalAtivos})</button>
         <button onclick="filtrarAcessos('sumido')">🟡 Sumidos (${totalSumidos})</button>
         <button onclick="filtrarAcessos('inativo')">🔴 Inativos (${totalInativos})</button>
         <button onclick="filtrarAcessos('nunca')">⚫ Nunca entrou (${totalNunca})</button>
@@ -644,7 +644,8 @@ window.addEventListener("DOMContentLoaded", () => {
       !termo ||
       a.name.toLowerCase().includes(termo) ||
       String(a.phone).includes(termo) ||
-      a.statusAcessoLabel.toLowerCase().includes(termo)
+      a.statusAcessoLabel.toLowerCase().includes(termo) ||
+      a.planoLabel.toLowerCase().includes(termo)
     )
 
     container.innerHTML = filtrados.map(a => {
@@ -683,7 +684,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
     idsSelecionadosNotif.clear()
 
-    if (["sumidos", "inativos", "nunca"].includes(pub)) {
+    if (["acesso_ativo", "sumidos", "inativos", "nunca"].includes(pub)) {
       const doGrupo = cacheAlunosNotif.filter(a => a.categoriaAcesso === pub)
       doGrupo.forEach(a => idsSelecionadosNotif.add(String(a.id)))
       if (resumoGrupo) {
@@ -702,7 +703,6 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Resolve números colados: se um final tiver 2+ alunos, pergunta na tela qual(is) marcar!
   function resolverNumerosComConfirmacao(numerosRaw = [], contextoLabel = "receber") {
     const idsResolvidos = new Set()
     const finaisSemCadastro = []
@@ -729,7 +729,7 @@ window.addEventListener("DOMContentLoaded", () => {
       const modal = document.createElement("div")
       modal.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;"
 
-      const gruposHtml = conflitos.map((c, idx) => `
+      const gruposHtml = conflitos.map(c => `
         <div style="background:#0b1623; border:1px solid #334155; border-radius:8px; padding:10px; margin-bottom:10px;">
           <div style="font-size:12.5px; color:#facc15; font-weight:bold; margin-bottom:6px;">
             ⚠️ Final ${c.final4} encontrado em ${c.matches.length} cadastros:
@@ -737,7 +737,7 @@ window.addEventListener("DOMContentLoaded", () => {
           ${c.matches.map(m => `
             <label style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
               <input type="checkbox" class="chk-conflito-notif" value="${m.id}" checked style="accent-color:#ff1493; width:16px; height:16px;">
-              <span><strong>${m.name}</strong> (${m.phone}) • ${m.planoIcon} ${m.statusAcessoLabel}</span>
+              <span><strong>${m.name}</strong> (${m.phone}) • ${m.planoIcon} ${m.planoLabel} • ${m.statusAcessoLabel}</span>
             </label>
           `).join("")}
         </div>
@@ -776,6 +776,66 @@ window.addEventListener("DOMContentLoaded", () => {
 
   window.showNotificacoes = async () => {
     idsSelecionadosNotif.clear()
+    area.innerHTML = `<h2>🔔 Notificações Sininho</h2><p style="color:#94a3b8;">Carregando alunos e métricas de acesso...</p>`
+
+    // 1. Carrega primeiro os alunos + acessos para ter as contagens exatas antes de montar o formulário
+    const [usersRes, resumoRes] = await Promise.all([
+      supabase.from("users").select("id, name, phone, status").order("name", { ascending: true }),
+      supabase.rpc("resumo_acessos_alunos")
+    ])
+
+    if (usersRes.error || resumoRes.error) {
+      area.innerHTML = `<p style="color:#f87171;">Erro ao carregar alunos/acessos: ${(usersRes.error || resumoRes.error).message}</p>`
+      return
+    }
+
+    const acessosMap = {}
+    ;(resumoRes.data || []).forEach(r => {
+      const tel = String(r.user_phone || "").trim()
+      if (tel) acessosMap[tel] = r
+    })
+
+    const agora = new Date()
+    cacheAlunosNotif = (usersRes.data || []).map(u => {
+      const tel = String(u.phone || "").trim()
+      const info = acessosMap[tel]
+      const ultimo = info?.ultimo_acesso || null
+
+      // Usa exatamente os mesmos nomes dos valores do <select> (plural)
+      let categoriaAcesso = "nunca"
+      let statusAcessoLabel = "⚫ Nunca entrou"
+
+      if (ultimo) {
+        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
+        if (dias <= 7) {
+          categoriaAcesso = "acesso_ativo"
+          statusAcessoLabel = "🟢 Acesso Recente"
+        } else if (dias <= 30) {
+          categoriaAcesso = "sumidos"
+          statusAcessoLabel = "🟡 Sumido"
+        } else {
+          categoriaAcesso = "inativos"
+          statusAcessoLabel = "🔴 Inativo"
+        }
+      }
+
+      const isTeste = u.status === "teste"
+      return {
+        ...u,
+        categoriaAcesso,
+        statusAcessoLabel,
+        planoIcon: isTeste ? "🧪" : "💎",
+        planoLabel: isTeste ? "Teste" : "Plano Ativo"
+      }
+    })
+
+    const qtdTodos = cacheAlunosNotif.length
+    const qtdPlanoAtivo = cacheAlunosNotif.filter(a => a.status !== "teste").length
+    const qtdTeste = cacheAlunosNotif.filter(a => a.status === "teste").length
+    const qtdAcessoRecente = cacheAlunosNotif.filter(a => a.categoriaAcesso === "acesso_ativo").length
+    const qtdSumidos = cacheAlunosNotif.filter(a => a.categoriaAcesso === "sumidos").length
+    const qtdInativos = cacheAlunosNotif.filter(a => a.categoriaAcesso === "inativos").length
+    const qtdNunca = cacheAlunosNotif.filter(a => a.categoriaAcesso === "nunca").length
 
     area.innerHTML = `
       <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
@@ -831,15 +891,22 @@ window.addEventListener("DOMContentLoaded", () => {
           <span>Desaparecer do sininho assim que a pessoa clicar</span>
         </label>
 
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber? (Linkado com Alunos & Acessos)</label>
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber? (Por Plano ou Por Frequência de Acesso)</label>
         <select id="admNotifPublico" onchange="aoMudarPublicoNotif()" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
-          <option value="todos">Todos os usuários (Teste + Ativos)</option>
-          <option value="teste">🧪 Somente Teste Grátis</option>
-          <option value="ativos">💎 Somente Alunos Ativos</option>
-          <option value="sumidos">🟡 Somente Sumidos (8 a 30 dias sem entrar)</option>
-          <option value="inativos">🔴 Somente Inativos (+30 dias sem entrar)</option>
-          <option value="nunca">⚫ Nunca entraram no app</option>
-          <option value="especificos">🎯 Selecionar / Colar contatos específicos</option>
+          <option value="todos">Todos os usuários (${qtdTodos})</option>
+          <optgroup label="── Por Tipo de Plano ──">
+            <option value="ativos">💎 Somente Plano Ativo / Pagante (${qtdPlanoAtivo})</option>
+            <option value="teste">🧪 Somente Teste Grátis 30d (${qtdTeste})</option>
+          </optgroup>
+          <optgroup label="── Por Frequência de Acesso no App ──">
+            <option value="acesso_ativo">🟢 Acesso Recente — entrou nos últimos 7d (${qtdAcessoRecente})</option>
+            <option value="sumidos">🟡 Sumidos — 8 a 30 dias sem entrar (${qtdSumidos})</option>
+            <option value="inativos">🔴 Inativos — +30 dias sem entrar (${qtdInativos})</option>
+            <option value="nunca">⚫ Nunca entraram no app (${qtdNunca})</option>
+          </optgroup>
+          <optgroup label="── Manual ──">
+            <option value="especificos">🎯 Selecionar / Colar contatos específicos</option>
+          </optgroup>
         </select>
 
         <div id="admNotifResumoGrupo" style="display:none; background:#1e3a5f; color:#e0f2fe; padding:8px 10px; border-radius:8px; font-size:12px; margin-bottom:10px;"></div>
@@ -849,7 +916,7 @@ window.addEventListener("DOMContentLoaded", () => {
             <span style="font-size:12px; color:#4ade80; font-weight:bold;">👥 Selecione na lista de alunos:</span>
             <span id="admNotifSelCount" style="font-size:11px; color:#cbd5e1;">0 selecionado(s)</span>
           </div>
-          <input id="admNotifBuscaAluno" type="text" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final ou status..." style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; font-size:12px; margin-bottom:6px; box-sizing:border-box;">
+          <input id="admNotifBuscaAluno" type="text" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final, plano ou status..." style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; font-size:12px; margin-bottom:6px; box-sizing:border-box;">
           <div id="admNotifCheckboxesLista" style="max-height:180px; overflow-y:auto; border:1px solid #1e293b; border-radius:6px; margin-bottom:10px;"></div>
 
           <label style="display:block; font-size:11.5px; color:#4ade80; margin-bottom:4px;">📋 Ou cole números da planilha (se houver final repetido, o sistema pergunta qual escolher):</label>
@@ -875,47 +942,6 @@ window.addEventListener("DOMContentLoaded", () => {
 
     window.renderListaCheckboxesNotif = renderListaCheckboxesNotif
     definirPrazoNotifDias(3)
-
-    // Carrega alunos + acessos para alimentar os filtros e detecção de duplicados
-    const [usersRes, resumoRes] = await Promise.all([
-      supabase.from("users").select("id, name, phone, status").order("name", { ascending: true }),
-      supabase.rpc("resumo_acessos_alunos")
-    ])
-
-    const acessosMap = {}
-    ;(resumoRes.data || []).forEach(r => {
-      acessosMap[String(r.user_phone).trim()] = r
-    })
-
-    const agora = new Date()
-    cacheAlunosNotif = (usersRes.data || []).map(u => {
-      const info = acessosMap[String(u.phone).trim()]
-      const ultimo = info?.ultimo_acesso || null
-      let categoriaAcesso = "nunca"
-      let statusAcessoLabel = "⚫ Nunca entrou"
-
-      if (ultimo) {
-        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
-        if (dias <= 7) {
-          categoriaAcesso = "ativo"
-          statusAcessoLabel = "🟢 Ativo"
-        } else if (dias <= 30) {
-          categoriaAcesso = "sumido"
-          statusAcessoLabel = "🟡 Sumido"
-        } else {
-          categoriaAcesso = "inativo"
-          statusAcessoLabel = "🔴 Inativo"
-        }
-      }
-
-      return {
-        ...u,
-        categoriaAcesso,
-        statusAcessoLabel,
-        planoIcon: u.status === "teste" ? "🧪" : "💎"
-      }
-    })
-
     await carregarNotificacoesAdmin()
   }
 
@@ -937,7 +963,6 @@ window.addEventListener("DOMContentLoaded", () => {
       return
     }
 
-    // 1. Resolve inclusão (checkboxes marcados + números colados)
     const idsIncluirFinais = new Set([...idsSelecionadosNotif])
     let telefonesSemCadastro = []
 
@@ -955,12 +980,11 @@ window.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    if (["especificos", "sumidos", "inativos", "nunca"].includes(publico) && idsIncluirFinais.size === 0 && telefonesSemCadastro.length === 0) {
+    if (["especificos", "acesso_ativo", "sumidos", "inativos", "nunca"].includes(publico) && idsIncluirFinais.size === 0 && telefonesSemCadastro.length === 0) {
       alert("Selecione pelo menos 1 aluno ou cole 1 número para receber.")
       return
     }
 
-    // 2. Resolve exclusão (com pergunta se houver final duplicado)
     let idsExcluirFinais = []
     if (rawExcluir.length > 0) {
       const resExc = await resolverNumerosComConfirmacao(rawExcluir, "EXCLUIR")
@@ -1013,7 +1037,8 @@ window.addEventListener("DOMContentLoaded", () => {
     const labelsPublico = {
       todos: "Todos",
       teste: "🧪 Teste Grátis",
-      ativos: "💎 Ativos",
+      ativos: "💎 Plano Ativo",
+      acesso_ativo: "🟢 Acesso Recente (≤7d)",
       sumidos: "🟡 Sumidos",
       inativos: "🔴 Inativos",
       nunca: "⚫ Nunca entraram",
