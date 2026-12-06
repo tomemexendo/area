@@ -615,6 +615,14 @@ window.addEventListener("DOMContentLoaded", () => {
     if (input) input.value = localISO
   }
 
+  window.alternarCampoDestinoNotif = () => {
+    const tipo = document.getElementById("admNotifTipoAcao")?.value
+    const boxLink = document.getElementById("admBoxDestinoLink")
+    const boxTela = document.getElementById("admBoxDestinoTela")
+    if (boxLink) boxLink.style.display = tipo === "link" ? "block" : "none"
+    if (boxTela) boxTela.style.display = tipo === "tela" ? "block" : "none"
+  }
+
   window.showNotificacoes = async () => {
     area.innerHTML = `
       <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
@@ -629,7 +637,7 @@ window.addEventListener("DOMContentLoaded", () => {
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
           <div>
             <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Ao clicar, abrir:</label>
-            <select id="admNotifTipoAcao" onchange="document.getElementById('admNotifDestino').placeholder = this.value === 'tela' ? 'rotinaSection / dietaSection / treinoSection' : 'https://wa.me/5511948128749?text=...'" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+            <select id="admNotifTipoAcao" onchange="alternarCampoDestinoNotif()" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
               <option value="link">Link externo (WhatsApp / Site)</option>
               <option value="tela">Tela interna do App</option>
             </select>
@@ -647,8 +655,28 @@ window.addEventListener("DOMContentLoaded", () => {
           <button type="button" onclick="definirPrazoNotifDias(7)" style="background:#1e3a5f; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;">+7 dias</button>
         </div>
 
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Link ou ID da tela (opcional)</label>
-        <input id="admNotifDestino" type="text" placeholder="https://wa.me/5511948128749?text=Quero%20a%20oferta" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+        <div id="admBoxDestinoLink" style="margin-bottom:12px;">
+          <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Link externo (opcional)</label>
+          <input id="admNotifDestinoLink" type="text" placeholder="https://wa.me/5511948128749?text=Quero%20a%20oferta" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+        </div>
+
+        <div id="admBoxDestinoTela" style="display:none; margin-bottom:12px;">
+          <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Escolha a tela do App:</label>
+          <select id="admNotifDestinoTela" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+            <option value="rotinaSection">📅 Sua Rotina na Prática (horários, dieta e treinos)</option>
+            <option value="escadaSection">🪜 Escada da Constância (check-in diário)</option>
+            <option value="dietaSection">🥗 Dieta (cardápios por peso)</option>
+            <option value="treinoSection">💪 Treino (casa e academia)</option>
+            <option value="desafioSection">🏆 Desafio (somente alunos ativos)</option>
+            <option value="extrasSection">✨ Extras (grupos e suporte)</option>
+            <option value="homeSection">🏠 Tela Inicial (Home)</option>
+          </select>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; background:#0b1623; border:1px solid #334155; padding:10px; border-radius:8px; margin-bottom:12px; cursor:pointer; font-size:13px;">
+          <input id="admNotifSumirClicar" type="checkbox" style="width:16px; height:16px; accent-color:#ff1493;">
+          <span>Desaparecer do sininho assim que a pessoa clicar</span>
+        </label>
 
         <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber?</label>
         <select id="admNotifPublico" onchange="document.getElementById('admBoxIncluir').style.display = this.value === 'especificos' ? 'block' : 'none'" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
@@ -688,7 +716,10 @@ window.addEventListener("DOMContentLoaded", () => {
     const titulo = document.getElementById("admNotifTitulo").value.trim()
     const descricao = document.getElementById("admNotifDesc").value.trim()
     const tipo_acao = document.getElementById("admNotifTipoAcao").value
-    const destino = document.getElementById("admNotifDestino").value.trim()
+    const destino = tipo_acao === "tela"
+      ? document.getElementById("admNotifDestinoTela").value
+      : document.getElementById("admNotifDestinoLink").value.trim()
+    const sumir_ao_clicar = document.getElementById("admNotifSumirClicar").checked
     const publico = document.getElementById("admNotifPublico").value
     const fimVal = document.getElementById("admNotifFim").value
     const telefones_incluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
@@ -709,6 +740,7 @@ window.addEventListener("DOMContentLoaded", () => {
       descricao,
       tipo_acao,
       destino,
+      sumir_ao_clicar,
       publico,
       telefones_incluir,
       telefones_excluir,
@@ -760,6 +792,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
       const qtdInc = n.telefones_incluir?.length ? ` (${n.telefones_incluir.length} contatos)` : ""
       const qtdExc = n.telefones_excluir?.length ? ` • Exceto ${n.telefones_excluir.length}` : ""
+      const modoClique = n.sumir_ao_clicar ? "💨 Some ao clicar" : "📌 Fica até expirar"
 
       return `
         <div style="background:#132338; border:1px solid #263c5a; border-radius:10px; padding:12px; margin-bottom:10px;">
@@ -769,7 +802,7 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
           <div style="color:#cbd5e1; font-size:13px; margin:6px 0;">${n.descricao}</div>
           <div style="color:#94a3b8; font-size:12px; margin-bottom:10px;">
-            Público: <strong>${labelsPublico[n.publico] || n.publico}${qtdInc}${qtdExc}</strong><br>
+            Público: <strong>${labelsPublico[n.publico] || n.publico}${qtdInc}${qtdExc}</strong> • <span>${modoClique}</span><br>
             Expira em: <strong>${new Date(n.data_fim).toLocaleString("pt-BR")}</strong>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
