@@ -197,23 +197,6 @@ async function entrarNoApp(user) {
     console.log("OneSignal erro:", e)
   }
 
-  let diasSemAcessar = 0
-  try {
-    const { data: ultimosLogs } = await supabase
-      .from("access_logs")
-      .select("created_at")
-      .eq("user_phone", user.phone)
-      .order("created_at", { ascending: false })
-      .limit(1)
-
-    if (ultimosLogs && ultimosLogs.length > 0) {
-      const ultimoAcesso = new Date(ultimosLogs[0].created_at)
-      diasSemAcessar = Math.floor((new Date() - ultimoAcesso) / (1000 * 60 * 60 * 24))
-    }
-  } catch (e) {
-    console.log("Aviso log:", e)
-  }
-
   await supabase
     .from("access_logs")
     .insert([{
@@ -234,7 +217,7 @@ async function entrarNoApp(user) {
   setupNavigation(user)
   await carregarEscadaConstancia(user)
   inicializarRotinaNaPratica(user)
-  await atualizarCentralNotificacoes(user, diasSemAcessar)
+  await atualizarCentralNotificacoes(user)
 }
 
 /* ---------------- REGRAS VISUAIS DE PLANO (TESTE VS ATIVO) ---------------- */
@@ -346,7 +329,7 @@ async function buscarNotificacoesCampanhaUsuario(user) {
   }
 }
 
-async function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
+async function atualizarCentralNotificacoes(user) {
   const concluidas = getNotifConcluidas(user)
   const lista = []
 
@@ -354,12 +337,17 @@ async function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
   const campanhas = await buscarNotificacoesCampanhaUsuario(user)
   campanhas.forEach(camp => {
     const campId = `camp_${camp.id}`
+    const jaClicou = concluidas.includes(campId)
+
+    // Se estiver configurado para sumir ao clicar e o usuário já clicou, oculta
+    if (camp.sumir_ao_clicar && jaClicou) return
+
     lista.push({
       id: campId,
       titulo: camp.titulo,
       desc: camp.descricao,
       destaque: Boolean(camp.destaque),
-      concluida: concluidas.includes(campId),
+      concluida: jaClicou,
       acao: () => {
         if (!camp.destino) return
         if (camp.tipo_acao === "tela") {
@@ -371,26 +359,7 @@ async function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     })
   })
 
-  // 2. Alerta de sumiço (3+ dias)
-  const idSumicoHoje = `sumico_${getDataHojeISO()}`
-  if (diasSemAcessar >= 3 && !concluidas.includes(idSumicoHoje)) {
-    lista.push({
-      id: idSumicoHoje,
-      titulo: `👀 Vi que você deu uma sumida (${diasSemAcessar} dias)!`,
-      desc: "Assista esse vídeo rápido para destravar ou chame o suporte.",
-      destaque: true,
-      concluida: false,
-      acao: () => {
-        if (contentData["explication"]?.link) {
-          window.open(contentData["explication"].link, "_blank")
-        } else if (contentData["whatsapp"]?.link) {
-          window.open(contentData["whatsapp"].link, "_blank")
-        }
-      }
-    })
-  }
-
-  // 3. Reta final do teste grátis
+  // 2. Reta final do teste grátis
   if (user.status === "teste" && user.data_expiracao) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
@@ -405,7 +374,7 @@ async function atualizarCentralNotificacoes(user, diasSemAcessar = 0) {
     }
   }
 
-  // 4. Passos fixos de onboarding
+  // 3. Passos fixos de onboarding
   const passosOnboarding = [
     {
       id: "passo_grupo",
@@ -505,7 +474,7 @@ async function executarNotificacao(index) {
   await marcarNotifConcluida(currentUser, item.id)
   fecharModalNotificacoes()
   item.acao()
-  await atualizarCentralNotificacoes(currentUser, 0)
+  await atualizarCentralNotificacoes(currentUser)
 }
 
 window.abrirModalNotificacoes = abrirModalNotificacoes
@@ -1263,7 +1232,6 @@ async function atualizarRotinaUI() {
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
 
-      // Opção 1 já vem aberta (opIdx === 0); Opção 2, 3... vêm fechadas e abrem ao clicar
       const opcoesHtml = (blocoPlanilha?.opcoes?.length)
         ? blocoPlanilha.opcoes.map((op, opIdx) => {
             const isPrimeira = opIdx === 0
@@ -1313,7 +1281,6 @@ async function atualizarRotinaUI() {
           <div id="meal-body-${idx}" class="meal-acc-content hidden">
             ${opcoesHtml}
 
-            <!-- SLOT RESERVADO APÓS A OPÇÃO 3 PARA O MATERIAL DE MONTAR SUA REFEIÇÃO -->
             <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
               <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
                 🔄 Monte sua própria refeição (ver opções práticas) ▾
@@ -1454,7 +1421,6 @@ async function abrirPlaylistCasaRotina(tipo) {
     await loadContent()
   }
 
-  // Sincroniza estado visual do botão "Fiz o treino" na playlist
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
   document.getElementById("btnPlaylistTreinoSim")?.classList.toggle("active", Boolean(regHoje.treino))
