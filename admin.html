@@ -597,7 +597,10 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  /* ---------------- NOTIFICAÇÕES TEMPORÁRIAS NO SININHO ---------------- */
+  /* ---------------- NOTIFICAÇÕES TEMPORÁRIAS NO SININHO (LINKADA COM ALUNOS E ACESSOS) ---------------- */
+
+  let cacheAlunosNotif = []
+  let idsSelecionadosNotif = new Set()
 
   function parseListaTelefones(texto = "") {
     return texto
@@ -623,7 +626,157 @@ window.addEventListener("DOMContentLoaded", () => {
     if (boxTela) boxTela.style.display = tipo === "tela" ? "block" : "none"
   }
 
+  function renderListaCheckboxesNotif(filtroTexto = "") {
+    const container = document.getElementById("admNotifCheckboxesLista")
+    const countEl = document.getElementById("admNotifSelCount")
+    if (!container) return
+
+    if (countEl) countEl.innerText = `${idsSelecionadosNotif.size} selecionado(s)`
+
+    const termo = filtroTexto.toLowerCase().trim()
+    const contagemFinais = {}
+    cacheAlunosNotif.forEach(a => {
+      const f = String(a.phone).slice(-4)
+      contagemFinais[f] = (contagemFinais[f] || 0) + 1
+    })
+
+    const filtrados = cacheAlunosNotif.filter(a =>
+      !termo ||
+      a.name.toLowerCase().includes(termo) ||
+      String(a.phone).includes(termo) ||
+      a.statusAcessoLabel.toLowerCase().includes(termo)
+    )
+
+    container.innerHTML = filtrados.map(a => {
+      const idStr = String(a.id)
+      const marcado = idsSelecionadosNotif.has(idStr) ? "checked" : ""
+      const final4 = String(a.phone).slice(-4)
+      const dupBadge = contagemFinais[final4] > 1
+        ? `<span style="background:#eab308; color:#000; font-size:10px; padding:1px 5px; border-radius:4px; font-weight:bold;">⚠️ Final repetido</span>`
+        : ""
+
+      return `
+        <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 8px; border-bottom:1px solid #1e293b; cursor:pointer; font-size:12.5px;">
+          <span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="checkbox" ${marcado} onchange="toggleAlunoNotif('${idStr}', this.checked)" style="accent-color:#ff1493; width:15px; height:15px;">
+            <strong>${a.name}</strong>
+            <span style="color:#94a3b8;">(${a.phone})</span>
+            ${dupBadge}
+          </span>
+          <span style="font-size:11px; color:#cbd5e1; white-space:nowrap;">${a.planoIcon} ${a.statusAcessoLabel}</span>
+        </label>
+      `
+    }).join("") || `<p style="padding:10px; font-size:12px; color:#94a3b8; margin:0;">Nenhum aluno encontrado.</p>`
+  }
+
+  window.toggleAlunoNotif = (idStr, checked) => {
+    if (checked) idsSelecionadosNotif.add(idStr)
+    else idsSelecionadosNotif.delete(idStr)
+    const countEl = document.getElementById("admNotifSelCount")
+    if (countEl) countEl.innerText = `${idsSelecionadosNotif.size} selecionado(s)`
+  }
+
+  window.aoMudarPublicoNotif = () => {
+    const pub = document.getElementById("admNotifPublico")?.value
+    const boxIncluir = document.getElementById("admBoxIncluir")
+    const resumoGrupo = document.getElementById("admNotifResumoGrupo")
+
+    idsSelecionadosNotif.clear()
+
+    if (["sumidos", "inativos", "nunca"].includes(pub)) {
+      const doGrupo = cacheAlunosNotif.filter(a => a.categoriaAcesso === pub)
+      doGrupo.forEach(a => idsSelecionadosNotif.add(String(a.id)))
+      if (resumoGrupo) {
+        resumoGrupo.style.display = "block"
+        resumoGrupo.innerHTML = `✅ <strong>${doGrupo.length} aluno(s)</strong> encontrado(s) neste filtro agora. Você pode ajustar a seleção abaixo se quiser.`
+      }
+      if (boxIncluir) boxIncluir.style.display = "block"
+      renderListaCheckboxesNotif(document.getElementById("admNotifBuscaAluno")?.value || "")
+    } else if (pub === "especificos") {
+      if (resumoGrupo) resumoGrupo.style.display = "none"
+      if (boxIncluir) boxIncluir.style.display = "block"
+      renderListaCheckboxesNotif(document.getElementById("admNotifBuscaAluno")?.value || "")
+    } else {
+      if (resumoGrupo) resumoGrupo.style.display = "none"
+      if (boxIncluir) boxIncluir.style.display = "none"
+    }
+  }
+
+  // Resolve números colados: se um final tiver 2+ alunos, pergunta na tela qual(is) marcar!
+  function resolverNumerosComConfirmacao(numerosRaw = [], contextoLabel = "receber") {
+    const idsResolvidos = new Set()
+    const finaisSemCadastro = []
+    const conflitos = []
+
+    const finaisUnicos = [...new Set(numerosRaw.map(n => n.slice(-4)).filter(f => f.length === 4))]
+
+    finaisUnicos.forEach(final4 => {
+      const matches = cacheAlunosNotif.filter(a => String(a.phone).slice(-4) === final4)
+      if (matches.length === 1) {
+        idsResolvidos.add(String(matches[0].id))
+      } else if (matches.length > 1) {
+        conflitos.push({ final4, matches })
+      } else {
+        finaisSemCadastro.push(final4)
+      }
+    })
+
+    if (conflitos.length === 0) {
+      return Promise.resolve({ ok: true, ids: [...idsResolvidos], semCadastro: finaisSemCadastro })
+    }
+
+    return new Promise(resolve => {
+      const modal = document.createElement("div")
+      modal.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;"
+
+      const gruposHtml = conflitos.map((c, idx) => `
+        <div style="background:#0b1623; border:1px solid #334155; border-radius:8px; padding:10px; margin-bottom:10px;">
+          <div style="font-size:12.5px; color:#facc15; font-weight:bold; margin-bottom:6px;">
+            ⚠️ Final ${c.final4} encontrado em ${c.matches.length} cadastros:
+          </div>
+          ${c.matches.map(m => `
+            <label style="display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; cursor:pointer;">
+              <input type="checkbox" class="chk-conflito-notif" value="${m.id}" checked style="accent-color:#ff1493; width:16px; height:16px;">
+              <span><strong>${m.name}</strong> (${m.phone}) • ${m.planoIcon} ${m.statusAcessoLabel}</span>
+            </label>
+          `).join("")}
+        </div>
+      `).join("")
+
+      modal.innerHTML = `
+        <div style="background:#132338; border:1px solid #ff1493; border-radius:12px; padding:16px; max-width:440px; width:100%; max-height:85vh; overflow-y:auto; color:white;">
+          <h3 style="margin:0 0 6px 0; font-size:16px;">🎯 Finais duplicados para ${contextoLabel}</h3>
+          <p style="margin:0 0 12px 0; font-size:12px; color:#cbd5e1;">
+            Marque exatamente quem deve entrar (pode marcar um, outro ou ambos):
+          </p>
+          ${gruposHtml}
+          <div style="display:flex; gap:8px; margin-top:12px;">
+            <button type="button" id="btnCancelarConflitoNotif" style="flex:1; padding:10px; background:#334155; color:white; border:none; border-radius:8px; cursor:pointer;">Cancelar</button>
+            <button type="button" id="btnConfirmarConflitoNotif" style="flex:2; padding:10px; background:#ff1493; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Confirmar seleção</button>
+          </div>
+        </div>
+      `
+
+      document.body.appendChild(modal)
+
+      document.getElementById("btnCancelarConflitoNotif").onclick = () => {
+        modal.remove()
+        resolve({ ok: false })
+      }
+
+      document.getElementById("btnConfirmarConflitoNotif").onclick = () => {
+        modal.querySelectorAll(".chk-conflito-notif:checked").forEach(chk => {
+          idsResolvidos.add(String(chk.value))
+        })
+        modal.remove()
+        resolve({ ok: true, ids: [...idsResolvidos], semCadastro: finaisSemCadastro })
+      }
+    })
+  }
+
   window.showNotificacoes = async () => {
+    idsSelecionadosNotif.clear()
+
     area.innerHTML = `
       <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
         <h2 style="margin:0 0 14px 0; font-size:18px;">🔔 Nova Notificação no Sininho</h2>
@@ -678,22 +831,34 @@ window.addEventListener("DOMContentLoaded", () => {
           <span>Desaparecer do sininho assim que a pessoa clicar</span>
         </label>
 
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber?</label>
-        <select id="admNotifPublico" onchange="document.getElementById('admBoxIncluir').style.display = this.value === 'especificos' ? 'block' : 'none'" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Quem vai receber? (Linkado com Alunos & Acessos)</label>
+        <select id="admNotifPublico" onchange="aoMudarPublicoNotif()" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
           <option value="todos">Todos os usuários (Teste + Ativos)</option>
           <option value="teste">🧪 Somente Teste Grátis</option>
           <option value="ativos">💎 Somente Alunos Ativos</option>
-          <option value="especificos">🎯 Somente contatos específicos (colar da planilha)</option>
+          <option value="sumidos">🟡 Somente Sumidos (8 a 30 dias sem entrar)</option>
+          <option value="inativos">🔴 Somente Inativos (+30 dias sem entrar)</option>
+          <option value="nunca">⚫ Nunca entraram no app</option>
+          <option value="especificos">🎯 Selecionar / Colar contatos específicos</option>
         </select>
 
-        <div id="admBoxIncluir" style="display:none; margin-bottom:12px;">
-          <label style="display:block; font-size:12px; color:#4ade80; margin-bottom:4px;">📋 Cole os números que VÃO receber (aceita completo, com DDD ou 4 dígitos):</label>
-          <textarea id="admNotifIncluir" rows="4" placeholder="11948128749&#10;8749&#10;5511999998888" style="width:100%; padding:10px; border-radius:8px; border:1px solid #16a34a; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
+        <div id="admNotifResumoGrupo" style="display:none; background:#1e3a5f; color:#e0f2fe; padding:8px 10px; border-radius:8px; font-size:12px; margin-bottom:10px;"></div>
+
+        <div id="admBoxIncluir" style="display:none; margin-bottom:12px; background:#0b1623; border:1px solid #16a34a; border-radius:10px; padding:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:12px; color:#4ade80; font-weight:bold;">👥 Selecione na lista de alunos:</span>
+            <span id="admNotifSelCount" style="font-size:11px; color:#cbd5e1;">0 selecionado(s)</span>
+          </div>
+          <input id="admNotifBuscaAluno" type="text" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final ou status..." style="width:100%; padding:7px 9px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; font-size:12px; margin-bottom:6px; box-sizing:border-box;">
+          <div id="admNotifCheckboxesLista" style="max-height:180px; overflow-y:auto; border:1px solid #1e293b; border-radius:6px; margin-bottom:10px;"></div>
+
+          <label style="display:block; font-size:11.5px; color:#4ade80; margin-bottom:4px;">📋 Ou cole números da planilha (se houver final repetido, o sistema pergunta qual escolher):</label>
+          <textarea id="admNotifIncluir" rows="3" placeholder="11948128749&#10;8749" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; box-sizing:border-box;"></textarea>
         </div>
 
         <div style="margin-bottom:14px;">
-          <label style="display:block; font-size:12px; color:#fca5a5; margin-bottom:4px;">🚫 Excluir contatos específicos (opcional — ex: quem renovou esse mês):</label>
-          <textarea id="admNotifExcluir" rows="3" placeholder="Cole aqui os números que NÃO devem ver essa oferta..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #dc2626; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
+          <label style="display:block; font-size:12px; color:#fca5a5; margin-bottom:4px;">🚫 Excluir contatos específicos (opcional — pergunta se houver final duplicado):</label>
+          <textarea id="admNotifExcluir" rows="2" placeholder="Cole aqui os números que NÃO devem ver..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #dc2626; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
         </div>
 
         <button type="button" onclick="salvarNotificacaoAdmin()" style="width:100%; background:#ff1493; color:white; border:none; border-radius:10px; padding:12px; font-weight:bold; font-size:14px; cursor:pointer;">
@@ -708,7 +873,49 @@ window.addEventListener("DOMContentLoaded", () => {
       <div id="admListaNotificacoes">Carregando...</div>
     `
 
+    window.renderListaCheckboxesNotif = renderListaCheckboxesNotif
     definirPrazoNotifDias(3)
+
+    // Carrega alunos + acessos para alimentar os filtros e detecção de duplicados
+    const [usersRes, resumoRes] = await Promise.all([
+      supabase.from("users").select("id, name, phone, status").order("name", { ascending: true }),
+      supabase.rpc("resumo_acessos_alunos")
+    ])
+
+    const acessosMap = {}
+    ;(resumoRes.data || []).forEach(r => {
+      acessosMap[String(r.user_phone).trim()] = r
+    })
+
+    const agora = new Date()
+    cacheAlunosNotif = (usersRes.data || []).map(u => {
+      const info = acessosMap[String(u.phone).trim()]
+      const ultimo = info?.ultimo_acesso || null
+      let categoriaAcesso = "nunca"
+      let statusAcessoLabel = "⚫ Nunca entrou"
+
+      if (ultimo) {
+        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
+        if (dias <= 7) {
+          categoriaAcesso = "ativo"
+          statusAcessoLabel = "🟢 Ativo"
+        } else if (dias <= 30) {
+          categoriaAcesso = "sumido"
+          statusAcessoLabel = "🟡 Sumido"
+        } else {
+          categoriaAcesso = "inativo"
+          statusAcessoLabel = "🔴 Inativo"
+        }
+      }
+
+      return {
+        ...u,
+        categoriaAcesso,
+        statusAcessoLabel,
+        planoIcon: u.status === "teste" ? "🧪" : "💎"
+      }
+    })
+
     await carregarNotificacoesAdmin()
   }
 
@@ -722,17 +929,43 @@ window.addEventListener("DOMContentLoaded", () => {
     const sumir_ao_clicar = document.getElementById("admNotifSumirClicar").checked
     const publico = document.getElementById("admNotifPublico").value
     const fimVal = document.getElementById("admNotifFim").value
-    const telefones_incluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
-    const telefones_excluir = parseListaTelefones(document.getElementById("admNotifExcluir").value)
+    const rawIncluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
+    const rawExcluir = parseListaTelefones(document.getElementById("admNotifExcluir").value)
 
     if (!titulo || !descricao || !fimVal) {
       alert("Preencha título, descrição e a data/hora para sumir.")
       return
     }
 
-    if (publico === "especificos" && telefones_incluir.length === 0) {
-      alert("Cole pelo menos 1 número na lista de contatos que vão receber.")
+    // 1. Resolve inclusão (checkboxes marcados + números colados)
+    const idsIncluirFinais = new Set([...idsSelecionadosNotif])
+    let telefonesSemCadastro = []
+
+    if (rawIncluir.length > 0) {
+      const resInc = await resolverNumerosComConfirmacao(rawIncluir, "RECEBER")
+      if (!resInc.ok) return
+      resInc.ids.forEach(id => idsIncluirFinais.add(id))
+      telefonesSemCadastro = resInc.semCadastro
+
+      if (telefonesSemCadastro.length > 0) {
+        const prosseguir = confirm(
+          `⚠️ Os finais abaixo não foram encontrados na lista de alunos cadastrados:\n${telefonesSemCadastro.join(", ")}\n\nDeseja publicar mesmo assim (eles receberão caso se cadastrem com esse final)?`
+        )
+        if (!prosseguir) return
+      }
+    }
+
+    if (["especificos", "sumidos", "inativos", "nunca"].includes(publico) && idsIncluirFinais.size === 0 && telefonesSemCadastro.length === 0) {
+      alert("Selecione pelo menos 1 aluno ou cole 1 número para receber.")
       return
+    }
+
+    // 2. Resolve exclusão (com pergunta se houver final duplicado)
+    let idsExcluirFinais = []
+    if (rawExcluir.length > 0) {
+      const resExc = await resolverNumerosComConfirmacao(rawExcluir, "EXCLUIR")
+      if (!resExc.ok) return
+      idsExcluirFinais = resExc.ids
     }
 
     const { error } = await supabase.from("notificacoes_site").insert([{
@@ -742,8 +975,10 @@ window.addEventListener("DOMContentLoaded", () => {
       destino,
       sumir_ao_clicar,
       publico,
-      telefones_incluir,
-      telefones_excluir,
+      usuarios_incluir: [...idsIncluirFinais],
+      usuarios_excluir: idsExcluirFinais,
+      telefones_incluir: telefonesSemCadastro,
+      telefones_excluir: [],
       data_inicio: new Date().toISOString(),
       data_fim: new Date(fimVal).toISOString(),
       destaque: true,
@@ -779,6 +1014,9 @@ window.addEventListener("DOMContentLoaded", () => {
       todos: "Todos",
       teste: "🧪 Teste Grátis",
       ativos: "💎 Ativos",
+      sumidos: "🟡 Sumidos",
+      inativos: "🔴 Inativos",
+      nunca: "⚫ Nunca entraram",
       especificos: "🎯 Específicos"
     }
 
@@ -790,8 +1028,10 @@ window.addEventListener("DOMContentLoaded", () => {
           ? `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px;">⌛ Expirada</span>`
           : `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:11px;">🟢 No ar</span>`
 
-      const qtdInc = n.telefones_incluir?.length ? ` (${n.telefones_incluir.length} contatos)` : ""
-      const qtdExc = n.telefones_excluir?.length ? ` • Exceto ${n.telefones_excluir.length}` : ""
+      const totalInc = (n.usuarios_incluir?.length || 0) + (n.telefones_incluir?.length || 0)
+      const totalExc = (n.usuarios_excluir?.length || 0) + (n.telefones_excluir?.length || 0)
+      const qtdInc = totalInc ? ` (${totalInc} aluno${totalInc > 1 ? "s" : ""})` : ""
+      const qtdExc = totalExc ? ` • Exceto ${totalExc}` : ""
       const modoClique = n.sumir_ao_clicar ? "💨 Some ao clicar" : "📌 Fica até expirar"
 
       return `
