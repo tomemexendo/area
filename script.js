@@ -317,18 +317,14 @@ async function buscarNotificacoesCampanhaUsuario(user) {
       const excluir4 = extrairUltimos4Lista(n.telefones_excluir)
       const incluir4 = extrairUltimos4Lista(n.telefones_incluir)
 
-      // 1. Exclusão (prioriza ID exato; usa 4 dígitos apenas se não houver IDs específicos na exclusão)
       if (userIdStr && idsExcluir.includes(userIdStr)) return false
       if (idsExcluir.length === 0 && phoneUser4 && excluir4.includes(phoneUser4)) return false
 
-      // 2. Público alvo por Plano
       if (n.publico === "teste") return isTeste
       if (n.publico === "ativos") return !isTeste
 
-      // 3. Público alvo por Frequência de Acesso ou Específicos
       if (["especificos", "acesso_ativo", "sumidos", "inativos", "nunca"].includes(n.publico)) {
         if (userIdStr && idsIncluir.includes(userIdStr)) return true
-        // Apoio caso tenha sido colado um número de quem ainda não tinha ID no momento do envio
         if (n.publico === "especificos" && phoneUser4 && incluir4.includes(phoneUser4)) return true
         return false
       }
@@ -345,13 +341,11 @@ async function atualizarCentralNotificacoes(user) {
   const concluidas = getNotifConcluidas(user)
   const lista = []
 
-  // 1. Campanhas temporárias e segmentadas criadas no Admin
   const campanhas = await buscarNotificacoesCampanhaUsuario(user)
   campanhas.forEach(camp => {
     const campId = `camp_${camp.id}`
     const jaClicou = concluidas.includes(campId)
 
-    // Se estiver configurado para sumir ao clicar e o usuário já clicou, oculta
     if (camp.sumir_ao_clicar && jaClicou) return
 
     lista.push({
@@ -371,7 +365,6 @@ async function atualizarCentralNotificacoes(user) {
     })
   })
 
-  // 2. Reta final do teste grátis
   if (user.status === "teste" && user.data_expiracao) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
@@ -386,7 +379,6 @@ async function atualizarCentralNotificacoes(user) {
     }
   }
 
-  // 3. Passos fixos de onboarding
   const passosOnboarding = [
     {
       id: "passo_grupo",
@@ -1041,7 +1033,6 @@ async function atualizarRotinaUI() {
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
 
-  // Atualiza card da Escada da Constância + Escadinha Visual
   if (escadaEstado) {
     const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
     const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
@@ -1539,7 +1530,7 @@ function extrairUrlsTexto(str = "") {
 async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_v9_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v10_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1733,16 +1724,21 @@ function estruturarTreinoAcademiaHTML(rows = []) {
     // Exercícios
     if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
       const labelEx = textosUnicos[0]
+      const metadeHeader = Math.ceil(cells.length / 2)
 
       let nomeEx = ""
       let nomeSub = ""
       let linhaNomeIdx = i + 1
 
       for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
-        const cand = [...new Set((rows[k] || []).map(c => c.text).filter(Boolean))]
-        if (cand.length && cand[0] !== labelEx) {
-          nomeEx = cand[0] || ""
-          nomeSub = cand.length > 1 ? cand[cand.length - 1] : ""
+        const rowCand = rows[k] || []
+        const candUnicos = [...new Set(rowCand.map(c => c.text).filter(Boolean))]
+        if (candUnicos.length && candUnicos[0] !== labelEx) {
+          const esqTextos = [...new Set(rowCand.slice(0, metadeHeader).map(c => c.text).filter(Boolean))]
+          const dirTextos = [...new Set(rowCand.slice(metadeHeader).map(c => c.text).filter(t => t && !esqTextos.includes(t)))]
+
+          nomeEx = esqTextos[0] || candUnicos[0] || ""
+          nomeSub = dirTextos[0] || (candUnicos.length > 1 ? candUnicos[candUnicos.length - 1] : "")
           linhaNomeIdx = k
           break
         }
@@ -1763,15 +1759,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
         if (/^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "") || rJoined.includes("TREINO HIIT")) break
 
-        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
-          const metade = Math.ceil(r.length / 2)
-          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
-          videosSub.push(...r.slice(metade).flatMap(c => c.links))
-
-          const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
-          if (segMatch) reps = segMatch[1].toLowerCase()
-        }
-
+        // 1º: Verifica se é a linha do MÉTODO antes de buscar vídeos de execução/substituição
         if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
           metodoVideo = r.flatMap(c => c.links)[0] || metodoVideo
           const textoMetodoBruto = rUnicos
@@ -1788,6 +1776,17 @@ function estruturarTreinoAcademiaHTML(rows = []) {
             const valProxM = (proxM[0] || "").replace(/https?:\/\/\S+/g, "").trim()
             if (valProxM) metodoEx = `MÉTODO: ${valProxM}`
           }
+          continue
+        }
+
+        // 2º: Só coleta vídeos de execução/substituição nas linhas que NÃO são do método
+        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
+          const metade = Math.ceil(r.length / 2)
+          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
+          videosSub.push(...r.slice(metade).flatMap(c => c.links))
+
+          const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
+          if (segMatch) reps = segMatch[1].toLowerCase()
         }
 
         if (rJoined.includes("TRABALHA")) {
@@ -1799,12 +1798,14 @@ function estruturarTreinoAcademiaHTML(rows = []) {
         }
       }
 
+      const videosSubLimpos = [...new Set(videosSub)].filter(link => link !== metodoVideo)
+
       exercicios.push({
         label: labelEx,
         nome: nomeEx.replace(/https?:\/\/\S+/g, "").trim(),
         substituicao: nomeSub.replace(/https?:\/\/\S+/g, "").trim(),
         videosEx: [...new Set(videosEx)],
-        videosSub: [...new Set(videosSub)],
+        videosSub: videosSubLimpos,
         metodo: metodoEx,
         metodoVideo,
         trabalha: trabalha || (metodoTreino ? "Abdômen / Core" : "Geral"),
@@ -1911,7 +1912,7 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
           <div>
             <strong>Cadência</strong>
             <span>${treino.cadencia || "-"}</span>
-            ${treino.cadenciaVideo ? `<a href="${treino.cadenciaVideo}" target="_blank" style="color:#ff1493; font-size:10.5px; font-weight:800; display:inline-block; margin-top:4px;">▶️ Vídeo</a>` : ""}
+            ${treino.cadenciaVideo ? `<button type="button" class="acad-btn-video" style="margin-top:6px;" onclick="abrirVideoExercicioAcademia('${treino.cadenciaVideo}', 'Cadência (${treino.cadencia || "Execução"})')">▶️ Vídeo</button>` : ""}
           </div>
           <div>
             <strong>Descanso</strong>
