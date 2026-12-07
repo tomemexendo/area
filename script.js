@@ -1530,7 +1530,7 @@ function extrairUrlsTexto(str = "") {
 async function buscarDadosAbaAcademia(nomeAba) {
   if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
 
-  const cacheKey = `cache_acad_v10_${normalizeText(nomeAba)}`
+  const cacheKey = `cache_acad_v11_${normalizeText(nomeAba)}`
   try {
     const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
     if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
@@ -1596,6 +1596,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
   let descanso = ""
   const notas = []
   const exercicios = []
+  let avisoCircuito = ""
   let blocoHiit = null
 
   const blocoTopoLinhas = []
@@ -1682,7 +1683,7 @@ function estruturarTreinoAcademiaHTML(rows = []) {
     }
   })
 
-  // 7. Exercícios e HIIT
+  // 7. Exercícios, Circuito e HIIT
   for (let i = idxPrimeiroExercicio; i < rows.length; i++) {
     const cells = rows[i] || []
     const textosUnicos = [...new Set(cells.map(c => c.text).filter(Boolean))]
@@ -1690,10 +1691,19 @@ function estruturarTreinoAcademiaHTML(rows = []) {
 
     if (!textosUnicos.length) continue
 
-    // Bloco HIIT (no Treino C)
+    // Captura faixa "4 VOLTAS DO CIRCUITO"
+    if (linhaUpper.includes("VOLTAS DO CIRCUITO") || linhaUpper.includes("VOLTAS NO CIRCUITO")) {
+      avisoCircuito = textosUnicos[0].trim()
+      continue
+    }
+
+    // Bloco HIIT (Treino C)
     if (linhaUpper.includes("HIIT") && !/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
-      const itensHiit = []
+      let escolha = ""
+      let specsHiit = []
+      const extrasHiit = []
       const linksHiit = []
+
       for (let h = i + 1; h < rows.length; h++) {
         const rH = rows[h] || []
         linksHiit.push(...rH.flatMap(c => c.links))
@@ -1702,20 +1712,41 @@ function estruturarTreinoAcademiaHTML(rows = []) {
         if (!tH.length) continue
         if (/^EXERC[IÍ]CIO\s*\d+/i.test(tH[0])) break
 
-        const textoLimpo = tH
+        const joinedH = tH.join(" ").toUpperCase()
+        if (joinedH.includes("ESCOLHA UMA OP")) continue
+
+        // Linha de cabeçalho dos parâmetros (AQUEC. | TIROS DE | DESCANSO | TOTAL)
+        if (joinedH.includes("AQUEC") && (joinedH.includes("TIROS") || joinedH.includes("DESCANSO"))) {
+          const valsH = [...new Set((rows[h + 1] || []).map(c => c.text).filter(Boolean))]
+          specsHiit = tH.map((label, idxSpec) => ({
+            label: label.replace(/:$/, "").trim(),
+            valor: valsH[idxSpec] || "-"
+          }))
+          h++
+          continue
+        }
+
+        const limpo = tH
           .join(" — ")
           .replace(/https?:\/\/\S+/g, "")
           .replace(/▶️\s*V[ÍI]DEO(\s*DE\s*EXECU[ÇC][ÃA]O)?/gi, "")
           .replace(/\s+/g, " ")
           .trim()
 
-        if (textoLimpo && textoLimpo !== "—" && textoLimpo !== "-") {
-          itensHiit.push(textoLimpo)
+        if (!limpo || limpo === "—" || limpo === "-") continue
+
+        if (!escolha && (joinedH.includes("ESTEIRA") || joinedH.includes("BIKE") || joinedH.includes("ELÍPTICO") || joinedH.includes("ELIPTICO"))) {
+          escolha = limpo
+        } else {
+          extrasHiit.push(limpo)
         }
       }
+
       blocoHiit = {
         titulo: textosUnicos[0].replace(/https?:\/\/\S+/g, "").trim(),
-        linhas: [...new Set(itensHiit)],
+        escolha,
+        specs: specsHiit,
+        extras: [...new Set(extrasHiit)],
         links: [...new Set(linksHiit)]
       }
       break
@@ -1757,9 +1788,14 @@ function estruturarTreinoAcademiaHTML(rows = []) {
         const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
         const rJoined = rUnicos.join(" ").toUpperCase()
 
-        if (/^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "") || rJoined.includes("TREINO HIIT")) break
+        if (
+          /^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "") ||
+          rJoined.includes("TREINO HIIT") ||
+          rJoined.includes("VOLTAS DO CIRCUITO") ||
+          rJoined.includes("VOLTAS NO CIRCUITO")
+        ) break
 
-        // 1º: Verifica se é a linha do MÉTODO antes de buscar vídeos de execução/substituição
+        // 1º: Linha do MÉTODO
         if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
           metodoVideo = r.flatMap(c => c.links)[0] || metodoVideo
           const textoMetodoBruto = rUnicos
@@ -1779,16 +1815,17 @@ function estruturarTreinoAcademiaHTML(rows = []) {
           continue
         }
 
-        // 2º: Só coleta vídeos de execução/substituição nas linhas que NÃO são do método
-        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP")) {
+        // 2º: Linha de vídeo e/ou repetições do circuito (ex: "90 seg de execução", "15 repetições")
+        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP") || /\d+\s*(SEG|REPETI[ÇC][ÕO]ES|REPS?)/i.test(rJoined)) {
           const metade = Math.ceil(r.length / 2)
           videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
           videosSub.push(...r.slice(metade).flatMap(c => c.links))
 
-          const segMatch = rJoined.match(/(\d+\s*SEG\s*DE\s*EXECU[ÇC][ÃA]O)/i)
-          if (segMatch) reps = segMatch[1].toLowerCase()
+          const repCircuitoMatch = r.map(c => c.text).join(" ").match(/(\d+\s*(?:seg(?:undos?)?\s*de\s*execu[çc][ãa]o|repeti[çc][õo]es|reps?))/i)
+          if (repCircuitoMatch) reps = repCircuitoMatch[1].trim()
         }
 
+        // 3º: Tabela padrão TRABALHA | SÉRIES | REPETIÇÕES
         if (rJoined.includes("TRABALHA")) {
           const valRow = rows[j + 1] || []
           const vals = [...new Set(valRow.map(c => c.text).filter(Boolean))]
@@ -1808,14 +1845,26 @@ function estruturarTreinoAcademiaHTML(rows = []) {
         videosSub: videosSubLimpos,
         metodo: metodoEx,
         metodoVideo,
-        trabalha: trabalha || (metodoTreino ? "Abdômen / Core" : "Geral"),
-        series: series || (metodoTreino ? "Circuito" : "-"),
-        reps: reps || "-"
+        trabalha,
+        series,
+        reps
       })
     }
   }
 
-  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios, blocoHiit }
+  // Se for circuito (ex: Treino C com "4 VOLTAS DO CIRCUITO"), aplica 4 voltas e Abdômen / Core nos cards sem série definida
+  const ehCircuito = Boolean(avisoCircuito) || normalizeText(metodoTreino).includes("circuito")
+  const voltasTexto = avisoCircuito
+    ? (avisoCircuito.match(/(\d+\s*voltas?)/i)?.[1] || avisoCircuito)
+    : "4 voltas"
+
+  exercicios.forEach(ex => {
+    if (!ex.trabalha) ex.trabalha = ehCircuito ? "Abdômen / Core" : "Geral"
+    if (!ex.series) ex.series = ehCircuito ? voltasTexto : "-"
+    if (!ex.reps) ex.reps = "-"
+  })
+
+  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios, avisoCircuito, blocoHiit }
 }
 
 function selecionarAbaAcademia(nomeAba, btnEl) {
@@ -1986,19 +2035,40 @@ async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
       `
     }).join("")
 
+    const circuitoHtml = treino.avisoCircuito ? `
+      <div style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; text-align:center; font-weight:800; font-size:13px; padding:11px; border-radius:12px; margin-bottom:12px; letter-spacing:0.4px;">
+        🔁 ${treino.avisoCircuito}
+      </div>
+    ` : ""
+
     const hiitHtml = treino.blocoHiit ? `
       <div class="acad-hiit-card">
         <div class="acad-hiit-badge">🔥 PROTOCOLO FINAL • ${treino.blocoHiit.titulo}</div>
-        ${treino.blocoHiit.linhas.map(l => `<p>• ${l}</p>`).join("")}
+        ${treino.blocoHiit.escolha ? `
+          <p style="margin:6px 0 10px; font-size:13px;">
+            <strong>Escolha uma opção:</strong> ${treino.blocoHiit.escolha}
+          </p>
+        ` : ""}
+        ${treino.blocoHiit.specs?.length ? `
+          <div style="display:grid; grid-template-columns:repeat(${treino.blocoHiit.specs.length}, 1fr); gap:6px; background:rgba(255,255,255,0.08); padding:9px 6px; border-radius:10px; text-align:center; margin-bottom:10px;">
+            ${treino.blocoHiit.specs.map(s => `
+              <div>
+                <div style="font-size:10px; opacity:0.8; text-transform:uppercase; font-weight:700;">${s.label}</div>
+                <div style="font-size:13px; font-weight:800; margin-top:2px;">${s.valor}</div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+        ${(treino.blocoHiit.extras || []).map(l => `<p>• ${l}</p>`).join("")}
         ${treino.blocoHiit.links.map((lk, i) => `
           <button type="button" class="acad-btn-video" style="margin-top:8px;" onclick="abrirVideoExercicioAcademia('${lk}', 'Treino HIIT')">
-            ▶️ Vídeo HIIT ${treino.blocoHiit.links.length > 1 ? i + 1 : ""}
+            ▶️ Vídeo explicativo HIIT ${treino.blocoHiit.links.length > 1 ? i + 1 : ""}
           </button>
         `).join("")}
       </div>
     ` : ""
 
-    container.innerHTML = headerHtml + notasHtml + exerciciosHtml + hiitHtml
+    container.innerHTML = headerHtml + notasHtml + exerciciosHtml + circuitoHtml + hiitHtml
   } catch (err) {
     console.error("Erro ficha academia:", err)
     container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Verifique se a planilha está como "Qualquer pessoa com o link".</p>`
