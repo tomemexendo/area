@@ -11,12 +11,8 @@ const CLINICA_VISUAL_CACHE_KEY = "tmm_clinica_visual_cache_v1"
 let currentUser = null
 let clinicaAtivaConfig = null
 let contentMap = {}
-let todasAulasExtras = []
-let todosConteudosExtras = []
-let fichaAcademiaMap = {}
 let escadaState = null
 let rotinaState = null
-let playlistCasaAtual = []
 let playlistTipoAtual = "completo"
 
 /* =========================================================
@@ -36,7 +32,6 @@ function formatarDataBR(iso) {
 
 function isUsuarioTeste(user = currentUser) {
   if (!user) return false
-  // Paciente vinculado a uma clínica NUNCA é tratado como teste grátis
   if (user.origem_clinica || clinicaAtivaConfig) return false
   return user.status === "teste"
 }
@@ -47,9 +42,94 @@ function getDiasRestantes(user = currentUser) {
   return Math.max(0, Math.ceil(diff / 86400000))
 }
 
+function getCorContrasteTexto(hex) {
+  if (!hex || !hex.startsWith("#")) return "#ffffff"
+  const clean = hex.replace("#", "")
+  const r = parseInt(clean.substring(0, 2), 16) || 0
+  const g = parseInt(clean.substring(2, 4), 16) || 0
+  const b = parseInt(clean.substring(4, 6), 16) || 0
+  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  return luminancia > 0.62 ? "#0b1623" : "#ffffff"
+}
+
 /* =========================================================
-   WHITE-LABEL CLÍNICAS PARCEIRAS
+   WHITE-LABEL CLÍNICAS PARCEIRAS (CORES + LOGO + TEXTOS)
 ========================================================= */
+function injetarTemaCoresClinica(corPrimaria, corDestaque) {
+  const p = corPrimaria || "#ff1493"
+  const d = corDestaque || "#39ff14"
+  const textoSobreP = getCorContrasteTexto(p)
+  const textoSobreD = getCorContrasteTexto(d)
+
+  document.documentElement.style.setProperty("--pink", p)
+  document.documentElement.style.setProperty("--green", d)
+  document.documentElement.style.setProperty("--cor-primaria", p)
+  document.documentElement.style.setProperty("--cor-destaque", d)
+
+  let styleTag = document.getElementById("clinicaDynamicTheme")
+  if (!styleTag) {
+    styleTag = document.createElement("style")
+    styleTag.id = "clinicaDynamicTheme"
+    document.head.appendChild(styleTag)
+  }
+
+  styleTag.textContent = `
+    .btn-login,
+    .btn.green,
+    .extras-green,
+    .btn-salvar-rotina,
+    .btn-salvar-escada,
+    .btn-video-escada,
+    #btnSalvarPesoSemanalHome {
+      background: ${p} !important;
+      background-color: ${p} !important;
+      color: ${textoSobreP} !important;
+      border-color: ${p} !important;
+    }
+
+    .rotina-hero-btn {
+      border: 2px solid ${p} !important;
+      box-shadow: 0 4px 18px ${p}33 !important;
+    }
+    .rotina-hero-tag {
+      background: ${p} !important;
+      color: ${textoSobreP} !important;
+    }
+
+    .bell-badge,
+    .dual-badge,
+    .escada-badge,
+    .rotina-meta-badge {
+      background: ${d} !important;
+      color: ${textoSobreD} !important;
+    }
+
+    .quick-purple,
+    .dual-steps,
+    .card-peso-semanal,
+    .rotina-escada-destaque {
+      border-color: ${d} !important;
+    }
+
+    .header {
+      border-bottom: 2px solid ${p} !important;
+    }
+
+    .clinica-badge-login {
+      background: rgba(255, 255, 255, 0.1) !important;
+      border: 1px solid ${d} !important;
+      color: ${d} !important;
+      padding: 8px 12px !important;
+      border-radius: 10px !important;
+      font-weight: 700 !important;
+      font-size: 12.5px !important;
+      margin-bottom: 12px !important;
+      text-align: center !important;
+      line-height: 1.35 !important;
+    }
+  `
+}
+
 function aplicarVisualClinica(clinica) {
   if (!clinica) return
   clinicaAtivaConfig = clinica
@@ -58,16 +138,8 @@ function aplicarVisualClinica(clinica) {
     localStorage.setItem(CLINICA_VISUAL_CACHE_KEY, JSON.stringify(clinica))
   } catch {}
 
-  if (clinica.cor_primaria) {
-    document.documentElement.style.setProperty("--pink", clinica.cor_primaria)
-    document.documentElement.style.setProperty("--cor-primaria", clinica.cor_primaria)
-  }
-  if (clinica.cor_destaque) {
-    document.documentElement.style.setProperty("--green", clinica.cor_destaque)
-    document.documentElement.style.setProperty("--cor-destaque", clinica.cor_destaque)
-  }
+  injetarTemaCoresClinica(clinica.cor_primaria, clinica.cor_destaque)
 
-  // Logo da clínica no Login, Topo do App e Tela de Vencimento (se tiver logo cadastrado)
   if (clinica.logo_url) {
     ;["loginLogoImg", "headerLogoImg", "bloqueioLogoImg"].forEach(id => {
       const img = document.getElementById(id)
@@ -75,7 +147,6 @@ function aplicarVisualClinica(clinica) {
     })
   }
 
-  // Títulos e textos personalizados da clínica
   const nomeCli = clinica.nome || "Tô Me Mexendo"
   const loginTitulo = document.getElementById("loginTituloPrincipal")
   if (loginTitulo) loginTitulo.innerText = nomeCli
@@ -128,7 +199,6 @@ function aplicarPermissoesModulosClinica(clinica) {
   toggleVisibilidade(["menu_desafio"], clinica.libera_desafio)
   toggleVisibilidade(["home_diario", "diario"], clinica.libera_registre_pontos)
 
-  // Módulo Extra: Acompanhamento Semanal de Peso
   const cardPeso = document.getElementById("moduloPesoSemanalCard")
   if (cardPeso) {
     if (clinica.modulo_peso_semanal === true) {
@@ -164,7 +234,6 @@ async function inicializarClinicaUrlOuCache() {
     }
   }
 
-  // Se o paciente abrir depois sem ?clinica=, recupera da memória do aparelho
   try {
     const salvo = JSON.parse(localStorage.getItem(CLINICA_VISUAL_CACHE_KEY) || "null")
     if (salvo?.codigo_parceiro) {
@@ -250,7 +319,6 @@ window.voltarParaLoginNormal = () => {
 }
 
 window.cadastrarTeste = async () => {
-  // Se estiver no link de uma clínica, não permite criar como teste — redireciona para login direto
   if (clinicaAtivaConfig) {
     voltarParaLoginNormal()
     return
@@ -312,7 +380,6 @@ window.login = async () => {
 
   const clinicaAtual = clinicaAtivaConfig || (await inicializarClinicaUrlOuCache())
 
-  // 1. Verifica se o paciente/aluno já tem cadastro
   const { data: existentes, error: errBusca } = await supabase
     .from("users")
     .select("*")
@@ -326,7 +393,6 @@ window.login = async () => {
 
   let user = existentes?.[0] || null
 
-  // 2. Se NÃO existe e entrou pelo link de uma clínica -> cadastra direto como ATIVO (NUNCA teste)
   if (!user && clinicaAtual) {
     if (clinicaAtual.modelo_plano === "lote" && (clinicaAtual.creditos_disponiveis || 0) <= 0) {
       alert(`As vagas disponíveis da ${clinicaAtual.nome} esgotaram. Fale com a recepção da clínica.`)
@@ -370,7 +436,6 @@ window.login = async () => {
     return
   }
 
-  // 3. Se já existia como "teste", mas entrou pelo link da clínica -> converte para ATIVO da clínica
   if (clinicaAtual && (user.status === "teste" || !user.origem_clinica)) {
     const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
     const dtExp = new Date()
@@ -391,7 +456,6 @@ window.login = async () => {
     if (convertido) user = convertido
   }
 
-  // 4. Se o aluno entrou sem ?clinica= na URL, mas pertence a uma clínica no cadastro
   if (!clinicaAtivaConfig && user.origem_clinica) {
     const cliDoCadastro = await buscarClinicaPorCodigo(user.origem_clinica)
     if (cliDoCadastro) aplicarVisualClinica(cliDoCadastro)
@@ -406,7 +470,6 @@ async function iniciarSessaoApp(user) {
   const agora = new Date()
   const exp = user.data_expiracao ? new Date(user.data_expiracao) : null
 
-  // Verifica se está bloqueado ou vencido
   if (user.status === "bloqueado" || (exp && agora > exp)) {
     document.getElementById("login")?.classList.add("hidden")
     document.getElementById("cadastroTeste")?.classList.add("hidden")
@@ -420,7 +483,6 @@ async function iniciarSessaoApp(user) {
     return
   }
 
-  // Registra log de acesso
   try {
     await supabase.from("access_logs").insert([{
       user_name: user.name,
@@ -436,7 +498,6 @@ async function iniciarSessaoApp(user) {
   document.getElementById("userName").innerText = user.name
   document.getElementById("userName2").innerText = user.name
 
-  // Regras visuais: Teste Grátis x Plano Ativo / Clínica
   const bannerTeste = document.getElementById("bannerTesteStatus")
   const avisoTreinoTeste = document.getElementById("avisoTreinoTeste")
   const cadDesafio = document.getElementById("badgeCadeadoDesafio")
@@ -577,8 +638,56 @@ function abrirConteudoPorChave(chave) {
 }
 
 /* =========================================================
-   NOTIFICAÇÕES (SININHO + PASSO A PASSO)
+   NOTIFICAÇÕES (PASSO A PASSO INICIAL + SININHO DO BANCO)
 ========================================================= */
+function obterPassosIniciaisClinicaOuApp() {
+  const cli = clinicaAtivaConfig
+  const passos = [
+    {
+      id: "passo_rotina",
+      titulo: "1️⃣ Configure sua Rotina Personalizada",
+      descricao: "Informe a hora que você acorda e seu peso para calcular seus horários.",
+      tipo_acao: "tela",
+      destino: "rotinaSection",
+      liberado: !cli || cli.libera_rotina !== false
+    },
+    {
+      id: "passo_dieta",
+      titulo: "2️⃣ Escolha seu Cardápio Calculado",
+      descricao: "Veja as opções práticas de café, almoço, lanche, jantar e sobremesa.",
+      tipo_acao: "tela",
+      destino: "dietaSection",
+      liberado: !cli || cli.libera_dieta !== false
+    },
+    {
+      id: "passo_treino",
+      titulo: "3️⃣ Conheça seu Treino (Casa ou Academia)",
+      descricao: "Escolha treinos completos ou treinos rápidos de 5 minutos.",
+      tipo_acao: "tela",
+      destino: "treinoSection",
+      liberado: !cli || cli.libera_treino !== false
+    },
+    {
+      id: "passo_escada",
+      titulo: "4️⃣ Comece no Degrau 1 da Escada",
+      descricao: "O foco é só no próximo passo: 1 refeição do cardápio por dia.",
+      tipo_acao: "tela",
+      destino: "escadaSection",
+      liberado: !cli || cli.libera_escada !== false
+    },
+    {
+      id: "passo_grupo",
+      titulo: "5️⃣ Entre no Grupo de Incentivo",
+      descricao: "Receba motivação diária e acompanhe as novidades.",
+      tipo_acao: "chave_conteudo",
+      destino: "incentive_group",
+      liberado: !cli || cli.libera_grupo_interacao !== false
+    }
+  ]
+
+  return passos.filter(p => p.liberado)
+}
+
 async function atualizarCentralNotificacoes() {
   const { data } = await supabase
     .from("notificacoes_site")
@@ -589,7 +698,7 @@ async function atualizarCentralNotificacoes() {
   const agora = new Date()
   const clicadas = JSON.parse(localStorage.getItem("tmm_notif_clicadas") || "[]")
 
-  const validas = (data || []).filter(n => {
+  const avisosBanco = (data || []).filter(n => {
     if (n.data_inicio && new Date(n.data_inicio) > agora) return false
     if (n.data_fim && new Date(n.data_fim) < agora) return false
     if (n.sumir_ao_clicar && clicadas.includes(String(n.id))) return false
@@ -609,29 +718,69 @@ async function atualizarCentralNotificacoes() {
     return true
   })
 
+  const passosIniciais = obterPassosIniciaisClinicaOuApp()
+  const passosConcluidos = JSON.parse(localStorage.getItem("tmm_passos_concluidos") || "[]")
+  const pendentesPassos = passosIniciais.filter(p => !passosConcluidos.includes(p.id)).length
+
+  const totalBadge = avisosBanco.length + pendentesPassos
   const badge = document.getElementById("bellBadge")
   const homeCount = document.getElementById("homeInboxCount")
+  const homeSub = document.getElementById("homeInboxSubtitle")
+
   if (badge) {
-    badge.innerText = validas.length
-    if (validas.length > 0) badge.classList.remove("hidden")
+    badge.innerText = totalBadge
+    if (totalBadge > 0) badge.classList.remove("hidden")
     else badge.classList.add("hidden")
   }
-  if (homeCount) homeCount.innerText = validas.length
+  if (homeCount) homeCount.innerText = pendentesPassos > 0 ? pendentesPassos : "✓"
+  if (homeSub) {
+    homeSub.innerText = pendentesPassos > 0
+      ? `Faltam ${pendentesPassos} passo(s) iniciais`
+      : "Todos os passos iniciais concluídos!"
+  }
 
   const listaEl = document.getElementById("listaNotificacoesInternas")
   if (!listaEl) return
 
-  if (!validas.length) {
-    listaEl.innerHTML = `<p style="font-size:13px; color:#94a3b8; text-align:center;">Nenhum aviso novo por aqui!</p>`
-    return
-  }
-
-  listaEl.innerHTML = validas.map(n => `
-    <div class="notif-item-card" onclick="executarAcaoNotificacao('${n.id}', '${n.tipo_acao}', '${(n.destino || "").replace(/'/g, "")}', ${Boolean(n.sumir_ao_clicar)})" style="padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px; margin-bottom:8px; cursor:pointer;">
+  const htmlAvisos = avisosBanco.map(n => `
+    <div class="notif-item-card" onclick="executarAcaoNotificacao('${n.id}', '${n.tipo_acao}', '${(n.destino || "").replace(/'/g, "")}', ${Boolean(n.sumir_ao_clicar)})" style="padding:12px; background:#0f172a; border:1px solid ${clinicaAtivaConfig?.cor_primaria || "#ff1493"}; border-radius:10px; margin-bottom:8px; cursor:pointer;">
       <strong style="display:block; font-size:14px; color:#fff;">${n.titulo}</strong>
       <small style="color:#cbd5e1; font-size:12px;">${n.descricao}</small>
     </div>
   `).join("")
+
+  const htmlPassos = passosIniciais.map(p => {
+    const feito = passosConcluidos.includes(p.id)
+    return `
+      <div class="notif-item-card" onclick="executarPassoInicial('${p.id}', '${p.tipo_acao}', '${p.destino}')" style="padding:12px; background:${feito ? "rgba(22,163,74,0.14)" : "#0f172a"}; border:1px solid ${feito ? "#16a34a" : "#334155"}; border-radius:10px; margin-bottom:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <strong style="display:block; font-size:13.5px; color:#fff; ${feito ? "text-decoration:line-through; opacity:0.8;" : ""}">${p.titulo}</strong>
+          <small style="color:#cbd5e1; font-size:12px;">${p.descricao}</small>
+        </div>
+        <span style="font-size:16px;">${feito ? "✅" : "›"}</span>
+      </div>
+    `
+  }).join("")
+
+  listaEl.innerHTML = `
+    ${htmlAvisos}
+    <div style="font-size:11.5px; font-weight:bold; color:${clinicaAtivaConfig?.cor_destaque || "#39ff14"}; margin:10px 0 6px; text-transform:uppercase;">
+      📋 Seu Passo a Passo Inicial
+    </div>
+    ${htmlPassos}
+  `
+}
+
+window.executarPassoInicial = (idPasso, tipo, destino) => {
+  const concluidos = JSON.parse(localStorage.getItem("tmm_passos_concluidos") || "[]")
+  if (!concluidos.includes(idPasso)) {
+    concluidos.push(idPasso)
+    localStorage.setItem("tmm_passos_concluidos", JSON.stringify(concluidos))
+  }
+  fecharModalNotificacoes()
+  if (tipo === "tela" && destino) mostrarSecao(destino)
+  else if (tipo === "chave_conteudo" && destino) abrirConteudoPorChave(destino)
+  atualizarCentralNotificacoes()
 }
 
 window.executarAcaoNotificacao = (id, tipo, destino, sumir) => {
@@ -718,7 +867,6 @@ function renderizarEscadaUI() {
     ? `Próximo degrau: ${prox.meta}`
     : "🏆 Você chegou ao topo da Escada!"
 
-  // Atualiza resumo na Rotina na Prática
   const rotResumo = document.getElementById("rotinaEscadaMetaResumo")
   if (rotResumo) rotResumo.innerText = infoDegrau.meta
   const rotTit = document.getElementById("rotinaEscadaTitulo")
@@ -726,7 +874,6 @@ function renderizarEscadaUI() {
   const rotDest = document.getElementById("rotinaEscadaMetaDestaque")
   if (rotDest) rotDest.innerText = infoDegrau.meta
 
-  // Degraus visuais
   const degrausBox = document.getElementById("escadaDegrausVisual")
   if (degrausBox) {
     degrausBox.innerHTML = DEGRAUS_ESCADA.map(d => `
@@ -736,17 +883,15 @@ function renderizarEscadaUI() {
     `).join("")
   }
 
-  // Mapa completo
   const mapaBox = document.getElementById("escadaMapaNiveis")
   if (mapaBox) {
     mapaBox.innerHTML = DEGRAUS_ESCADA.map(d => `
-      <div style="padding:8px 10px; border-radius:8px; margin-bottom:6px; background:${d.nivel === nivel ? "rgba(57,255,20,0.12)" : "#0f172a"}; border:1px solid ${d.nivel === nivel ? "#39ff14" : "#1e293b"}; font-size:12.5px;">
+      <div style="padding:8px 10px; border-radius:8px; margin-bottom:6px; background:${d.nivel === nivel ? "rgba(57,255,20,0.12)" : "#0f172a"}; border:1px solid ${d.nivel === nivel ? (clinicaAtivaConfig?.cor_destaque || "#39ff14") : "#1e293b"}; font-size:12.5px;">
         <strong>Degrau ${d.nivel}:</strong> ${d.meta} ${d.nivel === nivel ? "👈 (Você está aqui)" : d.nivel < nivel ? "✅" : ""}
       </div>
     `).join("")
   }
 
-  // Checkboxes de hoje
   if (regHoje) {
     document.getElementById("chkCafe").checked = Boolean(regHoje.cafe)
     document.getElementById("chkAlmoco").checked = Boolean(regHoje.almoco)
@@ -755,7 +900,6 @@ function renderizarEscadaUI() {
     document.getElementById("escadaTreinouHoje").checked = Boolean(regHoje.treino)
   }
 
-  // Histórico recente
   const histBox = document.getElementById("escadaHistoricoLista")
   if (histBox) {
     histBox.innerHTML = [...hist]
@@ -887,6 +1031,7 @@ function atualizarResumoRotina() {
   if (sugTreino) sugTreino.innerText = `Sugestão de horário: ${horarioTreino}`
 
   const c = rotinaState.checksHoje || {}
+  const corDest = clinicaAtivaConfig?.cor_destaque || "#39ff14"
   const refs = [
     { key: "cafe", nome: "☕ Café da manhã", hora: somarHoras(hora, 0.5), opcoes: "breakfast" },
     { key: "almoco", nome: "🍛 Almoço", hora: somarHoras(hora, 6), opcoes: "lunch" },
@@ -899,7 +1044,7 @@ function atualizarResumoRotina() {
     cont.innerHTML = refs.map(r => `
       <div style="background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:10px; margin-bottom:8px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>${r.nome} <span style="color:#39ff14; font-size:12px;">(${r.hora})</span></strong>
+          <strong>${r.nome} <span style="color:${corDest}; font-size:12px;">(${r.hora})</span></strong>
           <label style="font-size:12px; display:flex; align-items:center; gap:5px; cursor:pointer;">
             <input type="checkbox" ${c[r.key] ? "checked" : ""} onchange="marcarRefeicaoRotina('${r.key}', this.checked)"> Feito
           </label>
@@ -1011,17 +1156,14 @@ window.selecionarAbaSO = (so) => {
    INICIALIZAÇÃO E EVENTOS DOS BOTÕES
 ========================================================= */
 window.addEventListener("DOMContentLoaded", async () => {
-  // 1. Aplica branding da clínica (se veio ?clinica= ou se já está salvo no celular)
   const clinica = await inicializarClinicaUrlOuCache()
 
-  // 2. Verifica convite VIP 30 dias grátis (?convite=vip30) — ignorado se for link de clínica
   const params = new URLSearchParams(window.location.search)
   if (!clinica && params.get("convite") === "vip30") {
     document.getElementById("login")?.classList.add("hidden")
     document.getElementById("cadastroTeste")?.classList.remove("hidden")
   }
 
-  // 3. Restaura sessão se já estiver logado
   try {
     const userSalvo = JSON.parse(localStorage.getItem("user") || "null")
     if (userSalvo?.id) {
@@ -1043,7 +1185,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     }
   } catch {}
 
-  // Navegação principal
   document.getElementById("btn_abrir_rotina")?.addEventListener("click", () => mostrarSecao("rotinaSection"))
   document.getElementById("menu_dieta")?.addEventListener("click", () => mostrarSecao("dietaSection"))
   document.getElementById("menu_treino")?.addEventListener("click", () => mostrarSecao("treinoSection"))
@@ -1059,7 +1200,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     mostrarSecao("desafioSection")
   })
 
-  // Botões voltar
   document.getElementById("backFromRotina")?.addEventListener("click", () => mostrarSecao("homeSection"))
   document.getElementById("backFromDieta")?.addEventListener("click", () => mostrarSecao("homeSection"))
   document.getElementById("backFromTreino")?.addEventListener("click", () => mostrarSecao("homeSection"))
@@ -1069,7 +1209,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("backFromBiblioteca")?.addEventListener("click", () => mostrarSecao("treinoSection"))
   document.getElementById("backFromBibliotecaExtras")?.addEventListener("click", () => mostrarSecao("extrasSection"))
 
-  // Salvar Rotina
   document.getElementById("btnSalvarRotinaPerfil")?.addEventListener("click", () => {
     rotinaState.horaAcordar = document.getElementById("rotinaHoraAcordar").value || "06:00"
     rotinaState.peso = document.getElementById("rotinaPesoAtual").value || ""
@@ -1079,7 +1218,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     alert("✅ Horários calculados!")
   })
 
-  // Escada
   document.getElementById("btnSalvarEscada")?.addEventListener("click", () => salvarCheckinEscada())
   document.getElementById("btnToggleVideoEscada")?.addEventListener("click", () => {
     const box = document.getElementById("escadaVideoBox")
@@ -1088,7 +1226,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (iframe && !iframe.src) iframe.src = iframe.dataset.src
   })
 
-  // Botões de conteúdo
   const chavesDiretas = [
     "diet_60", "diet_90", "diet_120", "diet_plus",
     "breakfast", "lunch", "dessert", "afternoon_snack", "dinner",
@@ -1114,14 +1251,12 @@ window.addEventListener("DOMContentLoaded", async () => {
     abrirConteudoPorChave("gym_workout")
   })
 
-  // Botões de suporte
   document.getElementById("home_whatsapp")?.addEventListener("click", () => abrirSuporteContextual("Dúvidas gerais"))
   document.getElementById("diet_help")?.addEventListener("click", () => abrirSuporteContextual("Dificuldade na dieta"))
   document.getElementById("workout_help")?.addEventListener("click", () => abrirSuporteContextual("Dificuldade no treino"))
   document.getElementById("support")?.addEventListener("click", () => abrirSuporteContextual("Suporte geral"))
   document.getElementById("support2")?.addEventListener("click", () => abrirSuporteContextual("Dúvidas sobre o Desafio"))
 
-  // Push OneSignal
   document.getElementById("enablePush")?.addEventListener("click", async () => {
     try {
       if (window.OneSignalDeferred) {
