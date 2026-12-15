@@ -58,13 +58,23 @@
 
     <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Status do Plano</label>
     <select id="editUserStatus" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
-      <option value="ativo">💎 Plano Ativo (VIP)</option>
-      <option value="teste">🧪 Teste / Temporário</option>
+      <option value="ativo">💎 Plano Ativo (Completo)</option>
+      <option value="teste">🧪 Teste Grátis</option>
       <option value="bloqueado">🚫 Bloqueado</option>
     </select>
 
-    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Data de Expiração (se Teste/Clínica)</label>
-    <input id="editUserExp" type="date" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;" />
+    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Data de Vencimento (opcional — vazio = sem vencimento)</label>
+    <div style="display:flex; gap:6px; margin-bottom:6px;">
+      <input id="editUserExp" type="date" style="flex:1; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;" />
+      <button type="button" onclick="document.getElementById('editUserExp').value=''" style="padding:8px 10px; background:#334155; color:white; border:none; border-radius:6px; font-size:12px; cursor:pointer;">Limpar</button>
+    </div>
+    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
+      <button type="button" onclick="setDiasEditUser(30)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+30d</button>
+      <button type="button" onclick="setDiasEditUser(60)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+60d</button>
+      <button type="button" onclick="setDiasEditUser(90)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+90d</button>
+      <button type="button" onclick="setDiasEditUser(180)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+180d</button>
+      <button type="button" onclick="setDiasEditUser(365)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+1 ano</button>
+    </div>
 
     <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Clínica Vinculada</label>
     <select id="editUserClinica" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:14px; box-sizing:border-box;">
@@ -87,6 +97,114 @@ const supabase = createClient(
 )
 
 const APP_BASE_URL = "https://tomemexendo.vercel.app"
+const BUCKET_LOGOS = "logos-clinicas"
+
+/* Compressão leve de imagem antes do upload (mantém transparência se PNG) */
+function comprimirLogoArquivo(file, maxTamanho = 420) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const img = new Image()
+      img.onload = () => {
+        let { width, height } = img
+        if (width > maxTamanho || height > maxTamanho) {
+          if (width > height) {
+            height = Math.round((height * maxTamanho) / width)
+            width = maxTamanho
+          } else {
+            width = Math.round((width * maxTamanho) / height)
+            height = maxTamanho
+          }
+        }
+        const canvas = document.createElement("canvas")
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext("2d")
+        ctx.drawImage(img, 0, 0, width, height)
+
+        const isPngOuWebp = file.type === "image/png" || file.type === "image/webp"
+        const mimeOut = isPngOuWebp ? "image/png" : "image/jpeg"
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve({ blob, ext: isPngOuWebp ? "png" : "jpg", mime: mimeOut })
+            else reject(new Error("Falha ao processar imagem"))
+          },
+          mimeOut,
+          0.86
+        )
+      }
+      img.onerror = reject
+      img.src = e.target.result
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+}
+
+window.atualizarPreviewLogo = (url) => {
+  const box = document.getElementById("cliLogoPreviewBox")
+  const img = document.getElementById("cliLogoPreviewImg")
+  if (!box || !img) return
+  if (url && url.startsWith("http")) {
+    img.src = url
+    box.style.display = "flex"
+  } else {
+    box.style.display = "none"
+    img.src = ""
+  }
+}
+
+window.uploadLogoGaleria = async (inputEl) => {
+  const file = inputEl.files?.[0]
+  if (!file) return
+  const statusEl = document.getElementById("cliLogoUploadStatus")
+  if (statusEl) {
+    statusEl.style.display = "block"
+    statusEl.style.color = "#facc15"
+    statusEl.innerText = "⏳ Otimizando e enviando logo..."
+  }
+  try {
+    const { blob, ext, mime } = await comprimirLogoArquivo(file, 420)
+    const codRaw = (document.getElementById("cliCodigo")?.value || "clinica")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "") || "clinica"
+    const nomeArquivo = `${codRaw}_${Date.now()}.${ext}`
+
+    const { error } = await supabase.storage
+      .from(BUCKET_LOGOS)
+      .upload(nomeArquivo, blob, { contentType: mime, upsert: true })
+
+    if (error) throw error
+
+    const { data: pubData } = supabase.storage
+      .from(BUCKET_LOGOS)
+      .getPublicUrl(nomeArquivo)
+
+    const publicUrl = pubData?.publicUrl || ""
+    document.getElementById("cliLogo").value = publicUrl
+    atualizarPreviewLogo(publicUrl)
+
+    if (statusEl) {
+      statusEl.style.color = "#4ade80"
+      statusEl.innerText = "✅ Logo enviado da galeria! Clique em Salvar Clínica para confirmar."
+    }
+  } catch (err) {
+    console.error(err)
+    if (statusEl) {
+      statusEl.style.color = "#f87171"
+      statusEl.innerText = "❌ Erro ao enviar. Rode o SQL do bucket 'logos-clinicas' no Supabase."
+    }
+  } finally {
+    inputEl.value = ""
+  }
+}
+
+window.setDiasEditUser = (dias) => {
+  const dt = new Date()
+  dt.setDate(dt.getDate() + dias)
+  document.getElementById("editUserExp").value = dt.toISOString().split("T")[0]
+}
 
 window.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("adminForm")
@@ -212,8 +330,23 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
 
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">URL da Logo da Clínica (opcional - vazio usa Tô Me Mexendo)</label>
-        <input id="cliLogo" placeholder="https://..." style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
+        <!-- LOGO DA CLÍNICA (GALERIA OU URL) -->
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Logo da Clínica (Login e Topo do App — vazio usa Tô Me Mexendo)</label>
+        <div style="display:flex; gap:6px; margin-bottom:6px; align-items:center;">
+          <input type="file" id="cliLogoFile" accept="image/*" style="display:none;" onchange="uploadLogoGaleria(this)">
+          <button type="button" onclick="document.getElementById('cliLogoFile').click()" style="background:#2563eb; color:white; border:none; padding:9px 12px; border-radius:8px; font-size:12.5px; font-weight:bold; cursor:pointer; white-space:nowrap;">
+            📷 Galeria
+          </button>
+          <input id="cliLogo" oninput="atualizarPreviewLogo(this.value)" placeholder="Ou cole URL https://..." style="flex:1; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
+        </div>
+        <div id="cliLogoUploadStatus" style="display:none; font-size:11.5px; margin-bottom:6px;"></div>
+        <div id="cliLogoPreviewBox" style="display:none; align-items:center; justify-content:space-between; background:#0b1623; border:1px solid #334155; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img id="cliLogoPreviewImg" src="" alt="Prévia Logo" style="height:42px; max-width:140px; object-fit:contain; background:#fff; padding:4px; border-radius:6px;">
+            <span style="font-size:11.5px; color:#94a3b8;">Prévia do logo</span>
+          </div>
+          <button type="button" onclick="document.getElementById('cliLogo').value=''; atualizarPreviewLogo(''); document.getElementById('cliLogoUploadStatus').style.display='none';" style="background:#7f1d1d; color:white; border:none; padding:5px 9px; border-radius:6px; font-size:11px; cursor:pointer;">Remover</button>
+        </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:8px; margin-bottom:10px;">
           <div>
@@ -272,6 +405,9 @@ window.addEventListener("DOMContentLoaded", () => {
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input id="modDesafio" type="checkbox" checked style="accent-color:#22c55e;"> 🏆 Desafio 14 Dias
             </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input id="modRegistrePontos" type="checkbox" checked style="accent-color:#22c55e;"> ⭐ Registre seus pontos
+            </label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer; grid-column:1/-1; color:#facc15; margin-top:4px;">
               <input id="modPesoSemanal" type="checkbox" style="accent-color:#eab308;"> ⚖️ Módulo Extra: Acompanhamento Semanal de Peso
             </label>
@@ -311,13 +447,19 @@ window.addEventListener("DOMContentLoaded", () => {
             c.libera_grupo_interacao !== false ? "Grupo Interação" : null,
             c.libera_grupo_avisos !== false ? "Avisos" : null,
             c.libera_desafio !== false ? "Desafio" : null,
+            c.libera_registre_pontos !== false ? "Pontos" : null,
             c.modulo_peso_semanal ? "⚖️ Peso Semanal" : null
           ].filter(Boolean).join(" • ")
+
+          const logoMini = c.logo_url
+            ? `<img src="${c.logo_url}" style="height:26px; max-width:80px; object-fit:contain; background:#fff; padding:2px 4px; border-radius:4px; vertical-align:middle; margin-right:6px;">`
+            : ""
 
           return `
             <div style="background:#132338; border-left:5px solid ${c.cor_primaria || '#ff1493'}; border-radius:10px; padding:14px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                 <div>
+                  ${logoMini}
                   <strong style="font-size:16px;">${c.nome}</strong>
                   <span style="background:#0b1623; color:#39ff14; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold; margin-left:6px;">${cod}</span>
                 </div>
@@ -379,6 +521,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cliVagas").value = c.creditos_disponiveis ?? 20
     document.getElementById("cliDias").value = c.dias_acesso_paciente ?? 30
     document.getElementById("cliLogo").value = c.logo_url || ""
+    atualizarPreviewLogo(c.logo_url || "")
     document.getElementById("cliCor1").value = c.cor_primaria || "#ff1493"
     document.getElementById("cliCor2").value = c.cor_destaque || "#39ff14"
     document.getElementById("cliWhats").value = c.whatsapp_suporte || ""
@@ -397,6 +540,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("modGrupoInteracao").checked = c.libera_grupo_interacao !== false
     document.getElementById("modGrupoAvisos").checked = c.libera_grupo_avisos !== false
     document.getElementById("modDesafio").checked = c.libera_desafio !== false
+    document.getElementById("modRegistrePontos").checked = c.libera_registre_pontos !== false
     document.getElementById("modPesoSemanal").checked = Boolean(c.modulo_peso_semanal)
 
     document.getElementById("formClinicaBox").scrollIntoView({ behavior: "smooth" })
@@ -448,6 +592,7 @@ window.addEventListener("DOMContentLoaded", () => {
       libera_grupo_interacao: document.getElementById("modGrupoInteracao").checked,
       libera_grupo_avisos: document.getElementById("modGrupoAvisos").checked,
       libera_desafio: document.getElementById("modDesafio").checked,
+      libera_registre_pontos: document.getElementById("modRegistrePontos").checked,
       modulo_peso_semanal: document.getElementById("modPesoSemanal").checked,
       observacoes
     }
@@ -520,21 +665,32 @@ window.addEventListener("DOMContentLoaded", () => {
 
     const hoje = new Date()
     const enriquecidos = cacheUsersAdmin.map(u => {
+      const exp = u.data_expiracao ? new Date(u.data_expiracao) : null
+      const venceu = exp && hoje > exp
+      const diasRest = exp ? Math.max(0, Math.ceil((exp - hoje) / 86400000)) : null
+
       let categoria = "ativo"
-      let badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">💎 Plano Ativo</span>`
+      let badge = ""
 
       if (u.status === "bloqueado") {
         categoria = "expirado"
         badge = `<span style="background:#7f1d1d; padding:2px 8px; border-radius:6px; font-size:12px;">🚫 Bloqueado</span>`
       } else if (u.status === "teste") {
-        const exp = u.data_expiracao ? new Date(u.data_expiracao) : null
-        if (exp && hoje > exp) {
+        if (venceu) {
           categoria = "expirado"
           badge = `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:12px;">🔴 Teste Expirado</span>`
         } else {
           categoria = "teste"
-          const dias = exp ? Math.max(0, Math.ceil((exp - hoje) / 86400000)) : 30
-          badge = `<span style="background:#d97706; padding:2px 8px; border-radius:6px; font-size:12px;">🧪 Teste (${dias}d rest.)</span>`
+          badge = `<span style="background:#d97706; padding:2px 8px; border-radius:6px; font-size:12px;">🧪 Teste (${diasRest ?? 30}d rest.)</span>`
+        }
+      } else {
+        if (venceu) {
+          categoria = "expirado"
+          badge = `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:12px;">🔴 Plano Vencido</span>`
+        } else {
+          categoria = "ativo"
+          const prazoTxt = diasRest !== null ? ` (${diasRest}d rest.)` : ""
+          badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">💎 Ativo${prazoTxt}</span>`
         }
       }
 
@@ -562,6 +718,14 @@ window.addEventListener("DOMContentLoaded", () => {
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
         <input id="newName" placeholder="Nome" style="padding:7px; flex:1; min-width:120px;" />
         <input id="newPhone" placeholder="Senha (4 dígitos)" maxlength="4" style="padding:7px; width:120px;" />
+        <select id="newPrazo" style="padding:7px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
+          <option value="">Sem expiração</option>
+          <option value="30">Validade: 30 dias</option>
+          <option value="60">Validade: 60 dias</option>
+          <option value="90">Validade: 90 dias</option>
+          <option value="180">Validade: 180 dias</option>
+          <option value="365">Validade: 1 ano</option>
+        </select>
         <select id="newClinica" style="padding:7px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
           <option value="">Tô Me Mexendo (Direto)</option>
           ${optionsClinicas}
@@ -579,7 +743,7 @@ window.addEventListener("DOMContentLoaded", () => {
         <button onclick="filtrarCategoria('todos')">Todos (${enriquecidos.length})</button>
         <button onclick="filtrarCategoria('ativo')">💎 Ativos (${totalAtivos})</button>
         <button onclick="filtrarCategoria('teste')">🧪 Teste (${totalTestes})</button>
-        <button onclick="filtrarCategoria('expirado')">🔴 Expirados (${totalExpirados})</button>
+        <button onclick="filtrarCategoria('expirado')">🔴 Vencidos/Exp. (${totalExpirados})</button>
         <button onclick="filtrarCategoria('clinicas')">🏥 Clínicas (${totalClinicas})</button>
       </div>
 
@@ -629,6 +793,9 @@ window.addEventListener("DOMContentLoaded", () => {
       const btnAtivar = user.categoria !== "ativo"
         ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:5px 9px; border-radius:6px; cursor:pointer;">✅ Ativar Plano</button>`
         : ""
+      const expDataTxt = user.data_expiracao
+        ? `<span style="color:#94a3b8; font-size:11.5px;">Vence: ${new Date(user.data_expiracao).toLocaleDateString("pt-BR")}</span>`
+        : ""
 
       return `
         <div style="margin-bottom:10px; padding:12px; background:#132338; border-radius:10px; display:flex; flex-direction:column; gap:8px;">
@@ -637,6 +804,7 @@ window.addEventListener("DOMContentLoaded", () => {
             <span style="color:#94a3b8; font-size:13px;">(${user.phone})</span>
             ${user.badge}
             ${user.clinicaBadge}
+            ${expDataTxt}
             ${alertaDuplicado}
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -718,14 +886,22 @@ window.addEventListener("DOMContentLoaded", () => {
   window.addUser = async () => {
     const name = document.getElementById("newName").value.trim()
     const phone = document.getElementById("newPhone").value.trim()
+    const prazoDias = parseInt(document.getElementById("newPrazo").value, 10)
     const origem_clinica = document.getElementById("newClinica").value || null
     if (!name || !phone) {
       alert("Preencha nome e senha")
       return
     }
+    let data_expiracao = null
+    if (prazoDias > 0) {
+      const dt = new Date()
+      dt.setDate(dt.getDate() + prazoDias)
+      dt.setHours(23, 59, 59, 999)
+      data_expiracao = dt.toISOString()
+    }
     const { error } = await supabase
       .from("users")
-      .insert([{ name, phone, status: "ativo", origem_clinica }])
+      .insert([{ name, phone, status: "ativo", data_expiracao, origem_clinica }])
     if (!error) {
       alert("Adicionado!")
       showUsers()
