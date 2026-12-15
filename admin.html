@@ -1,1060 +1,613 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin - Tô Me Mexendo</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Admin • Tô Me Mexendo</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
+    .topbar {
+      background: #0e1f33; color: #fff; padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .topbar h1 { margin: 0; font-size: 16px; color: #39ff14; }
+    .topbar small { display: block; font-size: 11px; color: #cbd5e1; }
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      padding: 10px 12px; background: #fff; border-bottom: 1px solid #e2e8f0;
+      position: sticky; top: 54px; z-index: 40;
+    }
+    .tab-btn {
+      padding: 9px 6px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      background: #f8fafc; font-weight: 700; font-size: 12px; color: #334155; cursor: pointer;
+    }
+    .tab-btn.active { background: #ff1493; color: #fff; border-color: #ff1493; }
+    .container { max-width: 680px; margin: 0 auto; padding: 12px; }
+    .hidden { display: none !important; }
+    .card {
+      background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.06); border: 1px solid #e2e8f0;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; color: #0e1f33; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin: 8px 0 4px; }
+    input[type="text"], input[type="number"], input[type="date"], input[type="password"], select {
+      width: 100%; padding: 10px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      font-size: 14px; background: #fff; color: #0f172a;
+    }
+    input[type="color"] { width: 100%; height: 40px; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 2px; background: #fff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .perms-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: #f8fafc; padding: 10px; border-radius: 10px; border: 1px solid #e2e8f0; margin: 10px 0;
+    }
+    .perms-grid label {
+      margin: 0; font-weight: 600; font-size: 12px; display: flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      font-weight: 800; font-size: 13px; cursor: pointer; margin-top: 10px;
+    }
+    .btn-pink { background: #ff1493; color: #fff; }
+    .btn-dark { background: #0e1f33; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-gray { background: #e2e8f0; color: #334155; }
+    .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; width: auto; margin-top: 0; }
+    .item-row {
+      border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px; margin-bottom: 8px; background: #f8fafc;
+    }
+    .item-row-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-cli { background: #e0e7ff; color: #3730a3; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; text-align: center; }
+    .stat-box strong { display: block; font-size: 18px; color: #0e1f33; }
+    .stat-box span { font-size: 11px; color: #64748b; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 100;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-card {
+      background: #fff; width: 100%; max-width: 460px; border-radius: 16px;
+      padding: 16px; max-height: 90vh; overflow-y: auto;
+    }
+  </style>
 </head>
-<body style="font-family: Arial, sans-serif; background:#0b1623; color:white; margin:0;">
+<body>
 
-<!-- LOGIN -->
-<div id="loginBox" style="padding:24px; max-width:400px; margin:auto;">
-  <h2>Login Admin</h2>
-  <form id="adminForm">
-    <input
-      id="adminPassword"
-      type="password"
-      placeholder="Senha admin"
-      style="padding:10px; width:100%; margin:10px 0; box-sizing:border-box; border-radius:6px; border:1px solid #334155; background:#132338; color:white;"
-    />
-    <button type="submit" style="padding:10px; width:100%; background:#22c55e; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">
-      Entrar
-    </button>
-  </form>
-</div>
-
-<!-- PAINEL -->
-<div id="adminPanel" style="display:none; padding:16px; max-width:650px; margin:auto;">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-    <h1 style="margin:0; font-size:22px;">Painel Admin</h1>
-    <button onclick="logout()" style="padding:6px 12px; background:#334155; color:white; border:none; border-radius:6px; cursor:pointer;">
-      Sair
-    </button>
+  <!-- TELA DE SENHA ADMIN -->
+  <div id="adminLoginBox" class="container" style="max-width:400px; margin-top:60px;">
+    <div class="card">
+      <h2>🔐 Acesso Administrativo</h2>
+      <label>Senha do Painel</label>
+      <input type="password" id="adminPassInput" placeholder="Digite a senha..." />
+      <button class="btn btn-pink" onclick="entrarAdmin()">ENTRAR NO PAINEL</button>
+    </div>
   </div>
 
-  <div style="margin-bottom:20px; display:flex; gap:8px; flex-wrap:wrap;">
-    <button onclick="showContent()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Conteúdos</button>
-    <button onclick="showUsers()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Alunos</button>
-    <button onclick="showClinicas()" style="background:#39ff14; color:#081421; border:none; padding:7px 11px; border-radius:6px; font-weight:bold; cursor:pointer;">🏥 Clínicas</button>
-    <button onclick="showAccess()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Acessos</button>
-    <button onclick="showEscada()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">🪜 Escada</button>
-    <button onclick="showNotificacoes()" style="background:#ff1493; color:white; border:none; padding:7px 11px; border-radius:6px; font-weight:bold; cursor:pointer;">🔔 Sininho</button>
-  </div>
-
-  <div id="contentArea"></div>
-</div>
-
-<script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-
-const supabase = createClient(
-  "https://pxpojetrshxvtaznkxkj.supabase.co",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cG9qZXRyc2h4dnRhem5reGtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1ODgxMDYsImV4cCI6MjA5MzE2NDEwNn0.ClFcL_dtAvdBQdrqZUlDi2CnhGEH_wbATrmxjJhpYYs"
-)
-
-const APP_BASE_URL = "https://tomemexendo.vercel.app"
-
-window.addEventListener("DOMContentLoaded", () => {
-  const form = document.getElementById("adminForm")
-  const loginBox = document.getElementById("loginBox")
-  const panel = document.getElementById("adminPanel")
-  const area = document.getElementById("contentArea")
-
-  function enterAdmin() {
-    loginBox.style.display = "none"
-    panel.style.display = "block"
-    loadContent()
-  }
-
-  window.showContent = () => loadContent()
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault()
-    const pass = document.getElementById("adminPassword").value
-    if (pass !== "8749") {
-      alert("Senha incorreta")
-      return
-    }
-    sessionStorage.setItem("admin", "true")
-    enterAdmin()
-  })
-
-  /* ---------------- CONTEÚDOS ---------------- */
-  async function loadContent() {
-    const { data, error } = await supabase.from("content").select("*")
-    if (error) {
-      alert("Erro ao carregar dados")
-      return
-    }
-    if (!data || data.length === 0) {
-      area.innerHTML = "<p>Nenhum conteúdo encontrado</p>"
-      return
-    }
-    area.innerHTML = data.map(item => `
-      <div style="margin-bottom:16px; background:#132338; padding:12px; border-radius:8px;">
-        <strong>${item.type}</strong><br/>
-        <input
-          id="input-${item.type}"
-          value="${item.link || ''}"
-          style="width:100%; max-width:360px; padding:7px; margin-top:6px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;"
-        />
-        <button onclick="saveItem('${item.type}')" style="padding:7px 12px; margin-top:6px; background:#22c55e; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:bold;">
-          Salvar
-        </button>
+  <!-- PAINEL PRINCIPAL -->
+  <div id="adminApp" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>⚙️ ADMIN • TÔ ME MEXENDO</h1>
+        <small>Gestão de Alunos, Links e Clínicas Parceiras</small>
       </div>
-    `).join("")
-  }
+      <button class="btn btn-gray btn-sm" onclick="sairAdmin()">Sair</button>
+    </div>
 
-  window.saveItem = async (type) => {
-    const input = document.getElementById("input-" + type)
-    const { error } = await supabase
-      .from("content")
-      .update({ link: input.value })
-      .eq("type", type)
-    if (!error) alert("Atualizado!")
-    else alert("Erro ao salvar")
-  }
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnAlunos" onclick="abrirAba('alunos')">👥 Alunos</button>
+      <button class="tab-btn" id="tabBtnClinicas" onclick="abrirAba('clinicas')">🏥 Clínicas</button>
+      <button class="tab-btn" id="tabBtnLinks" onclick="abrirAba('links')">🔗 Links App</button>
+    </div>
 
-  /* ---------------- CLÍNICAS PARCEIRAS (WHITE-LABEL) ---------------- */
-  let cacheClinicasAdmin = []
+    <div class="container">
 
-  window.showClinicas = async () => {
-    area.innerHTML = `<h2>🏥 Clínicas Parceiras</h2><p style="color:#94a3b8;">Carregando clínicas...</p>`
-
-    const [{ data: clinicas, error }, { data: users }] = await Promise.all([
-      supabase.from("clinicas").select("*").order("created_at", { ascending: false }),
-      supabase.from("users").select("id, origem_clinica, status")
-    ])
-
-    if (error) {
-      area.innerHTML = `<p style="color:#f87171;">Erro ao carregar clínicas: ${error.message}</p>`
-      return
-    }
-
-    cacheClinicasAdmin = clinicas || []
-
-    const contagemPorClinica = {}
-    ;(users || []).forEach(u => {
-      if (u.origem_clinica) {
-        const cod = u.origem_clinica.toUpperCase()
-        contagemPorClinica[cod] = (contagemPorClinica[cod] || 0) + 1
-      }
-    })
-
-    area.innerHTML = `
-      <div id="formClinicaBox" style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h2 id="tituloFormClinica" style="margin:0; font-size:18px;">➕ Cadastrar Nova Clínica</h2>
-          <button id="btnCancelarEdicaoCli" onclick="cancelarEdicaoClinica()" style="display:none; background:#475569; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:12px; cursor:pointer;">✖ Cancelar edição</button>
+      <!-- ==================== ABA ALUNOS ==================== -->
+      <div id="abaAlunos">
+        <div class="stats-grid">
+          <div class="stat-box"><strong id="statTotal">0</strong><span>Total</span></div>
+          <div class="stat-box"><strong id="statAtivos">0</strong><span>Ativos VIP</span></div>
+          <div class="stat-box"><strong id="statTestes">0</strong><span>Teste / Clínica</span></div>
         </div>
 
-        <input type="hidden" id="cliEditId" value="">
-
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Nome da Clínica *</label>
-        <input id="cliNome" placeholder="Ex: Clínica Estética Bella" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div>
-            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Código / Link (sem espaço) *</label>
-            <input id="cliCodigo" placeholder="Ex: BELLA20" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; text-transform:uppercase; box-sizing:border-box;">
+        <div class="card">
+          <h2>➕ Novo Aluno / Paciente</h2>
+          <div class="grid-2">
+            <div>
+              <label>Primeiro Nome</label>
+              <input type="text" id="novoNome" placeholder="Ex: Maria" />
+            </div>
+            <div>
+              <label>4 Últimos Dígitos</label>
+              <input type="text" id="novoPhone" maxlength="4" placeholder="0000" />
+            </div>
           </div>
-          <div>
-            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Modelo do Contrato</label>
-            <select id="cliModelo" onchange="document.getElementById('boxQtdVagas').style.display = this.value === 'lote' ? 'block' : 'none'" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
-              <option value="lote">Lote de Vagas (ex: 20 planos)</option>
-              <option value="ilimitado">Mensal Ilimitado</option>
+          <div class="grid-2">
+            <div>
+              <label>Plano / Status</label>
+              <select id="novoStatus">
+                <option value="ativo">Ativo VIP (sem expiração)</option>
+                <option value="teste">Teste / Temporário</option>
+              </select>
+            </div>
+            <div>
+              <label>Clínica Parceira (opcional)</label>
+              <select id="novoOrigemClinica">
+                <option value="">Tô Me Mexendo (Geral)</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-pink" onclick="criarAluno()">CADASTRAR ALUNO</button>
+        </div>
+
+        <div class="card">
+          <h2>📋 Lista de Alunos</h2>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <input type="text" id="buscaAluno" placeholder="Buscar nome ou 4 dígitos..." oninput="renderizarAlunos()" />
+            <select id="filtroClinicaAluno" onchange="renderizarAlunos()">
+              <option value="TODOS">Todas as origens</option>
+              <option value="GERAL">Somente Tô Me Mexendo</option>
             </select>
           </div>
+          <div id="listaAlunosContainer">Carregando...</div>
         </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div id="boxQtdVagas">
-            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Qtd. de Vagas Disponíveis</label>
-            <input id="cliVagas" type="number" value="20" min="0" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
-          </div>
-          <div>
-            <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Dias de acesso por aluno</label>
-            <input id="cliDias" type="number" value="30" min="1" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
-          </div>
-        </div>
-
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">URL da Logo da Clínica (opcional - vazio usa Tô Me Mexendo)</label>
-        <input id="cliLogo" placeholder="https://..." style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
-
-        <div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:8px; margin-bottom:10px;">
-          <div>
-            <label style="display:block; font-size:11px; color:#cbd5e1; margin-bottom:4px;">Cor Principal</label>
-            <input id="cliCor1" type="color" value="#ff1493" style="width:100%; height:38px; border:none; border-radius:6px; background:#0b1623; cursor:pointer;">
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; color:#cbd5e1; margin-bottom:4px;">Cor Destaque</label>
-            <input id="cliCor2" type="color" value="#39ff14" style="width:100%; height:38px; border:none; border-radius:6px; background:#0b1623; cursor:pointer;">
-          </div>
-          <div>
-            <label style="display:block; font-size:11px; color:#cbd5e1; margin-bottom:4px;">WhatsApp Suporte (DDI+DDD+Num)</label>
-            <input id="cliWhats" placeholder="5511942829387" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
-          </div>
-        </div>
-
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Mensagem automática ao clicar no Suporte WhatsApp</label>
-        <input id="cliWhatsMsg" placeholder="Ex: Oi! Sou cliente da Clínica Bella e preciso de suporte no app." style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
-
-        <div style="background:#0b1623; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:12px;">
-          <div style="font-size:12px; font-weight:bold; color:#39ff14; margin-bottom:8px;">🎛️ O que está liberado para esta clínica?</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:12.5px;">
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modDieta" type="checkbox" checked style="accent-color:#22c55e;"> 🥗 Dieta / Cardápios
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modTreinoCasa" type="checkbox" checked style="accent-color:#22c55e;"> 🏠 Treino em Casa
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modTreinoAcad" type="checkbox" checked style="accent-color:#22c55e;"> 🏋️ Treino Academia
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modAulasExtras" type="checkbox" checked style="accent-color:#22c55e;"> 💃 +900 Aulas Extras
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modDesafio" type="checkbox" checked style="accent-color:#22c55e;"> 🏆 Desafio 14 Dias
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="modEscada" type="checkbox" checked style="accent-color:#22c55e;"> 🪜 Escada Constância
-            </label>
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; grid-column:1/-1; color:#facc15; margin-top:4px;">
-              <input id="modPesoSemanal" type="checkbox" style="accent-color:#eab308;"> ⚖️ Módulo Extra: Acompanhamento Semanal de Peso
-            </label>
-          </div>
-        </div>
-
-        <input id="cliObs" placeholder="Observações internas (ex: Pacote 20 vagas R$970 - Dra. Ana)" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
-
-        <button id="btnSalvarClinica" onclick="salvarClinica()" style="width:100%; background:#22c55e; color:white; border:none; border-radius:8px; padding:11px; font-weight:bold; font-size:14px; cursor:pointer;">
-          ✅ SALVAR CLÍNICA PARCEIRA
-        </button>
       </div>
 
-      <h3 style="margin-bottom:10px;">Clínicas Cadastradas (${cacheClinicasAdmin.length})</h3>
-      <div id="listaClinicasAdmin">
-        ${cacheClinicasAdmin.map(c => {
-          const cod = c.codigo_parceiro.toUpperCase()
-          const inscritos = contagemPorClinica[cod] || 0
-          const linkConvite = `${APP_BASE_URL}/?clinica=${cod}`
-          const statusBadge = c.ativa
-            ? `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:11px;">🟢 Ativa</span>`
-            : `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px;">⏸️ Pausada</span>`
-          const vagasInfo = c.modelo_plano === "lote"
-            ? `🎟️ Vagas: <strong>${c.creditos_disponiveis} restantes</strong> de ${c.creditos_totais}`
-            : `♾️ Plano Mensal Ilimitado`
+      <!-- ==================== ABA CLÍNICAS PARCEIRAS ==================== -->
+      <div id="abaClinicas" class="hidden">
+        <div class="card">
+          <h2 id="formClinicaTitulo">🏥 Cadastrar Nova Clínica Parceira</h2>
+          <input type="hidden" id="cliEditId" />
 
-          const modulosAtivos = [
-            c.libera_dieta ? "Dieta" : null,
-            c.libera_treino_casa ? "Casa" : null,
-            c.libera_treino_academia ? "Academia" : null,
-            c.libera_aulas_extras ? "Extras" : null,
-            c.libera_desafio ? "Desafio" : null,
-            c.libera_escada ? "Escada" : null,
-            c.modulo_peso_semanal ? "⚖️ Peso Semanal" : null
-          ].filter(Boolean).join(" • ")
+          <label>Nome da Clínica / Parceiro</label>
+          <input type="text" id="cliNome" placeholder="Ex: Pamella Novais | Estética Especializada" />
 
-          return `
-            <div style="background:#132338; border-left:5px solid ${c.cor_primaria || '#ff1493'}; border-radius:10px; padding:14px; margin-bottom:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                <div>
-                  <strong style="font-size:16px;">${c.nome}</strong>
-                  <span style="background:#0b1623; color:#39ff14; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold; margin-left:6px;">${cod}</span>
-                </div>
-                ${statusBadge}
-              </div>
-
-              <div style="font-size:12.5px; color:#cbd5e1; margin-top:8px; line-height:1.5;">
-                ${vagasInfo} • 👥 <strong>${inscritos}</strong> aluno(s) • ⏳ <strong>${c.dias_acesso_paciente} dias</strong>/aluno<br>
-                💬 Suporte: <span style="color:#94a3b8;">${c.whatsapp_suporte || "Padrão app"} ${c.whatsapp_mensagem ? `("${c.whatsapp_mensagem}")` : ""}</span><br>
-                🎛️ Módulos: <span style="color:#94a3b8;">${modulosAtivos || "Nenhum"}</span>
-                ${c.observacoes ? `<br>📝 <span style="color:#94a3b8;">${c.observacoes}</span>` : ""}
-              </div>
-
-              <div style="background:#0b1623; padding:7px 10px; border-radius:6px; font-size:11.5px; color:#4ade80; margin-top:8px; word-break:break-all;">
-                ${linkConvite}
-              </div>
-
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
-                <button onclick="navigator.clipboard.writeText('${linkConvite}'); alert('Link copiado!')" style="background:#2563eb; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
-                  📋 Link
-                </button>
-                <button onclick="editarClinica('${c.id}')" style="background:#d97706; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
-                  ✏️ Editar
-                </button>
-                ${c.modelo_plano === "lote" ? `
-                  <button onclick="adicionarVagasClinica('${c.id}', ${c.creditos_disponiveis}, ${c.creditos_totais})" style="background:#0f766e; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
-                    ➕ Vagas
-                  </button>
-                ` : ""}
-                <button onclick="alternarStatusClinica('${c.id}', ${!c.ativa})" style="background:#334155; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
-                  ${c.ativa ? "⏸️ Pausar" : "▶️ Ativar"}
-                </button>
-                <button onclick="excluirClinica('${c.id}')" style="background:#7f1d1d; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;">
-                  🗑️
-                </button>
-              </div>
+          <div class="grid-2">
+            <div>
+              <label>Código Único (URL)</label>
+              <input type="text" id="cliCodigo" placeholder="Ex: PAMELLA" style="text-transform:uppercase;" />
             </div>
-          `
-        }).join("") || "<p style='color:#94a3b8;'>Nenhuma clínica cadastrada ainda.</p>"}
+            <div>
+              <label>Vagas Contratadas</label>
+              <input type="number" id="cliVagas" value="20" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Dias de Acesso por Paciente</label>
+              <input type="number" id="cliDias" value="30" />
+            </div>
+            <div>
+              <label>WhatsApp Suporte (com 55)</label>
+              <input type="text" id="cliWhatsapp" placeholder="5511999999999" />
+            </div>
+          </div>
+
+          <label>URL da Logo da Clínica (opcional)</label>
+          <input type="text" id="cliLogo" placeholder="https://..." />
+
+          <div class="grid-2">
+            <div>
+              <label>Cor Principal (Botões/Cards)</label>
+              <input type="color" id="cliCor1" value="#7c5c38" />
+            </div>
+            <div>
+              <label>Cor de Destaque (Detalhes)</label>
+              <input type="color" id="cliCor2" value="#f59e0b" />
+            </div>
+          </div>
+
+          <label>Módulos Liberados para os Pacientes desta Clínica:</label>
+          <div class="perms-grid">
+            <label><input type="checkbox" id="cliLiberaDieta" checked /> 🍎 Sua dieta</label>
+            <label><input type="checkbox" id="cliLiberaTreino" checked /> 💪 Seu treino</label>
+            <label><input type="checkbox" id="cliLiberaTreinoCasa" checked /> 🏠 Treino casa</label>
+            <label><input type="checkbox" id="cliLiberaTreinoAcademia" checked /> 🏋️ Treino academia</label>
+            <label><input type="checkbox" id="cliLiberaRotina" checked /> ⚡ Rotina personalizada</label>
+            <label><input type="checkbox" id="cliLiberaExtras" checked /> 📚 Extras</label>
+            <label><input type="checkbox" id="cliLiberaEscada" checked /> 🪜 Escada da constância</label>
+            <label><input type="checkbox" id="cliLiberaBibliotecaExtras" checked /> 🎬 Biblioteca de conteúdos</label>
+            <label><input type="checkbox" id="cliLiberaAulasExtras" checked /> 💃 Aulas extras</label>
+            <label><input type="checkbox" id="cliLiberaGrupoInteracao" checked /> 💬 Grupo de interação</label>
+            <label><input type="checkbox" id="cliLiberaGrupoAvisos" checked /> 📢 Grupo de avisos</label>
+            <label><input type="checkbox" id="cliModuloPesoSemanal" checked /> ⚖️ Peso semanal</label>
+          </div>
+
+          <label><input type="checkbox" id="cliAtiva" checked style="width:auto;" /> Clínica Ativa</label>
+
+          <button class="btn btn-pink" id="btnSalvarClinica" onclick="salvarClinica()">SALVAR CLÍNICA PARCEIRA</button>
+          <button class="btn btn-gray hidden" id="btnCancelarEdicaoClinica" onclick="limparFormClinica()">Cancelar Edição</button>
+        </div>
+
+        <div class="card">
+          <h2>🏢 Clínicas Cadastradas</h2>
+          <div id="listaClinicasContainer">Carregando...</div>
+        </div>
       </div>
-    `
-  }
 
-  window.editarClinica = (id) => {
-    const c = cacheClinicasAdmin.find(item => String(item.id) === String(id))
-    if (!c) return
+      <!-- ==================== ABA LINKS DO APP ==================== -->
+      <div id="abaLinks" class="hidden">
+        <div class="card">
+          <h2>🔗 Links de Dietas, Treinos e Grupos</h2>
+          <div id="listaContentContainer">Carregando...</div>
+        </div>
+      </div>
 
-    document.getElementById("cliEditId").value = c.id
-    document.getElementById("tituloFormClinica").innerText = `✏️ Editando: ${c.nome}`
-    document.getElementById("btnCancelarEdicaoCli").style.display = "inline-block"
-    document.getElementById("btnSalvarClinica").innerText = "💾 ATUALIZAR CLÍNICA"
-    document.getElementById("btnSalvarClinica").style.background = "#eab308"
-    document.getElementById("btnSalvarClinica").style.color = "#000"
+    </div>
+  </div>
 
-    document.getElementById("cliNome").value = c.nome || ""
-    document.getElementById("cliCodigo").value = c.codigo_parceiro || ""
-    document.getElementById("cliModelo").value = c.modelo_plano || "lote"
-    document.getElementById("boxQtdVagas").style.display = c.modelo_plano === "lote" ? "block" : "none"
-    document.getElementById("cliVagas").value = c.creditos_disponiveis ?? 20
-    document.getElementById("cliDias").value = c.dias_acesso_paciente ?? 30
-    document.getElementById("cliLogo").value = c.logo_url || ""
-    document.getElementById("cliCor1").value = c.cor_primaria || "#ff1493"
-    document.getElementById("cliCor2").value = c.cor_destaque || "#39ff14"
-    document.getElementById("cliWhats").value = c.whatsapp_suporte || ""
-    document.getElementById("cliWhatsMsg").value = c.whatsapp_mensagem || ""
-    document.getElementById("cliObs").value = c.observacoes || ""
+  <!-- MODAL EDITAR ALUNO -->
+  <div id="modalEditarAluno" class="modal-bg hidden">
+    <div class="modal-card">
+      <h2>✏️ Editar Aluno</h2>
+      <input type="hidden" id="editAlunoId" />
 
-    document.getElementById("modDieta").checked = c.libera_dieta !== false
-    document.getElementById("modTreinoCasa").checked = c.libera_treino_casa !== false
-    document.getElementById("modTreinoAcad").checked = c.libera_treino_academia !== false
-    document.getElementById("modAulasExtras").checked = c.libera_aulas_extras !== false
-    document.getElementById("modDesafio").checked = c.libera_desafio !== false
-    document.getElementById("modEscada").checked = c.libera_escada !== false
-    document.getElementById("modPesoSemanal").checked = Boolean(c.modulo_peso_semanal)
+      <label>Nome</label>
+      <input type="text" id="editAlunoNome" />
 
-    document.getElementById("formClinicaBox").scrollIntoView({ behavior: "smooth" })
-  }
+      <label>4 Últimos Dígitos</label>
+      <input type="text" id="editAlunoPhone" maxlength="4" />
 
-  window.cancelarEdicaoClinica = () => {
-    showClinicas()
-  }
+      <label>Status do Plano</label>
+      <select id="editAlunoStatus">
+        <option value="ativo">Ativo VIP</option>
+        <option value="teste">Teste / Temporário</option>
+        <option value="bloqueado">Bloqueado</option>
+      </select>
 
-  window.salvarClinica = async () => {
-    const editId = document.getElementById("cliEditId").value
-    const nome = document.getElementById("cliNome").value.trim()
-    const codigo = document.getElementById("cliCodigo").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "")
-    const modelo = document.getElementById("cliModelo").value
-    const vagas = parseInt(document.getElementById("cliVagas").value, 10) || 0
-    const dias = parseInt(document.getElementById("cliDias").value, 10) || 30
-    const logo_url = document.getElementById("cliLogo").value.trim() || null
-    const cor_primaria = document.getElementById("cliCor1").value
-    const cor_destaque = document.getElementById("cliCor2").value
-    const whatsapp_suporte = document.getElementById("cliWhats").value.replace(/\D/g, "") || null
-    const whatsapp_mensagem = document.getElementById("cliWhatsMsg").value.trim() || null
-    const observacoes = document.getElementById("cliObs").value.trim() || null
+      <label>Data de Expiração (para Teste / Clínica)</label>
+      <input type="date" id="editAlunoExpiracao" />
 
-    if (!nome || !codigo) {
-      alert("Preencha o Nome da Clínica e o Código do Link.")
-      return
+      <label>Origem / Clínica Vinculada</label>
+      <select id="editAlunoClinica">
+        <option value="">Tô Me Mexendo (Geral)</option>
+      </select>
+
+      <button class="btn btn-green" onclick="salvarEdicaoAluno()">SALVAR ALTERAÇÕES</button>
+      <button class="btn btn-gray" onclick="fecharModalAluno()">Cancelar</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+
+    const SUPABASE_URL = "https://pxpojetrshxvtaznkxkj.supabase.co"
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cG9qZXRyc2h4dnRhem5reGtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1ODgxMDYsImV4cCI6MjA5MzE2NDEwNn0.ClFcL_dtAvdBQdrqZUlDi2CnhGEH_wbATrmxjJhpYYs"
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+    const SENHA_ADMIN = "tmm2026"
+    let todosUsuarios = []
+    let todasClinicas = []
+    let todosContents = []
+
+    window.entrarAdmin = () => {
+      const val = document.getElementById("adminPassInput").value.trim()
+      if (val === SENHA_ADMIN) {
+        localStorage.setItem("tmm_admin_ok", "1")
+        iniciarPainel()
+      } else {
+        alert("Senha incorreta.")
+      }
     }
 
-    const payload = {
-      nome,
-      codigo_parceiro: codigo,
-      modelo_plano: modelo,
-      creditos_disponiveis: modelo === "lote" ? vagas : 0,
-      dias_acesso_paciente: dias,
-      logo_url,
-      cor_primaria,
-      cor_destaque,
-      whatsapp_suporte,
-      whatsapp_mensagem,
-      libera_dieta: document.getElementById("modDieta").checked,
-      libera_treino_casa: document.getElementById("modTreinoCasa").checked,
-      libera_treino_academia: document.getElementById("modTreinoAcad").checked,
-      libera_aulas_extras: document.getElementById("modAulasExtras").checked,
-      libera_desafio: document.getElementById("modDesafio").checked,
-      libera_escada: document.getElementById("modEscada").checked,
-      modulo_peso_semanal: document.getElementById("modPesoSemanal").checked,
-      observacoes
+    window.sairAdmin = () => {
+      localStorage.removeItem("tmm_admin_ok")
+      location.reload()
     }
 
-    if (!editId) {
-      payload.creditos_totais = modelo === "lote" ? vagas : 0
-      payload.ativa = true
-      const { error } = await supabase.from("clinicas").insert([payload])
+    if (localStorage.getItem("tmm_admin_ok") === "1") {
+      iniciarPainel()
+    }
+
+    async function iniciarPainel() {
+      document.getElementById("adminLoginBox").classList.add("hidden")
+      document.getElementById("adminApp").classList.remove("hidden")
+      await carregarClinicas()
+      await carregarAlunos()
+      await carregarContents()
+    }
+
+    window.abrirAba = (aba) => {
+      ["alunos", "clinicas", "links"].forEach(nome => {
+        document.getElementById(`aba${nome.charAt(0).toUpperCase() + nome.slice(1)}`).classList.toggle("hidden", nome !== aba)
+        document.getElementById(`tabBtn${nome.charAt(0).toUpperCase() + nome.slice(1)}`).classList.toggle("active", nome === aba)
+      })
+    }
+
+    /* ==================== CLÍNICAS ==================== */
+    async function carregarClinicas() {
+      const { data } = await supabase.from("clinicas").select("*").order("created_at", { ascending: false })
+      todasClinicas = data || []
+      atualizarSelectsClinicas()
+      renderizarClinicas()
+    }
+
+    function atualizarSelectsClinicas() {
+      const optsBase = `<option value="">Tô Me Mexendo (Geral)</option>` +
+        todasClinicas.map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome} (${c.codigo_parceiro})</option>`).join("")
+
+      document.getElementById("novoOrigemClinica").innerHTML = optsBase
+      document.getElementById("editAlunoClinica").innerHTML = optsBase
+
+      document.getElementById("filtroClinicaAluno").innerHTML =
+        `<option value="TODOS">Todas as origens</option><option value="GERAL">Somente Tô Me Mexendo</option>` +
+        todasClinicas.map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome}</option>`).join("")
+    }
+
+    function renderizarClinicas() {
+      const box = document.getElementById("listaClinicasContainer")
+      if (!todasClinicas.length) {
+        box.innerHTML = `<p style="font-size:12px; color:#64748b;">Nenhuma clínica cadastrada ainda.</p>`
+        return
+      }
+      box.innerHTML = todasClinicas.map(c => {
+        const link = `https://tomemexendo.vercel.app/?clinica=${c.codigo_parceiro}`
+        const ativosCount = todosUsuarios.filter(u => u.origem_clinica === c.codigo_parceiro).length
+        return `
+          <div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <strong>${c.nome}</strong>
+                <div style="font-size:11.5px; color:#475569; margin-top:2px;">
+                  Código: <strong>${c.codigo_parceiro}</strong> • Pacientes: <strong>${ativosCount}/${c.vagas_totais || "∞"}</strong> • ${c.dias_acesso || 30} dias
+                </div>
+              </div>
+              <span class="badge ${c.ativa !== false ? "badge-ok" : "badge-warn"}">${c.ativa !== false ? "Ativa" : "Pausada"}</span>
+            </div>
+            <div class="actions-row">
+              <button class="btn btn-dark btn-sm" onclick="copiarLinkClinica('${link}')">📋 Copiar Link</button>
+              <button class="btn btn-gray btn-sm" onclick="editarClinica('${c.id}')">✏️ Editar / Permissões</button>
+            </div>
+          </div>
+        `
+      }).join("")
+    }
+
+    window.copiarLinkClinica = (url) => {
+      navigator.clipboard.writeText(url)
+      alert("✅ Link copiado:\n" + url)
+    }
+
+    window.editarClinica = (id) => {
+      const c = todasClinicas.find(x => String(x.id) === String(id))
+      if (!c) return
+      document.getElementById("formClinicaTitulo").innerText = `✏️ Editando: ${c.nome}`
+      document.getElementById("cliEditId").value = c.id
+      document.getElementById("cliNome").value = c.nome || ""
+      document.getElementById("cliCodigo").value = c.codigo_parceiro || ""
+      document.getElementById("cliVagas").value = c.vagas_totais || 20
+      document.getElementById("cliDias").value = c.dias_acesso || 30
+      document.getElementById("cliWhatsapp").value = c.whatsapp_suporte || ""
+      document.getElementById("cliLogo").value = c.logo_url || ""
+      document.getElementById("cliCor1").value = c.cor_primaria || "#7c5c38"
+      document.getElementById("cliCor2").value = c.cor_destaque || "#f59e0b"
+
+      document.getElementById("cliLiberaDieta").checked = c.libera_dieta !== false
+      document.getElementById("cliLiberaTreino").checked = c.libera_treino !== false
+      document.getElementById("cliLiberaTreinoCasa").checked = c.libera_treino_casa !== false
+      document.getElementById("cliLiberaTreinoAcademia").checked = c.libera_treino_academia !== false
+      document.getElementById("cliLiberaRotina").checked = c.libera_rotina !== false
+      document.getElementById("cliLiberaExtras").checked = c.libera_extras !== false
+      document.getElementById("cliLiberaEscada").checked = c.libera_escada !== false
+      document.getElementById("cliLiberaBibliotecaExtras").checked = c.libera_biblioteca_extras !== false
+      document.getElementById("cliLiberaAulasExtras").checked = c.libera_aulas_extras !== false
+      document.getElementById("cliLiberaGrupoInteracao").checked = c.libera_grupo_interacao !== false
+      document.getElementById("cliLiberaGrupoAvisos").checked = c.libera_grupo_avisos !== false
+      document.getElementById("cliModuloPesoSemanal").checked = Boolean(c.modulo_peso_semanal)
+      document.getElementById("cliAtiva").checked = c.ativa !== false
+
+      document.getElementById("btnCancelarEdicaoClinica").classList.remove("hidden")
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+
+    window.limparFormClinica = () => {
+      document.getElementById("formClinicaTitulo").innerText = "🏥 Cadastrar Nova Clínica Parceira"
+      document.getElementById("cliEditId").value = ""
+      document.getElementById("cliNome").value = ""
+      document.getElementById("cliCodigo").value = ""
+      document.getElementById("cliVagas").value = 20
+      document.getElementById("cliDias").value = 30
+      document.getElementById("cliWhatsapp").value = ""
+      document.getElementById("cliLogo").value = ""
+      document.getElementById("btnCancelarEdicaoClinica").classList.add("hidden")
+    }
+
+    window.salvarClinica = async () => {
+      const editId = document.getElementById("cliEditId").value
+      const nome = document.getElementById("cliNome").value.trim()
+      const codigo = document.getElementById("cliCodigo").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "")
+      if (!nome || !codigo) {
+        alert("Preencha o nome e o código da clínica.")
+        return
+      }
+
+      const payload = {
+        nome,
+        codigo_parceiro: codigo,
+        vagas_totais: parseInt(document.getElementById("cliVagas").value || "20", 10),
+        dias_acesso: parseInt(document.getElementById("cliDias").value || "30", 10),
+        whatsapp_suporte: document.getElementById("cliWhatsapp").value.replace(/\D/g, "") || null,
+        logo_url: document.getElementById("cliLogo").value.trim() || null,
+        cor_primaria: document.getElementById("cliCor1").value,
+        cor_destaque: document.getElementById("cliCor2").value,
+        libera_dieta: document.getElementById("cliLiberaDieta").checked,
+        libera_treino: document.getElementById("cliLiberaTreino").checked,
+        libera_treino_casa: document.getElementById("cliLiberaTreinoCasa").checked,
+        libera_treino_academia: document.getElementById("cliLiberaTreinoAcademia").checked,
+        libera_rotina: document.getElementById("cliLiberaRotina").checked,
+        libera_extras: document.getElementById("cliLiberaExtras").checked,
+        libera_escada: document.getElementById("cliLiberaEscada").checked,
+        libera_biblioteca_extras: document.getElementById("cliLiberaBibliotecaExtras").checked,
+        libera_aulas_extras: document.getElementById("cliLiberaAulasExtras").checked,
+        libera_grupo_interacao: document.getElementById("cliLiberaGrupoInteracao").checked,
+        libera_grupo_avisos: document.getElementById("cliLiberaGrupoAvisos").checked,
+        modulo_peso_semanal: document.getElementById("cliModuloPesoSemanal").checked,
+        ativa: document.getElementById("cliAtiva").checked
+      }
+
+      const { error } = editId
+        ? await supabase.from("clinicas").update(payload).eq("id", editId)
+        : await supabase.from("clinicas").insert([payload])
+
+      if (error) {
+        alert("Erro ao salvar clínica: " + error.message)
+        return
+      }
+
+      alert("✅ Clínica salva com sucesso!")
+      limparFormClinica()
+      await carregarClinicas()
+    }
+
+    /* ==================== ALUNOS ==================== */
+    async function carregarAlunos() {
+      const { data } = await supabase.from("users").select("*").order("id", { ascending: false })
+      todosUsuarios = data || []
+      document.getElementById("statTotal").innerText = todosUsuarios.length
+      document.getElementById("statAtivos").innerText = todosUsuarios.filter(u => u.status !== "teste" && u.status !== "bloqueado").length
+      document.getElementById("statTestes").innerText = todosUsuarios.filter(u => u.status === "teste").length
+      renderizarAlunos()
+      renderizarClinicas()
+    }
+
+    window.renderizarAlunos = () => {
+      const termo = (document.getElementById("buscaAluno").value || "").toLowerCase().trim()
+      const filtroCli = document.getElementById("filtroClinicaAluno").value
+      const box = document.getElementById("listaAlunosContainer")
+
+      const filtrados = todosUsuarios.filter(u => {
+        const matchTexto = !termo ||
+          (u.name || "").toLowerCase().includes(termo) ||
+          String(u.phone || "").includes(termo)
+        if (!matchTexto) return false
+        if (filtroCli === "GERAL") return !u.origem_clinica
+        if (filtroCli !== "TODOS") return u.origem_clinica === filtroCli
+        return true
+      })
+
+      box.innerHTML = filtrados.slice(0, 80).map(u => {
+        const isTeste = u.status === "teste"
+        const expTxt = u.data_expiracao ? ` • Exp: ${new Date(u.data_expiracao).toLocaleDateString("pt-BR")}` : ""
+        return `
+          <div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <strong>${u.name}</strong> <span style="color:#64748b; font-size:12px;">(${u.phone})</span>
+                <div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;">
+                  <span class="badge ${isTeste ? "badge-warn" : "badge-ok"}">${isTeste ? "Teste" : "Ativo VIP"}</span>
+                  ${u.origem_clinica ? `<span class="badge badge-cli">🏥 ${u.origem_clinica}</span>` : ""}
+                  <span style="font-size:11px; color:#64748b;">${expTxt}</span>
+                </div>
+              </div>
+              <button class="btn btn-gray btn-sm" onclick="abrirModalAluno('${u.id}')">✏️ Editar</button>
+            </div>
+          </div>
+        `
+      }).join("") || `<p style="font-size:12px; color:#64748b;">Nenhum aluno encontrado.</p>`
+    }
+
+    window.criarAluno = async () => {
+      const name = document.getElementById("novoNome").value.trim()
+      const phone = document.getElementById("novoPhone").value.replace(/\D/g, "")
+      const status = document.getElementById("novoStatus").value
+      const origem_clinica = document.getElementById("novoOrigemClinica").value || null
+
+      if (!name || phone.length !== 4) {
+        alert("Digite o nome e os 4 últimos dígitos.")
+        return
+      }
+
+      const payload = { name, phone, status, origem_clinica }
+      if (status === "teste") {
+        const exp = new Date()
+        exp.setDate(exp.getDate() + 30)
+        payload.data_expiracao = exp.toISOString()
+      }
+
+      const { error } = await supabase.from("users").insert([payload])
       if (error) {
         alert("Erro ao cadastrar: " + error.message)
         return
       }
-      alert("✅ Clínica cadastrada com sucesso!")
-    } else {
-      const { error } = await supabase.from("clinicas").update(payload).eq("id", editId)
+
+      document.getElementById("novoNome").value = ""
+      document.getElementById("novoPhone").value = ""
+      alert("✅ Aluno cadastrado!")
+      await carregarAlunos()
+    }
+
+    window.abrirModalAluno = (id) => {
+      const u = todosUsuarios.find(x => String(x.id) === String(id))
+      if (!u) return
+      document.getElementById("editAlunoId").value = u.id
+      document.getElementById("editAlunoNome").value = u.name || ""
+      document.getElementById("editAlunoPhone").value = u.phone || ""
+      document.getElementById("editAlunoStatus").value = u.status || "ativo"
+      document.getElementById("editAlunoExpiracao").value = u.data_expiracao ? u.data_expiracao.split("T")[0] : ""
+      document.getElementById("editAlunoClinica").value = u.origem_clinica || ""
+      document.getElementById("modalEditarAluno").classList.remove("hidden")
+    }
+
+    window.fecharModalAluno = () => {
+      document.getElementById("modalEditarAluno").classList.add("hidden")
+    }
+
+    window.salvarEdicaoAluno = async () => {
+      const id = document.getElementById("editAlunoId").value
+      const name = document.getElementById("editAlunoNome").value.trim()
+      const phone = document.getElementById("editAlunoPhone").value.replace(/\D/g, "")
+      const status = document.getElementById("editAlunoStatus").value
+      const expVal = document.getElementById("editAlunoExpiracao").value
+      const origem_clinica = document.getElementById("editAlunoClinica").value || null
+
+      const payload = {
+        name,
+        phone,
+        status,
+        origem_clinica,
+        data_expiracao: expVal ? new Date(expVal + "T23:59:59").toISOString() : null
+      }
+
+      const { error } = await supabase.from("users").update(payload).eq("id", id)
       if (error) {
-        alert("Erro ao atualizar: " + error.message)
+        alert("Erro ao atualizar aluno: " + error.message)
         return
       }
-      alert("✅ Clínica atualizada com sucesso!")
+
+      fecharModalAluno()
+      alert("✅ Aluno atualizado!")
+      await carregarAlunos()
     }
 
-    showClinicas()
-  }
-
-  window.adicionarVagasClinica = async (id, dispAtual, totalAtual) => {
-    const qtd = parseInt(prompt("Quantas vagas deseja adicionar a este pacote?", "20"), 10)
-    if (!qtd || qtd <= 0) return
-    const { error } = await supabase
-      .from("clinicas")
-      .update({
-        creditos_disponiveis: dispAtual + qtd,
-        creditos_totais: totalAtual + qtd
-      })
-      .eq("id", id)
-    if (!error) {
-      alert(`✅ +${qtd} vagas adicionadas!`)
-      showClinicas()
-    }
-  }
-
-  window.alternarStatusClinica = async (id, novoStatus) => {
-    const { error } = await supabase.from("clinicas").update({ ativa: novoStatus }).eq("id", id)
-    if (!error) showClinicas()
-  }
-
-  window.excluirClinica = async (id) => {
-    if (!confirm("Remover esta clínica? (Os alunos já cadastrados continuam na lista de alunos)")) return
-    const { error } = await supabase.from("clinicas").delete().eq("id", id)
-    if (!error) showClinicas()
-  }
-
-  /* ---------------- ALUNOS ---------------- */
-  window.showUsers = async () => {
-    const [{ data, error }, { data: clinicas }] = await Promise.all([
-      supabase.from("users").select("*").order("created_at", { ascending: false }),
-      supabase.from("clinicas").select("codigo_parceiro, nome")
-    ])
-
-    if (error) {
-      alert("Erro ao carregar usuários")
-      return
-    }
-
-    const hoje = new Date()
-    const enriquecidos = data.map(u => {
-      let categoria = "ativo"
-      let badge = `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:12px;">💎 Plano Ativo</span>`
-
-      if (u.status === "teste") {
-        const exp = u.data_expiracao ? new Date(u.data_expiracao) : null
-        if (exp && hoje > exp) {
-          categoria = "expirado"
-          badge = `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:12px;">🔴 Teste Expirado</span>`
-        } else {
-          categoria = "teste"
-          const dias = exp ? Math.max(0, Math.ceil((exp - hoje) / 86400000)) : 30
-          badge = `<span style="background:#d97706; padding:2px 8px; border-radius:6px; font-size:12px;">🧪 Teste (${dias}d rest.)</span>`
-        }
-      }
-
-      const clinicaBadge = u.origem_clinica
-        ? `<span style="background:#1e3a5f; color:#39ff14; border:1px solid #3b82f6; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:bold;">🏥 ${u.origem_clinica}</span>`
-        : ""
-
-      return { ...u, categoria, badge, clinicaBadge }
-    })
-
-    const totalAtivos = enriquecidos.filter(u => u.categoria === "ativo").length
-    const totalTestes = enriquecidos.filter(u => u.categoria === "teste").length
-    const totalExpirados = enriquecidos.filter(u => u.categoria === "expirado").length
-    const totalClinicas = enriquecidos.filter(u => Boolean(u.origem_clinica)).length
-
-    const optionsClinicas = (clinicas || [])
-      .map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome} (${c.codigo_parceiro})</option>`)
-      .join("")
-
-    area.innerHTML = `
-      <h2>Adicionar novo (Plano Ativo)</h2>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-        <input id="newName" placeholder="Nome" style="padding:7px; flex:1; min-width:120px;" />
-        <input id="newPhone" placeholder="Senha (4 dígitos)" maxlength="4" style="padding:7px; width:120px;" />
-        <select id="newClinica" style="padding:7px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
-          <option value="">Tô Me Mexendo (Direto)</option>
-          ${optionsClinicas}
-        </select>
-        <button onclick="addUser()" style="padding:7px 14px; background:#22c55e; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Adicionar</button>
-      </div>
-
-      <div style="margin:14px 0; padding:10px; background:#132338; border-radius:8px; font-size:13px;">
-        🔗 <strong>Link de convite 30 dias grátis:</strong>
-        <code style="color:#4ade80;">${APP_BASE_URL}/?convite=vip30</code>
-      </div>
-
-      <h2>Alunos (${enriquecidos.length})</h2>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-        <button onclick="filtrarCategoria('todos')">Todos (${enriquecidos.length})</button>
-        <button onclick="filtrarCategoria('ativo')">💎 Ativos (${totalAtivos})</button>
-        <button onclick="filtrarCategoria('teste')">🧪 Teste (${totalTestes})</button>
-        <button onclick="filtrarCategoria('expirado')">🔴 Expirados (${totalExpirados})</button>
-        <button onclick="filtrarCategoria('clinicas')">🏥 Clínicas (${totalClinicas})</button>
-      </div>
-
-      <input id="searchUser" placeholder="Buscar nome, senha ou código da clínica..." style="padding:8px; width:100%; max-width:400px; margin-bottom:14px; box-sizing:border-box;" />
-      <div id="userList"></div>
-    `
-
-    let filtroCatAtual = "todos"
-    function atualizarLista() {
-      const term = (document.getElementById("searchUser").value || "").toLowerCase()
-      const filtered = enriquecidos.filter(u => {
-        const matchCat = filtroCatAtual === "todos"
-          ? true
-          : filtroCatAtual === "clinicas"
-            ? Boolean(u.origem_clinica)
-            : u.categoria === filtroCatAtual
-        const matchText =
-          u.name.toLowerCase().includes(term) ||
-          String(u.phone).includes(term) ||
-          (u.origem_clinica || "").toLowerCase().includes(term)
-        return matchCat && matchText
-      })
-      renderUsers(filtered, enriquecidos)
-    }
-
-    window.filtrarCategoria = (cat) => {
-      filtroCatAtual = cat
-      atualizarLista()
-    }
-    document.getElementById("searchUser").oninput = atualizarLista
-    atualizarLista()
-  }
-
-  function renderUsers(users, todos = users) {
-    const list = document.getElementById("userList")
-    const contagemChaves = {}
-    todos.forEach(t => {
-      const chave = `${t.name.toLowerCase().trim()}|${String(t.phone).trim()}`
-      contagemChaves[chave] = (contagemChaves[chave] || 0) + 1
-    })
-
-    list.innerHTML = users.map(user => {
-      const chave = `${user.name.toLowerCase().trim()}|${String(user.phone).trim()}`
-      const alertaDuplicado = contagemChaves[chave] > 1
-        ? `<span style="background:#eab308; color:#000; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:bold;">⚠️ Duplicado</span>`
-        : ""
-      const btnAtivar = user.categoria !== "ativo"
-        ? `<button onclick="ativarAluno('${user.id}')" style="background:#16a34a; color:white; border:none; padding:4px 9px; border-radius:6px; cursor:pointer;">✅ Ativar Plano</button>`
-        : ""
-
-      return `
-        <div style="margin-bottom:10px; padding:12px; background:#132338; border-radius:10px; display:flex; flex-direction:column; gap:8px;">
-          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-            <strong style="font-size:15px;">${user.name}</strong>
-            <span style="color:#94a3b8; font-size:13px;">(${user.phone})</span>
-            ${user.badge}
-            ${user.clinicaBadge}
-            ${alertaDuplicado}
+    /* ==================== LINKS DO APP ==================== */
+    async function carregarContents() {
+      const { data } = await supabase.from("content").select("*").order("type")
+      todosContents = data || []
+      const box = document.getElementById("listaContentContainer")
+      box.innerHTML = todosContents.map(item => `
+        <div class="item-row">
+          <label style="margin-top:0;">${item.type}</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="cnt_${item.id}" value="${item.link || ""}" />
+            <button class="btn btn-dark btn-sm" onclick="salvarLinkContent('${item.id}')">Salvar</button>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            ${btnAtivar}
-            <button onclick="deleteUser('${user.id}')" style="background:#334155; color:white; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">
-              ❌ Remover
-            </button>
-          </div>
-        </div>
-      `
-    }).join("")
-  }
-
-  window.ativarAluno = async (id) => {
-    const { data, error } = await supabase
-      .from("users")
-      .update({ status: "ativo", data_expiracao: null })
-      .eq("id", id)
-      .select()
-    if (error || !data?.length) {
-      alert("Erro ao ativar aluno.")
-      return
-    }
-    alert("✅ Plano ativado!")
-    showUsers()
-  }
-
-  window.addUser = async () => {
-    const name = document.getElementById("newName").value.trim()
-    const phone = document.getElementById("newPhone").value.trim()
-    const origem_clinica = document.getElementById("newClinica").value || null
-    if (!name || !phone) {
-      alert("Preencha nome e senha")
-      return
-    }
-    const { error } = await supabase
-      .from("users")
-      .insert([{ name, phone, status: "ativo", origem_clinica }])
-    if (!error) {
-      alert("Adicionado!")
-      showUsers()
-    } else {
-      alert("Erro ao adicionar")
-    }
-  }
-
-  window.deleteUser = async (id) => {
-    if (!confirm("Remover esse aluno?")) return
-    const { error } = await supabase.from("users").delete().eq("id", id)
-    if (!error) {
-      alert("Removido!")
-      showUsers()
-    }
-  }
-
-  /* ---------------- ACESSOS ---------------- */
-  window.showAccess = async () => {
-    area.innerHTML = `<h2>Acessos</h2><p>Carregando acessos...</p>`
-    const [usersRes, resumoRes, devicesRes] = await Promise.all([
-      supabase.from("users").select("id, name, phone, status, origem_clinica"),
-      supabase.rpc("resumo_acessos_alunos"),
-      supabase.from("user_devices").select("user_id, notifications_enabled, status")
-    ])
-
-    if (usersRes.error || resumoRes.error || devicesRes.error) {
-      alert("Erro ao carregar acessos")
-      return
-    }
-
-    const acessosMap = {}
-    ;(resumoRes.data || []).forEach(r => {
-      acessosMap[String(r.user_phone).trim()] = r
-    })
-    const devicesMap = {}
-    ;(devicesRes.data || []).forEach(d => {
-      devicesMap[String(d.user_id)] = d
-    })
-
-    const agora = new Date()
-    const lista = (usersRes.data || []).map(user => {
-      const device = devicesMap[String(user.id)]
-      const infoAcesso = acessosMap[String(user.phone).trim()]
-      const totalAcessos = infoAcesso ? Number(infoAcesso.total_acessos) : 0
-      const ultimo = infoAcesso ? infoAcesso.ultimo_acesso : null
-
-      let categoriaAcesso = "nunca"
-      let status = "⚫ Nunca entrou"
-      if (ultimo) {
-        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
-        if (dias <= 7) {
-          categoriaAcesso = "acesso_ativo"
-          status = "🟢 Acesso Recente (≤7d)"
-        } else if (dias <= 30) {
-          categoriaAcesso = "sumido"
-          status = "🟡 Sumido"
-        } else {
-          categoriaAcesso = "inativo"
-          status = "🔴 Inativo"
-        }
-      }
-
-      let notificacao = "⚪ Nunca configurou"
-      if (device) {
-        if (device.notifications_enabled === true || device.status === "active") notificacao = "🔔 Ativa"
-        else if (device.notifications_enabled === false) notificacao = "🔕 Desativada"
-      }
-
-      const planoTag = user.status === "teste" ? "🧪 Teste 30d" : "💎 Plano Ativo"
-      const cliTag = user.origem_clinica ? ` • 🏥 ${user.origem_clinica}` : ""
-      return {
-        nome: user.name,
-        senha: user.phone,
-        planoTag: planoTag + cliTag,
-        acessos: totalAcessos,
-        ultimo,
-        categoriaAcesso,
-        status,
-        notificacao
-      }
-    })
-
-    const totalAtivos = lista.filter(u => u.categoriaAcesso === "acesso_ativo").length
-    const totalSumidos = lista.filter(u => u.categoriaAcesso === "sumido").length
-    const totalInativos = lista.filter(u => u.categoriaAcesso === "inativo").length
-    const totalNunca = lista.filter(u => u.categoriaAcesso === "nunca").length
-
-    area.innerHTML = `
-      <h2>Acessos (${lista.length})</h2>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-        <button onclick="filtrarAcessos('todos')">Todos (${lista.length})</button>
-        <button onclick="filtrarAcessos('acesso_ativo')">🟢 Acesso Recente (${totalAtivos})</button>
-        <button onclick="filtrarAcessos('sumido')">🟡 Sumidos (${totalSumidos})</button>
-        <button onclick="filtrarAcessos('inativo')">🔴 Inativos (${totalInativos})</button>
-        <button onclick="filtrarAcessos('nunca')">⚫ Nunca entrou (${totalNunca})</button>
-      </div>
-      <input id="searchAccess" placeholder="Buscar nome, senha, plano ou clínica..." style="padding:8px; width:100%; max-width:400px; margin-bottom:16px;" />
-      <div id="accessList"></div>
-    `
-
-    let filtroAcessoAtual = "todos"
-    function atualizarAcessos() {
-      const termo = (document.getElementById("searchAccess").value || "").toLowerCase()
-      const div = document.getElementById("accessList")
-      const filtrados = lista.filter(u => {
-        const matchCat = filtroAcessoAtual === "todos" || u.categoriaAcesso === filtroAcessoAtual
-        const matchText =
-          u.nome.toLowerCase().includes(termo) ||
-          String(u.senha).includes(termo) ||
-          u.planoTag.toLowerCase().includes(termo) ||
-          u.status.toLowerCase().includes(termo)
-        return matchCat && matchText
-      })
-      div.innerHTML = filtrados.map(user => `
-        <div style="padding:12px; border-bottom:1px solid #333;">
-          <strong>${user.nome} (${user.senha})</strong> • <span>${user.planoTag}</span><br>
-          👀 ${user.acessos} acessos | 🕒 ${user.ultimo ? new Date(user.ultimo).toLocaleString() : "Nunca"}<br>
-          📌 ${user.status} | 🔔 ${user.notificacao}
         </div>
       `).join("")
     }
 
-    window.filtrarAcessos = (cat) => {
-      filtroAcessoAtual = cat
-      atualizarAcessos()
+    window.salvarLinkContent = async (id) => {
+      const link = document.getElementById(`cnt_${id}`).value.trim()
+      const { error } = await supabase.from("content").update({ link }).eq("id", id)
+      if (!error) alert("✅ Link atualizado!")
     }
-    document.getElementById("searchAccess").oninput = atualizarAcessos
-    atualizarAcessos()
-  }
-
-  /* ---------------- ESCADA DA CONSTÂNCIA ---------------- */
-  window.showEscada = async () => {
-    area.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <h2 style="margin:0;">🪜 Escada da Constância (Últimos 7 dias)</h2>
-        <button onclick="showEscada()" style="padding:6px 12px; cursor:pointer;">🔄 Atualizar</button>
-      </div>
-      <input id="searchEscada" placeholder="Buscar por nome, degrau ou status..." style="padding:8px; width:100%; margin-bottom:16px; box-sizing:border-box;" />
-      <div id="escadaAdminList">Carregando registros...</div>
-    `
-
-    const dataLimite = new Date()
-    dataLimite.setDate(dataLimite.getDate() - 7)
-    const offset = dataLimite.getTimezoneOffset() * 60000
-    const limiteISO = new Date(dataLimite - offset).toISOString().split("T")[0]
-
-    const [{ data: escadas, error: errEscada }, { data: usuarios, error: errUsers }] = await Promise.all([
-      supabase.from("escada_constancia").select("*").not("ultimo_checkin", "is", null).gte("ultimo_checkin", limiteISO).order("ultimo_checkin", { ascending: true }),
-      supabase.from("users").select("id, name, phone, status, data_expiracao")
-    ])
-
-    const listDiv = document.getElementById("escadaAdminList")
-    if (errEscada || errUsers) {
-      listDiv.innerHTML = "<p style='color:#f87171;'>Erro ao carregar dados da Escada.</p>"
-      return
-    }
-    if (!escadas || escadas.length === 0) {
-      listDiv.innerHTML = "<p>Nenhuma aluna marcou a Escada nos últimos 7 dias.</p>"
-      return
-    }
-
-    const hoje = new Date()
-    hoje.setHours(0, 0, 0, 0)
-    const agora = new Date()
-
-    const registrosFormatados = escadas.map((reg, idx) => {
-      const user = usuarios.find(u => String(u.id) === String(reg.user_id)) || { name: "Aluna removida", phone: "", status: "ativo" }
-      const [ano, mes, dia] = reg.ultimo_checkin.split("-")
-      const dataUltima = new Date(`${ano}-${mes}-${dia}T00:00:00`)
-      const diasSemMarcar = Math.floor((hoje - dataUltima) / 86400000)
-
-      let statusTexto = diasSemMarcar <= 0 ? "✅ Marcou hoje" : diasSemMarcar === 1 ? "🟡 Última: ontem" : `🚨 ${diasSemMarcar} dias sem marcar`
-      let statusCor = diasSemMarcar <= 0 ? "#16a34a" : diasSemMarcar === 1 ? "#ca8a04" : "#dc2626"
-
-      const isTeste = user.status === "teste"
-      let testeBadge = ""
-      if (isTeste) {
-        const exp = user.data_expiracao ? new Date(user.data_expiracao) : null
-        const expirou = exp && agora > exp
-        testeBadge = expirou
-          ? `<span style="background:#7f1d1d; color:#fecaca; font-size:11px; font-weight:bold; padding:2px 7px; border-radius:6px; margin-left:6px;">🧪 Teste (expirado)</span>`
-          : `<span style="background:#d97706; color:#fff; font-size:11px; font-weight:bold; padding:2px 7px; border-radius:6px; margin-left:6px;">🧪 Teste</span>`
-      }
-
-      return {
-        idx,
-        nome: user.name,
-        senha: user.phone,
-        testeBadge,
-        nivel: reg.nivel_atual,
-        diasValidos: reg.dias_validos_ciclo,
-        tSem1: reg.treinos_semana_1,
-        tSem2: reg.treinos_semana_2,
-        ultimaDataBR: `${dia}/${mes}/${ano}`,
-        diasSemMarcar,
-        statusTexto,
-        statusCor,
-        historico: Array.isArray(reg.historico_checkins) ? [...reg.historico_checkins].reverse() : []
-      }
-    }).filter(item => item.diasSemMarcar <= 7)
-
-    function renderEscadaList(lista) {
-      listDiv.innerHTML = lista.map(item => `
-        <div style="background:#132338; border-left:5px solid ${item.statusCor}; padding:14px; border-radius:10px; margin-bottom:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <div>
-              <strong style="font-size:16px;">${item.nome}</strong> <span style="color:#94a3b8; font-size:13px;">(${item.senha})</span>
-              ${item.testeBadge}
-              <span style="background:#ff1493; color:#fff; font-size:11px; font-weight:bold; padding:2px 8px; border-radius:999px; margin-left:6px;">Degrau ${item.nivel}/6</span>
-              <div style="font-size:13px; color:#cbd5e1; margin-top:6px;">
-                📅 Última: <strong>${item.ultimaDataBR}</strong> • 🎯 Ciclo: <strong>${item.diasValidos}/10</strong> • 💪 Treinos: S1 (${item.tSem1}) | S2 (${item.tSem2})
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="background:${item.statusCor}; color:#fff; padding:4px 9px; border-radius:6px; font-size:12px; font-weight:bold;">${item.statusTexto}</span>
-              <button onclick="const el = document.getElementById('hist-escada-${item.idx}'); el.style.display = el.style.display === 'none' ? 'block' : 'none';" style="padding:6px 10px; cursor:pointer; background:#1e3a5f; color:white; border:1px solid #3b82f6; border-radius:6px; font-size:12px;">
-                📋 Histórico (${item.historico.length})
-              </button>
-            </div>
-          </div>
-          <div id="hist-escada-${item.idx}" style="display:none; margin-top:10px; padding-top:8px; border-top:1px solid #263c5a;">
-            ${item.historico.slice(0, 14).map(h => {
-              const [ha, hm, hd] = h.data.split("-")
-              return `<div style="display:flex; justify-content:space-between; padding:6px 10px; background:#0b1623; border-radius:6px; font-size:12px; margin-top:4px;">
-                <span><strong>${hd}/${hm}/${ha}</strong> • ${h.refeicoes}/4 refeições ${h.treino ? "• 💪 Treinou" : ""}</span>
-                <span style="color:${h.valido ? "#4ade80" : "#94a3b8"}; font-weight:bold;">${h.valido ? "✅ Meta batida" : "Parcial"}</span>
-              </div>`
-            }).join("")}
-          </div>
-        </div>
-      `).join("") || "<p>Nenhum registro encontrado.</p>"
-    }
-
-    renderEscadaList(registrosFormatados)
-    document.getElementById("searchEscada").oninput = (e) => {
-      const termo = e.target.value.toLowerCase()
-      renderEscadaList(registrosFormatados.filter(i => i.nome.toLowerCase().includes(termo) || String(i.senha).includes(termo)))
-    }
-  }
-
-  /* ---------------- NOTIFICAÇÕES SININHO ---------------- */
-  let cacheAlunosNotif = []
-  let idsSelecionadosNotif = new Set()
-
-  function parseListaTelefones(texto = "") {
-    return texto.split(/[\n,;]+/).map(s => s.replace(/\D/g, "")).filter(s => s.length >= 4)
-  }
-
-  window.definirPrazoNotifDias = (dias) => {
-    const dt = new Date()
-    dt.setDate(dt.getDate() + dias)
-    const offset = dt.getTimezoneOffset() * 60000
-    const input = document.getElementById("admNotifFim")
-    if (input) input.value = new Date(dt - offset).toISOString().slice(0, 16)
-  }
-
-  window.alternarCampoDestinoNotif = () => {
-    const tipo = document.getElementById("admNotifTipoAcao")?.value
-    document.getElementById("admBoxDestinoLink").style.display = tipo === "link" ? "block" : "none"
-    document.getElementById("admBoxDestinoTela").style.display = tipo === "tela" ? "block" : "none"
-  }
-
-  function renderListaCheckboxesNotif(filtroTexto = "") {
-    const container = document.getElementById("admNotifCheckboxesLista")
-    const countEl = document.getElementById("admNotifSelCount")
-    if (!container) return
-    if (countEl) countEl.innerText = `${idsSelecionadosNotif.size} selecionado(s)`
-    const termo = filtroTexto.toLowerCase().trim()
-    const filtrados = cacheAlunosNotif.filter(a =>
-      !termo || a.name.toLowerCase().includes(termo) || String(a.phone).includes(termo) || (a.origem_clinica || "").toLowerCase().includes(termo)
-    )
-    container.innerHTML = filtrados.map(a => {
-      const idStr = String(a.id)
-      const marcado = idsSelecionadosNotif.has(idStr) ? "checked" : ""
-      return `
-        <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 8px; border-bottom:1px solid #1e293b; cursor:pointer; font-size:12.5px;">
-          <span>
-            <input type="checkbox" ${marcado} onchange="toggleAlunoNotif('${idStr}', this.checked)" style="accent-color:#ff1493;">
-            <strong>${a.name}</strong> <span style="color:#94a3b8;">(${a.phone})</span>
-            ${a.origem_clinica ? `<span style="color:#39ff14; font-size:11px;">[🏥 ${a.origem_clinica}]</span>` : ""}
-          </span>
-          <span style="font-size:11px; color:#cbd5e1;">${a.planoIcon} ${a.statusAcessoLabel}</span>
-        </label>
-      `
-    }).join("") || `<p style="padding:10px; font-size:12px; color:#94a3b8;">Nenhum aluno encontrado.</p>`
-  }
-
-  window.toggleAlunoNotif = (idStr, checked) => {
-    if (checked) idsSelecionadosNotif.add(idStr)
-    else idsSelecionadosNotif.delete(idStr)
-    document.getElementById("admNotifSelCount").innerText = `${idsSelecionadosNotif.size} selecionado(s)`
-  }
-
-  window.aoMudarPublicoNotif = () => {
-    const pub = document.getElementById("admNotifPublico")?.value
-    const boxIncluir = document.getElementById("admBoxIncluir")
-    idsSelecionadosNotif.clear()
-    if (["acesso_ativo", "sumidos", "inativos", "nunca"].includes(pub)) {
-      cacheAlunosNotif.filter(a => a.categoriaAcesso === pub).forEach(a => idsSelecionadosNotif.add(String(a.id)))
-      boxIncluir.style.display = "block"
-      renderListaCheckboxesNotif()
-    } else if (pub === "especificos") {
-      boxIncluir.style.display = "block"
-      renderListaCheckboxesNotif()
-    } else {
-      boxIncluir.style.display = "none"
-    }
-  }
-
-  window.showNotificacoes = async () => {
-    idsSelecionadosNotif.clear()
-    area.innerHTML = `<h2>🔔 Notificações Sininho</h2><p style="color:#94a3b8;">Carregando...</p>`
-    const [usersRes, resumoRes] = await Promise.all([
-      supabase.from("users").select("id, name, phone, status, origem_clinica").order("name", { ascending: true }),
-      supabase.rpc("resumo_acessos_alunos")
-    ])
-    const acessosMap = {}
-    ;(resumoRes.data || []).forEach(r => { if (r.user_phone) acessosMap[String(r.user_phone).trim()] = r })
-    const agora = new Date()
-    cacheAlunosNotif = (usersRes.data || []).map(u => {
-      const info = acessosMap[String(u.phone || "").trim()]
-      const ultimo = info?.ultimo_acesso || null
-      let categoriaAcesso = "nunca", statusAcessoLabel = "⚫ Nunca"
-      if (ultimo) {
-        const dias = Math.floor((agora - new Date(ultimo)) / 86400000)
-        if (dias <= 7) { categoriaAcesso = "acesso_ativo"; statusAcessoLabel = "🟢 Recente" }
-        else if (dias <= 30) { categoriaAcesso = "sumidos"; statusAcessoLabel = "🟡 Sumido" }
-        else { categoriaAcesso = "inativos"; statusAcessoLabel = "🔴 Inativo" }
-      }
-      return { ...u, categoriaAcesso, statusAcessoLabel, planoIcon: u.status === "teste" ? "🧪" : "💎" }
-    })
-
-    area.innerHTML = `
-      <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
-        <h2 style="margin:0 0 12px 0; font-size:18px;">🔔 Nova Notificação no Sininho</h2>
-        <input id="admNotifTitulo" placeholder="Título" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
-        <input id="admNotifDesc" placeholder="Descrição curta" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
-          <select id="admNotifTipoAcao" onchange="alternarCampoDestinoNotif()" style="padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white;">
-            <option value="link">Link externo</option>
-            <option value="tela">Tela interna</option>
-          </select>
-          <input id="admNotifFim" type="datetime-local" style="padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white;">
-        </div>
-        <div id="admBoxDestinoLink" style="margin-bottom:10px;">
-          <input id="admNotifDestinoLink" placeholder="https://wa.me/..." style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; box-sizing:border-box;">
-        </div>
-        <div id="admBoxDestinoTela" style="display:none; margin-bottom:10px;">
-          <select id="admNotifDestinoTela" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white;">
-            <option value="rotinaSection">📅 Sua Rotina na Prática</option>
-            <option value="escadaSection">🪜 Escada da Constância</option>
-            <option value="dietaSection">🥗 Dieta</option>
-            <option value="treinoSection">💪 Treino</option>
-            <option value="desafioSection">🏆 Desafio</option>
-            <option value="extrasSection">✨ Extras</option>
-          </select>
-        </div>
-        <label style="display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:13px;">
-          <input id="admNotifSumirClicar" type="checkbox"> Desaparecer ao clicar
-        </label>
-        <select id="admNotifPublico" onchange="aoMudarPublicoNotif()" style="width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px;">
-          <option value="todos">Todos os usuários (${cacheAlunosNotif.length})</option>
-          <option value="ativos">💎 Somente Plano Ativo</option>
-          <option value="teste">🧪 Somente Teste Grátis</option>
-          <option value="acesso_ativo">🟢 Acesso Recente (≤7d)</option>
-          <option value="sumidos">🟡 Sumidos (8-30d)</option>
-          <option value="inativos">🔴 Inativos (+30d)</option>
-          <option value="nunca">⚫ Nunca entraram</option>
-          <option value="especificos">🎯 Selecionar específicos / clínica</option>
-        </select>
-        <div id="admBoxIncluir" style="display:none; margin-bottom:10px; background:#0b1623; border:1px solid #16a34a; border-radius:8px; padding:10px;">
-          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
-            <span style="color:#4ade80;">Selecione na lista:</span>
-            <span id="admNotifSelCount">0 selecionado(s)</span>
-          </div>
-          <input id="admNotifBuscaAluno" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final ou clínica..." style="width:100%; padding:7px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; margin-bottom:6px; box-sizing:border-box;">
-          <div id="admNotifCheckboxesLista" style="max-height:160px; overflow-y:auto;"></div>
-          <textarea id="admNotifIncluir" rows="2" placeholder="Ou cole finais separados por vírgula: 8749, 7812" style="width:100%; padding:8px; margin-top:6px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; box-sizing:border-box;"></textarea>
-        </div>
-        <textarea id="admNotifExcluir" rows="2" placeholder="Excluir finais (separados por vírgula)" style="width:100%; padding:8px; margin-bottom:10px; border-radius:8px; border:1px solid #dc2626; background:#0b1623; color:white; box-sizing:border-box;"></textarea>
-        <button onclick="salvarNotificacaoAdmin()" style="width:100%; background:#ff1493; color:white; border:none; border-radius:10px; padding:12px; font-weight:bold; cursor:pointer;">🚀 PUBLICAR NO SININHO</button>
-      </div>
-      <div id="admListaNotificacoes"></div>
-    `
-    window.renderListaCheckboxesNotif = renderListaCheckboxesNotif
-    definirPrazoNotifDias(3)
-    await carregarNotificacoesAdmin()
-  }
-
-  window.salvarNotificacaoAdmin = async () => {
-    const titulo = document.getElementById("admNotifTitulo").value.trim()
-    const descricao = document.getElementById("admNotifDesc").value.trim()
-    const tipo_acao = document.getElementById("admNotifTipoAcao").value
-    const destino = tipo_acao === "tela" ? document.getElementById("admNotifDestinoTela").value : document.getElementById("admNotifDestinoLink").value.trim()
-    const sumir_ao_clicar = document.getElementById("admNotifSumirClicar").checked
-    const publico = document.getElementById("admNotifPublico").value
-    const fimVal = document.getElementById("admNotifFim").value
-    const rawIncluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
-    const rawExcluir = parseListaTelefones(document.getElementById("admNotifExcluir").value)
-
-    if (!titulo || !descricao || !fimVal) {
-      alert("Preencha título, descrição e prazo.")
-      return
-    }
-
-    const { error } = await supabase.from("notificacoes_site").insert([{
-      titulo,
-      descricao,
-      tipo_acao,
-      destino,
-      sumir_ao_clicar,
-      publico,
-      usuarios_incluir: [...idsSelecionadosNotif],
-      usuarios_excluir: [],
-      telefones_incluir: rawIncluir,
-      telefones_excluir: rawExcluir,
-      data_inicio: new Date().toISOString(),
-      data_fim: new Date(fimVal).toISOString(),
-      destaque: true,
-      ativa: true
-    }])
-
-    if (error) {
-      alert("Erro: " + error.message)
-      return
-    }
-    alert("✅ Notificação publicada!")
-    showNotificacoes()
-  }
-
-  window.carregarNotificacoesAdmin = async () => {
-    const box = document.getElementById("admListaNotificacoes")
-    const { data } = await supabase.from("notificacoes_site").select("*").order("created_at", { ascending: false }).limit(20)
-    box.innerHTML = (data || []).map(n => `
-      <div style="background:#132338; border:1px solid #263c5a; border-radius:10px; padding:12px; margin-bottom:10px;">
-        <strong>${n.titulo}</strong> • <span style="font-size:11px; color:#4ade80;">${n.ativa ? "Ativa" : "Pausada"}</span>
-        <div style="font-size:12.5px; color:#cbd5e1; margin:4px 0;">${n.descricao}</div>
-        <button onclick="alternarStatusNotifAdmin('${n.id}', ${!n.ativa})" style="background:#1e3a5f; color:white; border:none; padding:4px 8px; border-radius:5px; font-size:11px; cursor:pointer;">${n.ativa ? "Pausar" : "Ativar"}</button>
-        <button onclick="excluirNotificacaoAdmin('${n.id}')" style="background:#7f1d1d; color:white; border:none; padding:4px 8px; border-radius:5px; font-size:11px; cursor:pointer;">Excluir</button>
-      </div>
-    `).join("")
-  }
-
-  window.alternarStatusNotifAdmin = async (id, st) => {
-    await supabase.from("notificacoes_site").update({ ativa: st }).eq("id", id)
-    carregarNotificacoesAdmin()
-  }
-
-  window.excluirNotificacaoAdmin = async (id) => {
-    if (!confirm("Excluir?")) return
-    await supabase.from("notificacoes_site").delete().eq("id", id)
-    carregarNotificacoesAdmin()
-  }
-
-  window.logout = () => {
-    sessionStorage.removeItem("admin")
-    location.reload()
-  }
-
-  if (sessionStorage.getItem("admin") === "true") enterAdmin()
-})
-</script>
+  </script>
 </body>
 </html>
