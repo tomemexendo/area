@@ -46,6 +46,28 @@ function injetarTemaDinamicoClinica(corPrimaria, corDestaque) {
       --cor-destaque: ${corDestaque};
     }
 
+    body.modo-clinica-wl #login h1 {
+      color: #0e1f33 !important;
+      font-size: 22px !important;
+      line-height: 1.25 !important;
+      margin-top: 12px !important;
+      margin-bottom: 6px !important;
+      padding: 0 12px !important;
+    }
+
+    body.modo-clinica-wl #login .card-login h2,
+    body.modo-clinica-wl #loginCardTitulo {
+      margin-bottom: 18px !important;
+      display: block !important;
+    }
+
+    body.modo-clinica-wl #login .card-login label {
+      margin-top: 8px !important;
+      margin-bottom: 6px !important;
+      display: block !important;
+    }
+
+    /* Botões principais e salvamentos */
     body.modo-clinica-wl #login .btn-login,
     body.modo-clinica-wl #telaBloqueio .btn-login,
     body.modo-clinica-wl .btn.blue,
@@ -53,30 +75,44 @@ function injetarTemaDinamicoClinica(corPrimaria, corDestaque) {
     body.modo-clinica-wl .btn.extras-green,
     body.modo-clinica-wl .btn-salvar-rotina,
     body.modo-clinica-wl .btn-salvar-escada,
-    body.modo-clinica-wl .peso-semanal-row button {
+    body.modo-clinica-wl .peso-semanal-row button,
+    body.modo-clinica-wl .btn-assistir-aula {
       background: ${corPrimaria} !important;
       background-image: none !important;
       border-color: ${corPrimaria} !important;
       color: #ffffff !important;
     }
 
-    body.modo-clinica-wl #login h1,
+    /* Cards principais da Home (Dieta, Treino, Extras, Rotina, Acesso Rápido) */
+    body.modo-clinica-wl .menu-card,
+    body.modo-clinica-wl .quick-card,
+    body.modo-clinica-wl .rotina-hero-btn {
+      background: linear-gradient(135deg, ${corPrimaria} 0%, #0e1f33 100%) !important;
+      border: 1.5px solid ${corDestaque} !important;
+      color: #ffffff !important;
+    }
+
+    body.modo-clinica-wl .menu-card h3,
+    body.modo-clinica-wl .menu-card p,
+    body.modo-clinica-wl .quick-card h4,
+    body.modo-clinica-wl .quick-card p,
+    body.modo-clinica-wl .rotina-hero-btn strong,
+    body.modo-clinica-wl .rotina-hero-btn small {
+      color: #ffffff !important;
+    }
+
     body.modo-clinica-wl .header h2,
     body.modo-clinica-wl .welcome-card h2 span,
-    body.modo-clinica-wl .rotina-hero-tag,
-    body.modo-clinica-wl .clinica-badge-login {
+    body.modo-clinica-wl .rotina-hero-tag {
       color: ${corDestaque} !important;
     }
 
-    body.modo-clinica-wl .clinica-badge-login,
-    body.modo-clinica-wl .rotina-hero-btn,
     body.modo-clinica-wl .card-peso-semanal,
     body.modo-clinica-wl .teste-status-bar,
     body.modo-clinica-wl #login .card-login input:focus {
       border-color: ${corPrimaria} !important;
     }
 
-    body.modo-clinica-wl .teste-status-bar button,
     body.modo-clinica-wl .dual-badge,
     body.modo-clinica-wl .bell-badge {
       background: ${corDestaque} !important;
@@ -89,6 +125,10 @@ function injetarTemaDinamicoClinica(corPrimaria, corDestaque) {
       background: ${corPrimaria} !important;
       border-color: ${corPrimaria} !important;
       color: #ffffff !important;
+    }
+
+    body.modo-clinica-wl .teste-status-bar button {
+      display: none !important;
     }
   `
 }
@@ -104,7 +144,6 @@ function aplicarIdentidadeVisualClinica(clinica) {
   if (!clinica) return
   clinicaAtivaConfig = clinica
 
-  // Aceita tanto os nomes novos quanto eventuais nomes antigos de colunas de cor
   const cor1 = clinica.cor_primaria || clinica.cor_principal || clinica.cor1 || "#ff1493"
   const cor2 = clinica.cor_destaque || clinica.cor_secundaria || clinica.cor2 || "#39ff14"
 
@@ -124,8 +163,8 @@ function aplicarIdentidadeVisualClinica(clinica) {
   const modalInstTitulo = document.getElementById("modalInstalarTitulo")
 
   if (badgeLogin) {
-    badgeLogin.innerText = `🏥 PARCEIRO OFICIAL • ${clinica.nome.toUpperCase()}`
-    badgeLogin.classList.remove("hidden")
+    badgeLogin.classList.add("hidden")
+    badgeLogin.style.display = "none"
   }
   if (tituloLogin) tituloLogin.innerText = clinica.nome
   if (subLogin) subLogin.innerText = "Seu programa personalizado de alimentação, treino e acompanhamento 💪"
@@ -155,26 +194,45 @@ function aplicarPermissoesModulosClinica(clinica) {
       })
     })
   }
+
   if (clinica.libera_dieta === false) {
     esconder(["#menu_dieta"])
   }
+  if (clinica.libera_treino === false) {
+    esconder(["#menu_treino"])
+  }
   if (clinica.libera_treino_casa === false) {
-    esconder(["#cardTreinoCasaWrapper", "#btnPlayerTreinoCompleto"])
+    esconder(["#cardTreinoCasaWrapper", "#home_workout", "#quick_workouts", "#btnPlayerTreinoCompleto", "#btnPlayerTreino5Min"])
   }
   if (clinica.libera_treino_academia === false) {
-    esconder(["#cardTreinoAcademiaWrapper", "#tabRotinaAcademia", "#painelRotinaAcademia"])
+    esconder(["#cardTreinoAcademiaWrapper", "#gym_workout", "#tabRotinaAcademia", "#painelRotinaAcademia"])
   }
   if (clinica.libera_treino_casa === false && clinica.libera_treino_academia === false) {
     esconder(["#menu_treino"])
   }
+  if (clinica.libera_rotina === false) {
+    esconder(["#btn_abrir_rotina"])
+  }
+  if (clinica.libera_extras === false) {
+    esconder(["#menu_extras"])
+  }
+  if (clinica.libera_escada === false) {
+    esconder(["#cardEscadaExtrasWrapper", "#btn_abrir_escada", "#rotinaEscadaCard"])
+  }
+  if (clinica.libera_biblioteca_extras === false) {
+    esconder(["#btn_biblioteca_extras"])
+  }
   if (clinica.libera_aulas_extras === false) {
-    esconder(["#cardAulasExtrasWrapper"])
+    esconder(["#cardAulasExtrasWrapper", "#extra_classes"])
+  }
+  if (clinica.libera_grupo_interacao === false) {
+    esconder(["#incentive_group", "#incentive_group2"])
+  }
+  if (clinica.libera_grupo_avisos === false) {
+    esconder(["#notice_group"])
   }
   if (clinica.libera_desafio === false) {
     esconder(["#menu_desafio"])
-  }
-  if (clinica.libera_escada === false) {
-    esconder(["#cardEscadaExtrasWrapper", "#rotinaEscadaCard"])
   }
 
   const cardPeso = document.getElementById("moduloPesoSemanalCard")
@@ -212,7 +270,7 @@ async function carregarHistoricoPesoSemanalHome() {
   const { data } = await supabase
     .from("peso_semanal")
     .select("*")
-    .eq("user_id", currentUser.id)
+    .eq("user_id", String(currentUser.id))
     .order("data_registro", { ascending: false })
     .limit(6)
 
@@ -222,7 +280,7 @@ async function carregarHistoricoPesoSemanalHome() {
   }
 
   listaEl.innerHTML = data.map((item, idx) => {
-    const [a, m, d] = item.data_registro.split("-")
+    const [a, m, d] = (item.data_registro || "").split("-")
     const anterior = data[idx + 1]
     let diffTag = ""
     if (anterior) {
@@ -256,9 +314,10 @@ async function salvarPesoSemanalHome() {
     btn.innerText = "..."
   }
   const { error } = await supabase.from("peso_semanal").insert([{
-    user_id: currentUser.id,
+    user_id: String(currentUser.id),
     origem_clinica: currentUser.origem_clinica || clinicaAtivaConfig?.codigo_parceiro || null,
-    peso_kg: peso
+    peso_kg: peso,
+    data_registro: getDataHojeISO()
   }])
   if (btn) {
     btn.disabled = false
@@ -285,7 +344,6 @@ window.abrirWhatsappComercial = abrirWhatsappComercial
 
 /* ---------------- VERIFICAÇÃO DE CONVITE E CLÍNICA AO ABRIR ---------------- */
 async function inicializarTelaInicial() {
-  // Limpa qualquer resquício antigo de cache de clínica no navegador
   localStorage.removeItem("tmm_clinica_codigo")
 
   const params = new URLSearchParams(window.location.search)
@@ -427,7 +485,6 @@ async function login() {
         mostrarTelaBloqueio()
         return
       }
-      // Só vincula à clínica se a URL atual tiver ?clinica=CODIGO e o usuário ainda não tiver clínica vinculada
       if (clinicaAtivaConfig && !user.origem_clinica) {
         await supabase
           .from("users")
@@ -440,7 +497,6 @@ async function login() {
       return
     }
 
-    // Se NÃO existe cadastro, mas abriu pelo link ?clinica=CODIGO -> cria automaticamente vinculado à clínica
     if (clinicaAtivaConfig) {
       const { data: resgate, error: errRpc } = await supabase.rpc("resgatar_vaga_clinica", {
         p_codigo: clinicaAtivaConfig.codigo_parceiro
@@ -486,7 +542,6 @@ async function entrarNoApp(user) {
   currentUser = user
   localStorage.setItem("user", JSON.stringify(user))
 
-  // Vínculo exclusivo pelo registro do usuário no banco (users.origem_clinica)
   if (user.origem_clinica) {
     if (!clinicaAtivaConfig || clinicaAtivaConfig.codigo_parceiro !== user.origem_clinica) {
       await carregarClinicaPorCodigo(user.origem_clinica)
@@ -532,6 +587,7 @@ async function entrarNoApp(user) {
 function aplicarRegrasDePlano(user) {
   const isTeste = user.status === "teste"
   const bannerTeste = document.getElementById("bannerTesteStatus")
+  const btnVipTopo = bannerTeste?.querySelector("button")
   const avisoTreino = document.getElementById("avisoTreinoTeste")
   const badgeCadeado = document.getElementById("badgeCadeadoAulas")
   const cardAulasWrapper = document.getElementById("cardAulasExtrasWrapper")
@@ -540,6 +596,9 @@ function aplicarRegrasDePlano(user) {
 
   if (isTeste) {
     bannerTeste?.classList.remove("hidden")
+    if (btnVipTopo) {
+      btnVipTopo.style.display = clinicaAtivaConfig ? "none" : ""
+    }
     avisoTreino?.classList.remove("hidden")
     badgeCadeado?.classList.remove("hidden")
     cardAulasWrapper?.classList.add("vip-locked-card")
@@ -651,7 +710,7 @@ async function atualizarCentralNotificacoes(user) {
       }
     })
   })
-  if (user.status === "teste" && user.data_expiracao) {
+  if (user.status === "teste" && user.data_expiracao && !clinicaAtivaConfig) {
     const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
     if (diasRestantes <= 5) {
       lista.push({
@@ -704,6 +763,12 @@ async function atualizarCentralNotificacoes(user) {
     }
   ]
   passosOnboarding.forEach(p => {
+    if (clinicaAtivaConfig) {
+      if (p.id === "passo_grupo" && clinicaAtivaConfig.libera_grupo_interacao === false) return
+      if (p.id === "passo_treino" && clinicaAtivaConfig.libera_treino === false) return
+      if (p.id === "passo_dieta" && clinicaAtivaConfig.libera_dieta === false) return
+      if (p.id === "passo_escada" && clinicaAtivaConfig.libera_escada === false) return
+    }
     lista.push({
       ...p,
       concluida: concluidas.includes(p.id)
