@@ -32,7 +32,7 @@ function formatarDataBR(iso) {
 
 function isUsuarioTeste(user = currentUser) {
   if (!user) return false
-  if (user.origem_clinica || clinicaAtivaConfig) return false
+  if (user.origem_clinica) return false
   return user.status === "teste"
 }
 
@@ -55,6 +55,39 @@ function getCorContrasteTexto(hex) {
 /* =========================================================
    WHITE-LABEL CLÍNICAS PARCEIRAS (CORES + LOGO + TEXTOS)
 ========================================================= */
+function limparVisualClinica() {
+  clinicaAtivaConfig = null
+  try {
+    localStorage.removeItem(CLINICA_VISUAL_CACHE_KEY)
+  } catch {}
+
+  const styleTag = document.getElementById("clinicaDynamicTheme")
+  if (styleTag) styleTag.remove()
+
+  ;["loginLogoImg", "headerLogoImg", "bloqueioLogoImg"].forEach(id => {
+    const img = document.getElementById(id)
+    if (img) img.src = "logo.png"
+  })
+
+  const loginTitulo = document.getElementById("loginTituloPrincipal")
+  if (loginTitulo) loginTitulo.innerText = "Tô Me Mexendo"
+
+  const headerTitulo = document.getElementById("headerAppTitulo")
+  if (headerTitulo) headerTitulo.innerText = "Tô Me Mexendo"
+
+  const floatNome = document.getElementById("installFloatNomeApp")
+  if (floatNome) floatNome.innerText = "Tô Me Mexendo"
+
+  const modalInstTitulo = document.getElementById("modalInstalarTitulo")
+  if (modalInstTitulo) modalInstTitulo.innerText = "📲 Instale o App Tô Me Mexendo"
+
+  document.getElementById("clinicaLoginBadge")?.classList.add("hidden")
+  document.getElementById("clinicaLoginHelper")?.classList.add("hidden")
+
+  const rodape = document.getElementById("loginRodapeTexto")
+  if (rodape) rodape.innerText = "Siga @tomemexendo"
+}
+
 function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   const p = corPrimaria || "#ff1493"
   const d = corDestaque || "#39ff14"
@@ -393,6 +426,7 @@ window.login = async () => {
 
   let user = existentes?.[0] || null
 
+  // 1. Se NÃO existe e entrou pelo link de uma clínica -> cria novo paciente vinculado à clínica
   if (!user && clinicaAtual) {
     if (clinicaAtual.modelo_plano === "lote" && (clinicaAtual.creditos_disponiveis || 0) <= 0) {
       alert(`As vagas disponíveis da ${clinicaAtual.nome} esgotaram. Fale com a recepção da clínica.`)
@@ -436,7 +470,9 @@ window.login = async () => {
     return
   }
 
-  if (clinicaAtual && (user.status === "teste" || !user.origem_clinica)) {
+  // 2. Se o usuário JÁ existe e estava apenas no "teste", converte para paciente da clínica.
+  //    Se ele já é "ativo" (plano completo próprio ou de outra clínica), NÃO mexe no cadastro dele!
+  if (clinicaAtual && user.status === "teste") {
     const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
     const dtExp = new Date()
     dtExp.setDate(dtExp.getDate() + diasAcesso)
@@ -456,9 +492,14 @@ window.login = async () => {
     if (convertido) user = convertido
   }
 
-  if (!clinicaAtivaConfig && user.origem_clinica) {
+  // 3. Ajusta o visual de acordo com o cadastro REAL do usuário:
+  //    - Se ele é aluno direto (sem origem_clinica), limpa o visual da clínica e mostra o app completo
+  //    - Se ele tem origem_clinica, aplica o visual da clínica dele
+  if (user.origem_clinica) {
     const cliDoCadastro = await buscarClinicaPorCodigo(user.origem_clinica)
     if (cliDoCadastro) aplicarVisualClinica(cliDoCadastro)
+  } else {
+    limparVisualClinica()
   }
 
   currentUser = user
@@ -476,7 +517,7 @@ async function iniciarSessaoApp(user) {
     document.getElementById("app")?.classList.add("hidden")
     document.getElementById("telaBloqueio")?.classList.remove("hidden")
 
-    if (clinicaAtivaConfig) {
+    if (clinicaAtivaConfig && user.origem_clinica) {
       const tit = document.getElementById("bloqueioTitulo")
       if (tit) tit.innerText = `Seu acesso pela ${clinicaAtivaConfig.nome} encerrou 🔒`
     }
@@ -520,7 +561,7 @@ async function iniciarSessaoApp(user) {
     cadAulas?.classList.add("hidden")
   }
 
-  if (clinicaAtivaConfig) {
+  if (clinicaAtivaConfig && user.origem_clinica) {
     aplicarPermissoesModulosClinica(clinicaAtivaConfig)
   }
 
@@ -532,6 +573,7 @@ async function iniciarSessaoApp(user) {
 
 window.logout = () => {
   localStorage.removeItem("user")
+  localStorage.removeItem(CLINICA_VISUAL_CACHE_KEY)
   currentUser = null
   location.reload()
 }
@@ -546,7 +588,7 @@ function abrirLinkWhatsApp(numero, mensagem) {
 }
 
 window.abrirWhatsappComercial = () => {
-  if (clinicaAtivaConfig?.whatsapp_suporte) {
+  if (clinicaAtivaConfig?.whatsapp_suporte && currentUser?.origem_clinica) {
     const msg = clinicaAtivaConfig.whatsapp_mensagem ||
       `Oi! Sou paciente da ${clinicaAtivaConfig.nome} e gostaria de renovar/continuar com o app.`
     abrirLinkWhatsApp(clinicaAtivaConfig.whatsapp_suporte, msg)
@@ -559,7 +601,7 @@ window.abrirWhatsappComercial = () => {
 }
 
 function abrirSuporteContextual(tema) {
-  if (clinicaAtivaConfig?.whatsapp_suporte) {
+  if (clinicaAtivaConfig?.whatsapp_suporte && currentUser?.origem_clinica) {
     const msg = clinicaAtivaConfig.whatsapp_mensagem ||
       `Oi! Sou ${currentUser?.name || "paciente"} (${clinicaAtivaConfig.nome}) e preciso de ajuda com: ${tema}`
     abrirLinkWhatsApp(clinicaAtivaConfig.whatsapp_suporte, msg)
@@ -641,7 +683,7 @@ function abrirConteudoPorChave(chave) {
    NOTIFICAÇÕES (PASSO A PASSO INICIAL + SININHO DO BANCO)
 ========================================================= */
 function obterPassosIniciaisClinicaOuApp() {
-  const cli = clinicaAtivaConfig
+  const cli = currentUser?.origem_clinica ? clinicaAtivaConfig : null
   const passos = [
     {
       id: "passo_rotina",
@@ -742,8 +784,11 @@ async function atualizarCentralNotificacoes() {
   const listaEl = document.getElementById("listaNotificacoesInternas")
   if (!listaEl) return
 
+  const corPrim = (currentUser?.origem_clinica && clinicaAtivaConfig?.cor_primaria) || "#ff1493"
+  const corDest = (currentUser?.origem_clinica && clinicaAtivaConfig?.cor_destaque) || "#39ff14"
+
   const htmlAvisos = avisosBanco.map(n => `
-    <div class="notif-item-card" onclick="executarAcaoNotificacao('${n.id}', '${n.tipo_acao}', '${(n.destino || "").replace(/'/g, "")}', ${Boolean(n.sumir_ao_clicar)})" style="padding:12px; background:#0f172a; border:1px solid ${clinicaAtivaConfig?.cor_primaria || "#ff1493"}; border-radius:10px; margin-bottom:8px; cursor:pointer;">
+    <div class="notif-item-card" onclick="executarAcaoNotificacao('${n.id}', '${n.tipo_acao}', '${(n.destino || "").replace(/'/g, "")}', ${Boolean(n.sumir_ao_clicar)})" style="padding:12px; background:#0f172a; border:1px solid ${corPrim}; border-radius:10px; margin-bottom:8px; cursor:pointer;">
       <strong style="display:block; font-size:14px; color:#fff;">${n.titulo}</strong>
       <small style="color:#cbd5e1; font-size:12px;">${n.descricao}</small>
     </div>
@@ -764,7 +809,7 @@ async function atualizarCentralNotificacoes() {
 
   listaEl.innerHTML = `
     ${htmlAvisos}
-    <div style="font-size:11.5px; font-weight:bold; color:${clinicaAtivaConfig?.cor_destaque || "#39ff14"}; margin:10px 0 6px; text-transform:uppercase;">
+    <div style="font-size:11.5px; font-weight:bold; color:${corDest}; margin:10px 0 6px; text-transform:uppercase;">
       📋 Seu Passo a Passo Inicial
     </div>
     ${htmlPassos}
@@ -885,8 +930,9 @@ function renderizarEscadaUI() {
 
   const mapaBox = document.getElementById("escadaMapaNiveis")
   if (mapaBox) {
+    const corDest = (currentUser?.origem_clinica && clinicaAtivaConfig?.cor_destaque) || "#39ff14"
     mapaBox.innerHTML = DEGRAUS_ESCADA.map(d => `
-      <div style="padding:8px 10px; border-radius:8px; margin-bottom:6px; background:${d.nivel === nivel ? "rgba(57,255,20,0.12)" : "#0f172a"}; border:1px solid ${d.nivel === nivel ? (clinicaAtivaConfig?.cor_destaque || "#39ff14") : "#1e293b"}; font-size:12.5px;">
+      <div style="padding:8px 10px; border-radius:8px; margin-bottom:6px; background:${d.nivel === nivel ? "rgba(57,255,20,0.12)" : "#0f172a"}; border:1px solid ${d.nivel === nivel ? corDest : "#1e293b"}; font-size:12.5px;">
         <strong>Degrau ${d.nivel}:</strong> ${d.meta} ${d.nivel === nivel ? "👈 (Você está aqui)" : d.nivel < nivel ? "✅" : ""}
       </div>
     `).join("")
@@ -1031,7 +1077,7 @@ function atualizarResumoRotina() {
   if (sugTreino) sugTreino.innerText = `Sugestão de horário: ${horarioTreino}`
 
   const c = rotinaState.checksHoje || {}
-  const corDest = clinicaAtivaConfig?.cor_destaque || "#39ff14"
+  const corDest = (currentUser?.origem_clinica && clinicaAtivaConfig?.cor_destaque) || "#39ff14"
   const refs = [
     { key: "cafe", nome: "☕ Café da manhã", hora: somarHoras(hora, 0.5), opcoes: "breakfast" },
     { key: "almoco", nome: "🍛 Almoço", hora: somarHoras(hora, 6), opcoes: "lunch" },
@@ -1174,9 +1220,11 @@ window.addEventListener("DOMContentLoaded", async () => {
         .maybeSingle()
 
       if (userAtualizado) {
-        if (!clinicaAtivaConfig && userAtualizado.origem_clinica) {
+        if (userAtualizado.origem_clinica) {
           const cliUser = await buscarClinicaPorCodigo(userAtualizado.origem_clinica)
           if (cliUser) aplicarVisualClinica(cliUser)
+        } else {
+          limparVisualClinica()
         }
         currentUser = userAtualizado
         localStorage.setItem("user", JSON.stringify(userAtualizado))
