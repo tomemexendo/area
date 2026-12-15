@@ -1,3 +1,91 @@
+/* === VARIÁVEIS WHITE-LABEL (PADRÃO TÔ ME MEXENDO) === */
+:root {
+  --cor-primaria: #ff1493;
+  --cor-destaque: #39ff14;
+}
+
+/* Botões e destaques dinâmicos por clínica */
+.btn-primario-wl,
+#btn-entrar,
+.btn-salvar-peso {
+  background: var(--cor-primaria) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+.destaque-wl {
+  color: var(--cor-destaque) !important;
+}
+
+.borda-wl {
+  border-color: var(--cor-primaria) !important;
+}
+
+/* Badge da clínica na tela de login/home */
+.clinica-header-badge {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--cor-primaria);
+  color: var(--cor-destaque);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+/* Card Acompanhamento Semanal de Peso */
+.card-peso-semanal {
+  background: linear-gradient(145deg, #101f33, #0b1623);
+  border: 1px solid var(--cor-primaria);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 14px 0;
+  color: #fff;
+}
+
+.card-peso-semanal h3 {
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  color: var(--cor-destaque);
+}
+
+.peso-form-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.peso-form-row input {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #08111c;
+  color: #fff;
+  font-size: 15px;
+}
+
+.peso-historico-lista {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.peso-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+
 ```css
 /* =========================================================
    TÔ ME MEXENDO
