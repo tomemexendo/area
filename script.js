@@ -117,7 +117,7 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   }
 
   styleTag.textContent = `
-    /* Botões principais e categorias da Home (preservando fundo claro dos cards internos) */
+    /* 1. Botões principais, categorias da Home e Banner Rotina Personalizada */
     .btn-login,
     .btn.green,
     .extras-green,
@@ -127,19 +127,63 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
     .btn-salvar-rotina,
     .btn-salvar-escada,
     .btn-video-escada,
-    #btnSalvarPesoSemanalHome {
+    #btnSalvarPesoSemanalHome,
+    .rotina-hero-btn {
       background: ${p} !important;
       background-color: ${p} !important;
       color: ${textoSobreP} !important;
-      border-color: ${d} !important;
+      border: 2px solid ${d} !important;
     }
 
     .home-category .category-title,
-    .home-category .category-description {
+    .home-category .category-description,
+    .rotina-hero-btn strong,
+    .rotina-hero-btn span,
+    .rotina-hero-btn small,
+    .rotina-hero-btn div {
       color: ${textoSobreP} !important;
     }
 
-    /* Botões Voltar e abas ativas */
+    .rotina-hero-tag {
+      background: ${d} !important;
+      color: ${textoSobreD} !important;
+    }
+
+    /* 2. Cards Passo a Passo, Ativar Incentivo, Diário e Preciso de Ajuda na paleta da clínica */
+    .dual-card.pink-card,
+    #home_diario {
+      background: linear-gradient(135deg, ${p} 0%, rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.85) 100%) !important;
+      color: ${textoSobreP} !important;
+      border: 1.5px solid ${d} !important;
+    }
+
+    .dual-card.pink-card strong,
+    .dual-card.pink-card small,
+    .dual-card.pink-card span,
+    #home_diario strong,
+    #home_diario small,
+    #home_diario span {
+      color: ${textoSobreP} !important;
+    }
+
+    .dual-card.orange-card,
+    #home_whatsapp {
+      background: ${d} !important;
+      background-color: ${d} !important;
+      color: ${textoSobreD} !important;
+      border: 1.5px solid ${p} !important;
+    }
+
+    .dual-card.orange-card strong,
+    .dual-card.orange-card small,
+    .dual-card.orange-card span,
+    #home_whatsapp strong,
+    #home_whatsapp small,
+    #home_whatsapp span {
+      color: ${textoSobreD} !important;
+    }
+
+    /* 3. Botões Voltar e abas ativas */
     .btn.blue,
     .rotina-sub-tab.active,
     .acad-tab-btn.active,
@@ -151,16 +195,12 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       border-color: ${d} !important;
     }
 
-    /* Destaques e badges */
-    .rotina-hero-btn {
-      border: 2px solid ${p} !important;
-    }
-    .rotina-hero-tag,
+    /* 4. Botões flutuantes e badges */
     .install-float-btn,
     .suporte-rotina-float {
       background: ${p} !important;
       color: ${textoSobreP} !important;
-      border-color: ${d} !important;
+      border: 1.5px solid ${d} !important;
     }
     .install-float-btn strong,
     .install-float-btn span,
@@ -186,10 +226,11 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${p} !important;
     }
 
+    /* 5. Badge Acesso Exclusivo no Login com alto contraste */
     .clinica-badge-login {
-      background: rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.12) !important;
-      border: 1.5px solid ${p} !important;
-      color: ${p} !important;
+      background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
+      border: 1.5px solid ${d} !important;
+      color: ${d} !important;
       padding: 8px 12px !important;
       border-radius: 10px !important;
       font-weight: 700 !important;
@@ -221,6 +262,12 @@ function aplicarVisualClinica(clinica) {
   const nomeCli = clinica.nome || "Tô Me Mexendo"
   const loginTitulo = document.getElementById("loginTituloPrincipal")
   if (loginTitulo) loginTitulo.innerText = nomeCli
+
+  // Corrige emojis que renderizam como caixa vazia em alguns aparelhos Android
+  const loginSub = document.querySelector("#login .subtitle, #login p")
+  if (loginSub && loginSub.innerText.includes("AJUSTADO PARA A SUA REALIDADE")) {
+    loginSub.innerText = "Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 💪✨"
+  }
 
   const headerTitulo = document.getElementById("headerAppTitulo")
   if (headerTitulo) headerTitulo.innerText = nomeCli
@@ -561,7 +608,6 @@ async function login() {
     String(u.phone).trim() === codigo
   )
 
-  // Se NÃO existe e entrou pelo link da clínica -> cadastra paciente vinculado à clínica
   if (!user && clinicaAtual) {
     if (clinicaAtual.modelo_plano === "lote" && (clinicaAtual.creditos_disponiveis || 0) <= 0) {
       alert(`As vagas disponíveis da ${clinicaAtual.nome} esgotaram. Fale com a recepção da clínica.`)
@@ -605,8 +651,6 @@ async function login() {
     return
   }
 
-  // Se estava em teste e entrou pelo link de uma clínica, converte para paciente da clínica.
-  // Se já é aluno ativo direto (sem origem_clinica), mantém o cadastro intacto!
   if (clinicaAtual && user.status === "teste") {
     const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
     const expiraEm = new Date()
@@ -1435,7 +1479,6 @@ function inicializarRotinaNaPratica(user) {
     }
   }
 
-  // Se a clínica desativou treino em casa ou academia, ajusta a aba padrão na Rotina
   if (clinicaAtivaConfig && user.origem_clinica) {
     if (clinicaAtivaConfig.libera_treino_casa === false && clinicaAtivaConfig.libera_treino_academia !== false) {
       selecionarLocalTreinoRotina("academia")
