@@ -47,6 +47,25 @@ function hexParaRgb(hex) {
   }
 }
 
+function gerarDegradeInteligente(hex) {
+  const { r, g, b } = hexParaRgb(hex)
+  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+
+  // Se for cor muito escura (ex: preto), ilumina suavemente o segundo ponto do degradê para dar profundidade
+  if (luminancia < 0.2) {
+    const r2 = Math.min(255, r + 42)
+    const g2 = Math.min(255, g + 46)
+    const b2 = Math.min(255, b + 58)
+    return `linear-gradient(135deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r}, ${g}, ${b}) 100%)`
+  }
+
+  // Se for cor vibrante ou clara, cria um degradê rico escurecendo sutilmente a base
+  const r2 = Math.max(0, Math.round(r * 0.76))
+  const g2 = Math.max(0, Math.round(g * 0.76))
+  const b2 = Math.max(0, Math.round(b * 0.76))
+  return `linear-gradient(135deg, rgb(${r}, ${g}, ${b}) 0%, rgb(${r2}, ${g2}, ${b2}) 100%)`
+}
+
 /* ---------------- ESTADO ---------------- */
 
 let contentData = {}
@@ -103,6 +122,8 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   const textoSobreD = getCorContrasteTexto(d)
   const rgbP = hexParaRgb(p)
   const rgbD = hexParaRgb(d)
+  const gradP = gerarDegradeInteligente(p)
+  const gradD = gerarDegradeInteligente(d)
 
   document.documentElement.style.setProperty("--pink", p)
   document.documentElement.style.setProperty("--green", d)
@@ -117,7 +138,7 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   }
 
   styleTag.textContent = `
-    /* 1. Botões principais, categorias da Home e Banner Rotina Personalizada */
+    /* 1. Botões principais e botões internos */
     .btn-login,
     .btn.green,
     .extras-green,
@@ -127,53 +148,85 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
     .btn-salvar-rotina,
     .btn-salvar-escada,
     .btn-video-escada,
-    #btnSalvarPesoSemanalHome,
-    .rotina-hero-btn {
-      background: ${p} !important;
-      background-color: ${p} !important;
+    #btnSalvarPesoSemanalHome {
+      background: ${gradP} !important;
+      color: ${textoSobreP} !important;
+      border: 1.5px solid ${d} !important;
+      box-shadow: 0 4px 14px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.28) !important;
+    }
+
+    /* 2. Cards da Home (Dieta, Treino, Desafio, Extras) com degradê moderno */
+    .home-category {
+      background: ${gradP} !important;
       color: ${textoSobreP} !important;
       border: 2px solid ${d} !important;
+      box-shadow: 0 8px 20px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     }
 
     .home-category .category-title,
-    .home-category .category-description,
-    .rotina-hero-btn strong,
-    .rotina-hero-btn span,
-    .rotina-hero-btn small,
-    .rotina-hero-btn div {
+    .home-category .category-description {
       color: ${textoSobreP} !important;
     }
 
-    .rotina-hero-tag {
-      background: ${d} !important;
-      color: ${textoSobreD} !important;
+    /* 3. Banner Rotina Personalizada + Tag superior perfeitamente legível */
+    .rotina-hero-btn {
+      background: ${gradP} !important;
+      color: ${textoSobreP} !important;
+      border: 2px solid ${d} !important;
+      box-shadow: 0 8px 22px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     }
 
-    /* 2. Cards Passo a Passo, Ativar Incentivo, Diário e Preciso de Ajuda na paleta da clínica */
+    .rotina-hero-btn strong,
+    .rotina-hero-btn small,
+    .rotina-hero-btn > span {
+      color: ${textoSobreP} !important;
+    }
+
+    .rotina-hero-btn .rotina-hero-tag {
+      background: ${gradD} !important;
+      color: ${textoSobreD} !important;
+      font-weight: 800 !important;
+      padding: 3px 8px !important;
+      border-radius: 6px !important;
+      display: inline-block !important;
+      letter-spacing: 0.4px !important;
+    }
+
+    /* 4. Cards Passo a Passo e Preencher Meu Diário (Degradê Cor Principal) */
+    [onclick*="abrirModalNotificacoes"],
     .dual-card.pink-card,
     #home_diario {
-      background: linear-gradient(135deg, ${p} 0%, rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.85) 100%) !important;
+      background: ${gradP} !important;
       color: ${textoSobreP} !important;
       border: 1.5px solid ${d} !important;
+      box-shadow: 0 6px 18px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     }
 
+    [onclick*="abrirModalNotificacoes"] strong,
+    [onclick*="abrirModalNotificacoes"] small,
+    [onclick*="abrirModalNotificacoes"] span:not(.dual-badge),
     .dual-card.pink-card strong,
     .dual-card.pink-card small,
-    .dual-card.pink-card span,
+    .dual-card.pink-card span:not(.dual-badge),
     #home_diario strong,
     #home_diario small,
     #home_diario span {
       color: ${textoSobreP} !important;
     }
 
+    /* 5. Cards Ativar Incentivo e Preciso de Ajuda (Degradê Cor Destaque) */
+    #enablePush,
     .dual-card.orange-card,
     #home_whatsapp {
-      background: ${d} !important;
-      background-color: ${d} !important;
+      background: ${gradD} !important;
       color: ${textoSobreD} !important;
       border: 1.5px solid ${p} !important;
+      box-shadow: 0 6px 18px rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
     }
 
+    #enablePush strong,
+    #enablePush small,
+    #enablePush span,
     .dual-card.orange-card strong,
     .dual-card.orange-card small,
     .dual-card.orange-card span,
@@ -183,24 +236,24 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreD} !important;
     }
 
-    /* 3. Botões Voltar e abas ativas */
+    /* 6. Botões Voltar e abas ativas */
     .btn.blue,
     .rotina-sub-tab.active,
     .acad-tab-btn.active,
     .turno-btn.active,
     .install-tab.active {
-      background: ${d} !important;
-      background-color: ${d} !important;
+      background: ${gradD} !important;
       color: ${textoSobreD} !important;
       border-color: ${d} !important;
     }
 
-    /* 4. Botões flutuantes e badges */
+    /* 7. Botões flutuantes e badges */
     .install-float-btn,
     .suporte-rotina-float {
-      background: ${p} !important;
+      background: ${gradP} !important;
       color: ${textoSobreP} !important;
       border: 1.5px solid ${d} !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3) !important;
     }
     .install-float-btn strong,
     .install-float-btn span,
@@ -226,7 +279,7 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${p} !important;
     }
 
-    /* 5. Badge Acesso Exclusivo no Login com alto contraste */
+    /* 8. Badge Acesso Exclusivo no Login com alto contraste */
     .clinica-badge-login {
       background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
       border: 1.5px solid ${d} !important;
@@ -263,7 +316,6 @@ function aplicarVisualClinica(clinica) {
   const loginTitulo = document.getElementById("loginTituloPrincipal")
   if (loginTitulo) loginTitulo.innerText = nomeCli
 
-  // Corrige emojis que renderizam como caixa vazia em alguns aparelhos Android
   const loginSub = document.querySelector("#login .subtitle, #login p")
   if (loginSub && loginSub.innerText.includes("AJUSTADO PARA A SUA REALIDADE")) {
     loginSub.innerText = "Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 💪✨"
