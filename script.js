@@ -16,7 +16,7 @@ let rotinaState = null
 let playlistTipoAtual = "completo"
 
 /* =========================================================
-   UTILITÁRIOS DE DATA E HORÁRIO
+   UTILITÁRIOS DE DATA, HORÁRIO E CORES
 ========================================================= */
 function getHojeLocalISO() {
   const agora = new Date()
@@ -52,8 +52,18 @@ function getCorContrasteTexto(hex) {
   return luminancia > 0.62 ? "#0b1623" : "#ffffff"
 }
 
+function hexParaRgb(hex) {
+  if (!hex || !hex.startsWith("#")) return { r: 255, g: 20, b: 147 }
+  const clean = hex.replace("#", "")
+  return {
+    r: parseInt(clean.substring(0, 2), 16) || 0,
+    g: parseInt(clean.substring(2, 4), 16) || 0,
+    b: parseInt(clean.substring(4, 6), 16) || 0
+  }
+}
+
 /* =========================================================
-   WHITE-LABEL CLÍNICAS PARCEIRAS (CORES + LOGO + TEXTOS)
+   WHITE-LABEL CLÍNICAS PARCEIRAS (PALETA COMPLETA + LOGO)
 ========================================================= */
 function limparVisualClinica() {
   clinicaAtivaConfig = null
@@ -93,6 +103,8 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   const d = corDestaque || "#39ff14"
   const textoSobreP = getCorContrasteTexto(p)
   const textoSobreD = getCorContrasteTexto(d)
+  const rgbP = hexParaRgb(p)
+  const rgbD = hexParaRgb(d)
 
   document.documentElement.style.setProperty("--pink", p)
   document.documentElement.style.setProperty("--green", d)
@@ -107,9 +119,13 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   }
 
   styleTag.textContent = `
+    /* 1. Botões principais e categorias da Home */
     .btn-login,
     .btn.green,
     .extras-green,
+    .treino-dark,
+    .desafio-dark,
+    .btn.orange,
     .btn-salvar-rotina,
     .btn-salvar-escada,
     .btn-video-escada,
@@ -117,39 +133,117 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       background: ${p} !important;
       background-color: ${p} !important;
       color: ${textoSobreP} !important;
-      border-color: ${p} !important;
+      border: 1px solid ${d}55 !important;
+      box-shadow: 0 4px 14px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.28) !important;
     }
 
+    /* Mantém textos internos dos cards de categoria legíveis na cor de contraste */
+    .home-category .category-title,
+    .home-category .category-description {
+      color: ${textoSobreP} !important;
+    }
+
+    /* 2. Botões Voltar e abas ativas */
+    .btn.blue,
+    .rotina-sub-tab.active,
+    .acad-tab-btn.active,
+    .turno-btn.active,
+    .install-tab.active {
+      background: ${d} !important;
+      background-color: ${d} !important;
+      color: ${textoSobreD} !important;
+      border-color: ${d} !important;
+    }
+
+    /* 3. Cards de destaque da Home (Rotina, Passo a Passo, Push, Acesso Rápido) */
     .rotina-hero-btn {
+      background: linear-gradient(135deg, rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.24), rgba(15, 23, 42, 0.96)) !important;
       border: 2px solid ${p} !important;
-      box-shadow: 0 4px 18px ${p}33 !important;
+      box-shadow: 0 4px 18px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25) !important;
     }
     .rotina-hero-tag {
       background: ${p} !important;
       color: ${textoSobreP} !important;
     }
+    .rotina-hero-arrow,
+    .dual-arrow,
+    .quick-arrow {
+      color: ${d} !important;
+    }
 
+    .dual-steps,
+    .dual-push,
+    .quick-card,
+    .quick-purple,
+    .quick-red {
+      background: linear-gradient(135deg, rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.14), rgba(15, 23, 42, 0.95)) !important;
+      border: 1.5px solid ${d} !important;
+      color: #ffffff !important;
+    }
+    .quick-card strong,
+    .quick-card small,
+    .dual-card strong,
+    .dual-card small {
+      color: #ffffff !important;
+    }
+
+    /* 4. Botões de Suporte (Dieta, Treino, Desafio, Extras) */
+    .btn.support-red {
+      background: rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.18) !important;
+      border: 1.5px solid ${p} !important;
+      color: #ffffff !important;
+    }
+    .btn.support-red strong {
+      color: ${d} !important;
+    }
+
+    /* 5. Cabeçalho, Cards internos, Login e Escada */
+    .header {
+      border-bottom: 2px solid ${p} !important;
+      background: linear-gradient(180deg, rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.16), rgba(11, 22, 35, 0.98)) !important;
+    }
+
+    .card-login,
+    .welcome-card,
+    .internal-section.dark-section,
+    .card-peso-semanal,
+    .rotina-escada-destaque,
+    .rotina-dados-card,
+    .rotina-accordion,
+    .escada-card,
+    .escada-how-box {
+      border: 1px solid rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.45) !important;
+      box-shadow: 0 4px 16px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.12) !important;
+    }
+
+    /* 6. Badges, Pílulas e Degraus Ativos */
     .bell-badge,
     .dual-badge,
     .escada-badge,
-    .rotina-meta-badge {
+    .rotina-meta-badge,
+    .escada-step-pill.active,
+    .escada-step-pill.done {
       background: ${d} !important;
       color: ${textoSobreD} !important;
     }
 
-    .quick-purple,
-    .dual-steps,
-    .card-peso-semanal,
-    .rotina-escada-destaque {
-      border-color: ${d} !important;
+    /* 7. Botões Flutuantes (Baixar App e Suporte Rotina) */
+    .install-float-btn,
+    .suporte-rotina-float {
+      background: ${p} !important;
+      color: ${textoSobreP} !important;
+      border: 1.5px solid ${d} !important;
+    }
+    .install-float-btn strong,
+    .install-float-btn span,
+    .suporte-rotina-float span,
+    .suporte-rotina-float strong {
+      color: ${textoSobreP} !important;
     }
 
-    .header {
-      border-bottom: 2px solid ${p} !important;
-    }
-
+    /* 8. Badge da Clínica na Tela de Login */
     .clinica-badge-login {
-      background: rgba(255, 255, 255, 0.1) !important;
+      background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
       border: 1px solid ${d} !important;
       color: ${d} !important;
       padding: 8px 12px !important;
@@ -159,6 +253,15 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       margin-bottom: 12px !important;
       text-align: center !important;
       line-height: 1.35 !important;
+    }
+
+    /* 9. Checkboxes e Inputs em foco */
+    input[type="checkbox"] {
+      accent-color: ${p} !important;
+    }
+    input:focus, select:focus {
+      outline: none !important;
+      border-color: ${d} !important;
     }
   `
 }
