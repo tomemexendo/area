@@ -51,18 +51,18 @@ function gerarDegradeInteligente(hex) {
   const { r, g, b } = hexParaRgb(hex)
   const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
 
-  // Se for cor muito escura (ex: preto), ilumina suavemente o segundo ponto do degradê para dar profundidade
-  if (luminancia < 0.2) {
-    const r2 = Math.min(255, r + 42)
-    const g2 = Math.min(255, g + 46)
-    const b2 = Math.min(255, b + 58)
+  // Para cores escuras (como preto), cria um degradê grafite mais nítido para não parecer chapado
+  if (luminancia < 0.22) {
+    const r2 = Math.min(255, r + 64)
+    const g2 = Math.min(255, g + 68)
+    const b2 = Math.min(255, b + 82)
     return `linear-gradient(135deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r}, ${g}, ${b}) 100%)`
   }
 
-  // Se for cor vibrante ou clara, cria um degradê rico escurecendo sutilmente a base
-  const r2 = Math.max(0, Math.round(r * 0.76))
-  const g2 = Math.max(0, Math.round(g * 0.76))
-  const b2 = Math.max(0, Math.round(b * 0.76))
+  // Para cores vibrantes ou claras, mantém o degradê rico que ficou ótimo na cor de destaque
+  const r2 = Math.max(0, Math.round(r * 0.74))
+  const g2 = Math.max(0, Math.round(g * 0.74))
+  const b2 = Math.max(0, Math.round(b * 0.74))
   return `linear-gradient(135deg, rgb(${r}, ${g}, ${b}) 0%, rgb(${r2}, ${g2}, ${b2}) 100%)`
 }
 
@@ -155,12 +155,12 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       box-shadow: 0 4px 14px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.28) !important;
     }
 
-    /* 2. Cards da Home (Dieta, Treino, Desafio, Extras) com degradê moderno */
+    /* 2. Cards da Home (Dieta, Treino, Desafio, Extras) com degradê */
     .home-category {
       background: ${gradP} !important;
       color: ${textoSobreP} !important;
       border: 2px solid ${d} !important;
-      box-shadow: 0 8px 20px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 8px 20px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
     }
 
     .home-category .category-title,
@@ -168,23 +168,24 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreP} !important;
     }
 
-    /* 3. Banner Rotina Personalizada + Tag superior perfeitamente legível */
+    /* 3. Banner ROTINA PERSONALIZADA com degradê da Cor de Destaque (d) */
     .rotina-hero-btn {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      border: 2px solid ${d} !important;
-      box-shadow: 0 8px 22px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+      background: ${gradD} !important;
+      color: ${textoSobreD} !important;
+      border: 2px solid ${p} !important;
+      box-shadow: 0 8px 22px rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
     }
 
     .rotina-hero-btn strong,
     .rotina-hero-btn small,
     .rotina-hero-btn > span {
-      color: ${textoSobreP} !important;
+      color: ${textoSobreD} !important;
     }
 
+    /* Tag superior da Rotina Personalizada invertida na Cor Principal (p) para máximo contraste */
     .rotina-hero-btn .rotina-hero-tag {
-      background: ${gradD} !important;
-      color: ${textoSobreD} !important;
+      background: ${gradP} !important;
+      color: ${textoSobreP} !important;
       font-weight: 800 !important;
       padding: 3px 8px !important;
       border-radius: 6px !important;
@@ -192,31 +193,37 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       letter-spacing: 0.4px !important;
     }
 
-    /* 4. Cards Passo a Passo e Preencher Meu Diário (Degradê Cor Principal) */
+    /* 4. PASSO A PASSO, ATIVAR INCENTIVO e PREENCHER MEU DIÁRIO na Cor Principal (p) */
     [onclick*="abrirModalNotificacoes"],
     .dual-card.pink-card,
+    #enablePush,
+    .dual-card.orange-card,
     #home_diario {
       background: ${gradP} !important;
       color: ${textoSobreP} !important;
       border: 1.5px solid ${d} !important;
-      box-shadow: 0 6px 18px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 6px 18px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
     }
 
     [onclick*="abrirModalNotificacoes"] strong,
     [onclick*="abrirModalNotificacoes"] small,
-    [onclick*="abrirModalNotificacoes"] span:not(.dual-badge),
+    [onclick*="abrirModalNotificacoes"] span:not(.dual-badge):not(#homeInboxCount),
     .dual-card.pink-card strong,
     .dual-card.pink-card small,
-    .dual-card.pink-card span:not(.dual-badge),
+    .dual-card.pink-card span:not(.dual-badge):not(#homeInboxCount),
+    #enablePush strong,
+    #enablePush small,
+    #enablePush span,
+    .dual-card.orange-card strong,
+    .dual-card.orange-card small,
+    .dual-card.orange-card span,
     #home_diario strong,
     #home_diario small,
     #home_diario span {
       color: ${textoSobreP} !important;
     }
 
-    /* 5. Cards Ativar Incentivo e Preciso de Ajuda (Degradê Cor Destaque) */
-    #enablePush,
-    .dual-card.orange-card,
+    /* 5. Card PRECISO DE AJUDA na Cor de Destaque (d) */
     #home_whatsapp {
       background: ${gradD} !important;
       color: ${textoSobreD} !important;
@@ -224,12 +231,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       box-shadow: 0 6px 18px rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
     }
 
-    #enablePush strong,
-    #enablePush small,
-    #enablePush span,
-    .dual-card.orange-card strong,
-    .dual-card.orange-card small,
-    .dual-card.orange-card span,
     #home_whatsapp strong,
     #home_whatsapp small,
     #home_whatsapp span {
@@ -247,7 +248,7 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       border-color: ${d} !important;
     }
 
-    /* 7. Botões flutuantes e badges */
+    /* 7. Botões flutuantes */
     .install-float-btn,
     .suporte-rotina-float {
       background: ${gradP} !important;
@@ -262,12 +263,18 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreP} !important;
     }
 
+    /* 8. Badges e número das notificações (contraste garantido em qualquer cor) */
+    #bellBadge,
+    #homeInboxCount,
     .bell-badge,
     .dual-badge,
     .escada-badge,
     .rotina-meta-badge {
       background: ${d} !important;
+      background-color: ${d} !important;
       color: ${textoSobreD} !important;
+      font-weight: 900 !important;
+      border: 1px solid rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25) !important;
     }
 
     .rotina-escada-destaque {
@@ -279,7 +286,7 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${p} !important;
     }
 
-    /* 8. Badge Acesso Exclusivo no Login com alto contraste */
+    /* 9. Badge Acesso Exclusivo no Login com alto contraste */
     .clinica-badge-login {
       background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
       border: 1.5px solid ${d} !important;
