@@ -1,3411 +1,2234 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+const SUPABASE_URL = "https://pxpojetrshxvtaznkxkj.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cG9qZXRyc2h4dnRhem5reGtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1ODgxMDYsImV4cCI6MjA5MzE2NDEwNn0.ClFcL_dtAvdBQdrqZUlDi2CnhGEH_wbATrmxjJhpYYs";
 
-const SUPABASE_URL = "https://pxpojetrshxvtaznkxkj.supabase.co"
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4cG9qZXRyc2h4dnRhem5reGtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1ODgxMDYsImV4cCI6MjA5MzE2NDEwNn0.ClFcL_dtAvdBQdrqZUlDi2CnhGEH_wbATrmxjJhpYYs"
+let navigationHistory = [];
+let currentScreen = "homeScreen";
+let currentUser = null;
+let clinicaAtual = null;
+let deferredPrompt = null;
+let notificacoesAtivasCache = [];
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+const DEGRAUS_ESCADA = [
+  { nivel: 1, nome: "Degrau 1 — Começando", tituloHome: "Começando a Subir", medalha: "🥉", desc: "Foco total em construir o ritmo base da semana." },
+  { nivel: 2, nome: "Degrau 2 — No Ritmo", tituloHome: "Entrando no Ritmo", medalha: "🔥", desc: "Você já venceu a inércia inicial. Mantenha a constância!" },
+  { nivel: 3, nome: "Degrau 3 — Consistente", tituloHome: "Consistência Ativa", medalha: "⚡", desc: "Metade da escada! Seu corpo já responde aos novos hábitos." },
+  { nivel: 4, nome: "Degrau 4 — Imparável", tituloHome: "Ritmo Imparável", medalha: "🚀", desc: "Disciplina acima da média. Continue firme!" },
+  { nivel: 5, nome: "Degrau 5 — Elite TMM", tituloHome: "Nível Elite", medalha: "💎", desc: "Quase no topo! Você domina sua rotina na prática." },
+  { nivel: 6, nome: "Degrau 6 — Topo da Constância", tituloHome: "Topo da Constância", medalha: "👑", desc: "Nível máximo atingido! Você transformou hábito em estilo de vida." }
+];
 
-/* ---------------- CONFIGURAÇÕES DO TESTE & LINKS FIXOS ---------------- */
+let escadaState = {
+  nivel_atual: 1,
+  dias_validos_ciclo: 0,
+  treinos_semana_1: 0,
+  treinos_semana_2: 0,
+  ultimo_checkin: null,
+  historico_checkins: []
+};
 
-const CODIGO_CONVITE_VALIDO = "vip30"
-const WHATSAPP_COMERCIAL = "5511948128749"
-const WHATSAPP_SUPORTE_INDIVIDUAL = "5511972627812"
-const MSG_WHATSAPP_COMERCIAL = "Gostei do plano! Quero saber a condicao especial pra continuar"
-const CLINICA_VISUAL_CACHE_KEY = "tmm_clinica_visual_cache_v1"
-
-const LINK_TREINO_CASA_TESTE = "https://youtube.com/playlist?list=PL2maYaQh5mKGNKQfp8tlc90cg2-gTrYWt&si=Xd9SXx3zDzrtioQ6"
-const LINK_TREINO_ACADEMIA_TESTE = "https://docs.google.com/spreadsheets/d/1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y/edit?usp=sharing"
-
-/* ---------------- NORMALIZAÇÃO E CORES ---------------- */
-
-function normalizeText(text = "") {
-  return text
-    .toString()
-    .toLowerCase()
-    .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+/* ---------- HELPER FETCH SUPABASE ---------- */
+async function sbFetch(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || `Erro HTTP ${res.status}`);
+  }
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
-function getCorContrasteTexto(hex) {
-  if (!hex || !hex.startsWith("#")) return "#ffffff"
-  const clean = hex.replace("#", "")
-  const r = parseInt(clean.substring(0, 2), 16) || 0
-  const g = parseInt(clean.substring(2, 4), 16) || 0
-  const b = parseInt(clean.substring(4, 6), 16) || 0
-  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return luminancia > 0.62 ? "#0b1623" : "#ffffff"
+/* ---------- INSTALAÇÃO DO APP (PWA) ---------- */
+function isStandalonePWA() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function atualizarVisibilidadeBotaoInstalar() {
+  const btn = document.getElementById("btnInstalarApp");
+  if (!btn) return;
+  if (isStandalonePWA()) {
+    btn.classList.remove("visible");
+    return;
+  }
+  if (currentScreen === "loginScreen" || currentScreen === "homeScreen") {
+    btn.classList.add("visible");
+  } else {
+    btn.classList.remove("visible");
+  }
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  atualizarVisibilidadeBotaoInstalar();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredPrompt = null;
+  const btn = document.getElementById("btnInstalarApp");
+  if (btn) btn.classList.remove("visible");
+});
+
+function instalarAppPWA() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.finally(() => {
+      deferredPrompt = null;
+    });
+    return;
+  }
+
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const nomeApp = clinicaAtual?.nome || "Tô Me Mexendo";
+  if (isIOS) {
+    alert(`Para instalar o ${nomeApp} no iPhone:\n\n1. Toque no ícone Compartilhar (quadrado com seta para cima) na barra do Safari\n2. Role para baixo e toque em "Adicionar à Tela de Início"`);
+  } else {
+    alert(`Para instalar o ${nomeApp} no celular:\n\n1. Toque nos 3 pontinhos (⋮) no canto superior do navegador\n2. Toque em "Instalar aplicativo" ou "Adicionar à tela inicial"`);
+  }
+}
+
+/* ---------- WHITE-LABEL: TEMA, LOGO E PERMISSÕES DA CLÍNICA / PARCEIRO ---------- */
+const CACHE_CLINICA_VISUAL_KEY = "tmm_clinica_visual_cache_v1";
+
+function salvarCacheVisualClinica(clinica) {
+  try {
+    if (!clinica) {
+      localStorage.removeItem(CACHE_CLINICA_VISUAL_KEY);
+      return;
+    }
+    localStorage.setItem(CACHE_CLINICA_VISUAL_KEY, JSON.stringify({
+      nome: clinica.nome || "",
+      codigo_parceiro: clinica.codigo_parceiro || "",
+      cor_primaria: clinica.cor_primaria || "#ff1493",
+      cor_destaque: clinica.cor_destaque || "#39ff14",
+      logo_url: clinica.logo_url || "",
+      whatsapp_suporte: clinica.whatsapp_suporte || "",
+      whatsapp_mensagem: clinica.whatsapp_mensagem || "",
+      libera_dieta: clinica.libera_dieta !== false,
+      libera_treino: clinica.libera_treino !== false,
+      libera_treino_casa: clinica.libera_treino_casa !== false,
+      libera_treino_academia: clinica.libera_treino_academia !== false,
+      libera_rotina: clinica.libera_rotina !== false,
+      libera_extras: clinica.libera_extras !== false,
+      libera_escada: clinica.libera_escada !== false,
+      libera_biblioteca_extras: clinica.libera_biblioteca_extras !== false,
+      libera_aulas_extras: clinica.libera_aulas_extras !== false,
+      libera_grupo_interacao: clinica.libera_grupo_interacao !== false,
+      libera_grupo_avisos: clinica.libera_grupo_avisos !== false,
+      libera_desafio: clinica.libera_desafio !== false,
+      libera_registre_pontos: clinica.libera_registre_pontos !== false,
+      modulo_peso_semanal: Boolean(clinica.modulo_peso_semanal)
+    }));
+  } catch (e) {}
+}
+
+function carregarCacheVisualClinica() {
+  try {
+    const raw = localStorage.getItem(CACHE_CLINICA_VISUAL_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 function hexParaRgb(hex) {
-  if (!hex || !hex.startsWith("#")) return { r: 255, g: 20, b: 147 }
-  const clean = hex.replace("#", "")
-  return {
-    r: parseInt(clean.substring(0, 2), 16) || 0,
-    g: parseInt(clean.substring(2, 4), 16) || 0,
-    b: parseInt(clean.substring(4, 6), 16) || 0
+  const clean = (hex || "").replace("#", "").trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return `${r}, ${g}, ${b}`;
   }
-}
-
-function gerarDegradeInteligente(hex) {
-  const { r, g, b } = hexParaRgb(hex)
-  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-
-  // Para cores escuras (como preto), cria um degradê grafite mais nítido para não parecer chapado
-  if (luminancia < 0.22) {
-    const r2 = Math.min(255, r + 64)
-    const g2 = Math.min(255, g + 68)
-    const b2 = Math.min(255, b + 82)
-    return `linear-gradient(135deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r}, ${g}, ${b}) 100%)`
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `${r}, ${g}, ${b}`;
   }
-
-  // Para cores vibrantes ou claras, mantém o degradê rico que ficou ótimo na cor de destaque
-  const r2 = Math.max(0, Math.round(r * 0.74))
-  const g2 = Math.max(0, Math.round(g * 0.74))
-  const b2 = Math.max(0, Math.round(b * 0.74))
-  return `linear-gradient(135deg, rgb(${r}, ${g}, ${b}) 0%, rgb(${r2}, ${g2}, ${b2}) 100%)`
+  return null;
 }
 
-/* ---------------- ESTADO ---------------- */
+function injetarTemaCoresClinica(p, d) {
+  const pRgb = hexParaRgb(p) || "255, 20, 147";
+  const dRgb = hexParaRgb(d) || "57, 255, 20";
 
-let contentData = {}
-let currentUser = null
-let clinicaAtivaConfig = null
-let showSectionGlobal = null
-let origemEscada = "extrasSection"
-let urlPlaylistYoutubeAtual = ""
-
-/* ---------------- WHITE-LABEL CLÍNICAS PARCEIRAS ---------------- */
-
-function limparVisualClinica() {
-  clinicaAtivaConfig = null
-  try {
-    localStorage.removeItem(CLINICA_VISUAL_CACHE_KEY)
-  } catch {}
-
-  const styleTag = document.getElementById("clinicaDynamicTheme")
-  if (styleTag) styleTag.remove()
-
-  document.documentElement.style.removeProperty("--pink")
-  document.documentElement.style.removeProperty("--green")
-  document.documentElement.style.removeProperty("--cor-primaria")
-  document.documentElement.style.removeProperty("--cor-destaque")
-
-  ;["loginLogoImg", "headerLogoImg", "bloqueioLogoImg"].forEach(id => {
-    const img = document.getElementById(id)
-    if (img) img.src = "logo.png"
-  })
-
-  const loginTitulo = document.getElementById("loginTituloPrincipal")
-  if (loginTitulo) loginTitulo.innerText = "Tô Me Mexendo"
-
-  const headerTitulo = document.getElementById("headerAppTitulo")
-  if (headerTitulo) headerTitulo.innerText = "Tô Me Mexendo"
-
-  const floatNome = document.getElementById("installFloatNomeApp")
-  if (floatNome) floatNome.innerText = "Tô Me Mexendo"
-
-  const modalInstTitulo = document.getElementById("modalInstalarTitulo")
-  if (modalInstTitulo) modalInstTitulo.innerText = "📲 Instale o App Tô Me Mexendo"
-
-  document.getElementById("clinicaLoginBadge")?.classList.add("hidden")
-  document.getElementById("clinicaLoginHelper")?.classList.add("hidden")
-
-  const rodape = document.getElementById("loginRodapeTexto")
-  if (rodape) rodape.innerText = "Siga @tomemexendo"
-}
-
-function injetarTemaCoresClinica(corPrimaria, corDestaque) {
-  const p = corPrimaria || "#ff1493"
-  const d = corDestaque || "#39ff14"
-  const textoSobreP = getCorContrasteTexto(p)
-  const textoSobreD = getCorContrasteTexto(d)
-  const rgbP = hexParaRgb(p)
-  const rgbD = hexParaRgb(d)
-  const gradP = gerarDegradeInteligente(p)
-  const gradD = gerarDegradeInteligente(d)
-
-  document.documentElement.style.setProperty("--pink", p)
-  document.documentElement.style.setProperty("--green", d)
-  document.documentElement.style.setProperty("--cor-primaria", p)
-  document.documentElement.style.setProperty("--cor-destaque", d)
-
-  let styleTag = document.getElementById("clinicaDynamicTheme")
+  let styleTag = document.getElementById("temaClinicaOverride");
   if (!styleTag) {
-    styleTag = document.createElement("style")
-    styleTag.id = "clinicaDynamicTheme"
-    document.head.appendChild(styleTag)
+    styleTag = document.createElement("style");
+    styleTag.id = "temaClinicaOverride";
+    document.head.appendChild(styleTag);
   }
 
   styleTag.textContent = `
-    /* 1. Botões principais e botões internos */
-    .btn-login,
-    .btn.green,
-    .extras-green,
-    .treino-dark,
-    .desafio-dark,
-    .btn.orange,
-    .btn-salvar-rotina,
+    :root {
+      --cor-primaria: ${p} !important;
+      --cor-destaque: ${d} !important;
+      --cor-primaria-rgb: ${pRgb} !important;
+      --cor-destaque-rgb: ${dRgb} !important;
+    }
+
+    .login-card button,
     .btn-salvar-escada,
-    .btn-video-escada,
-    #btnSalvarPesoSemanalHome {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      border: 1.5px solid ${d} !important;
-      box-shadow: 0 4px 14px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.28) !important;
+    .rotina-form button,
+    .btn-modal-whats {
+      background: ${p} !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 16px rgba(${pRgb}, 0.35) !important;
     }
 
-    /* 2. Cards da Home (Dieta, Treino, Desafio, Extras) com degradê */
-    .home-category {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      border: 2px solid ${d} !important;
-      box-shadow: 0 8px 20px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    .login-card input:focus,
+    .rotina-form input:focus,
+    .rotina-form select:focus {
+      border-color: ${p} !important;
+      box-shadow: 0 0 0 2px rgba(${pRgb}, 0.25) !important;
     }
 
-    .home-category .category-title,
-    .home-category .category-description {
-      color: ${textoSobreP} !important;
+    .big-btn {
+      border-color: rgba(${pRgb}, 0.45) !important;
+    }
+    .big-btn:hover,
+    .big-btn:active {
+      border-color: ${p} !important;
+      box-shadow: 0 0 16px rgba(${pRgb}, 0.35) !important;
     }
 
-    /* 3. Banner ROTINA PERSONALIZADA com degradê da Cor de Destaque (d) */
-    .rotina-hero-btn {
-      background: ${gradD} !important;
-      color: ${textoSobreD} !important;
-      border: 2px solid ${p} !important;
-      box-shadow: 0 8px 22px rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    .sec-btn {
+      border-color: rgba(${dRgb}, 0.35) !important;
     }
-
-    .rotina-hero-btn strong,
-    .rotina-hero-btn small,
-    .rotina-hero-btn > span {
-      color: ${textoSobreD} !important;
-    }
-
-    /* Tag superior da Rotina Personalizada invertida na Cor Principal (p) para máximo contraste */
-    .rotina-hero-btn .rotina-hero-tag {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      font-weight: 800 !important;
-      padding: 3px 8px !important;
-      border-radius: 6px !important;
-      display: inline-block !important;
-      letter-spacing: 0.4px !important;
-    }
-
-    /* 4. PASSO A PASSO, ATIVAR INCENTIVO e PREENCHER MEU DIÁRIO na Cor Principal (p) */
-    [onclick*="abrirModalNotificacoes"],
-    .dual-card.pink-card,
-    #enablePush,
-    .dual-card.orange-card,
-    #home_diario {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      border: 1.5px solid ${d} !important;
-      box-shadow: 0 6px 18px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-    }
-
-    [onclick*="abrirModalNotificacoes"] strong,
-    [onclick*="abrirModalNotificacoes"] small,
-    [onclick*="abrirModalNotificacoes"] span:not(.dual-badge):not(#homeInboxCount),
-    .dual-card.pink-card strong,
-    .dual-card.pink-card small,
-    .dual-card.pink-card span:not(.dual-badge):not(#homeInboxCount),
-    #enablePush strong,
-    #enablePush small,
-    #enablePush span,
-    .dual-card.orange-card strong,
-    .dual-card.orange-card small,
-    .dual-card.orange-card span,
-    #home_diario strong,
-    #home_diario small,
-    #home_diario span {
-      color: ${textoSobreP} !important;
-    }
-
-    /* 5. Card PRECISO DE AJUDA na Cor de Destaque (d) */
-    #home_whatsapp {
-      background: ${gradD} !important;
-      color: ${textoSobreD} !important;
-      border: 1.5px solid ${p} !important;
-      box-shadow: 0 6px 18px rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-    }
-
-    #home_whatsapp strong,
-    #home_whatsapp small,
-    #home_whatsapp span {
-      color: ${textoSobreD} !important;
-    }
-
-    /* 6. Botões Voltar e abas ativas */
-    .btn.blue,
-    .rotina-sub-tab.active,
-    .acad-tab-btn.active,
-    .turno-btn.active,
-    .install-tab.active {
-      background: ${gradD} !important;
-      color: ${textoSobreD} !important;
+    .sec-btn:hover,
+    .sec-btn:active {
       border-color: ${d} !important;
     }
 
-    /* 7. Botões flutuantes */
-    .install-float-btn,
-    .suporte-rotina-float {
-      background: ${gradP} !important;
-      color: ${textoSobreP} !important;
-      border: 1.5px solid ${d} !important;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3) !important;
-    }
-    .install-float-btn strong,
-    .install-float-btn span,
-    .suporte-rotina-float span,
-    .suporte-rotina-float strong {
-      color: ${textoSobreP} !important;
+    .escada-home-card {
+      border-color: rgba(${pRgb}, 0.5) !important;
+      background: linear-gradient(135deg, rgba(${pRgb}, 0.14), rgba(14, 31, 51, 0.96)) !important;
     }
 
-    /* 8. Badges e número das notificações (contraste garantido em qualquer cor) */
-    #bellBadge,
-    #homeInboxCount,
-    .bell-badge,
-    .dual-badge,
-    .escada-badge,
-    .rotina-meta-badge {
-      background: ${d} !important;
-      background-color: ${d} !important;
-      color: ${textoSobreD} !important;
-      font-weight: 900 !important;
-      border: 1px solid rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.25) !important;
-    }
-
-    .rotina-escada-destaque {
-      border-color: ${p} !important;
-    }
-    .rotina-escada-pill,
-    .rotina-escada-link,
-    .rotina-escada-label {
-      color: ${p} !important;
-    }
-
-    /* 9. Badge Acesso Exclusivo no Login com alto contraste */
-    .clinica-badge-login {
-      background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
-      border: 1.5px solid ${d} !important;
+    .escada-badge-pill,
+    .escada-nivel-tag,
+    .escada-home-cta,
+    .parceiro-modo-pill {
       color: ${d} !important;
-      padding: 8px 12px !important;
-      border-radius: 10px !important;
-      font-weight: 700 !important;
-      font-size: 12.5px !important;
-      margin-bottom: 12px !important;
-      text-align: center !important;
-      line-height: 1.35 !important;
     }
-  `
+    .escada-badge-pill {
+      background: rgba(${dRgb}, 0.14) !important;
+      border: 1px solid rgba(${dRgb}, 0.32) !important;
+    }
+
+    .escada-progress-fill {
+      background: linear-gradient(90deg, ${p}, ${d}) !important;
+    }
+
+    .step-node.active,
+    .step-node.done {
+      background: ${p} !important;
+      border-color: ${d} !important;
+      color: #ffffff !important;
+    }
+
+    .tab-btn.active,
+    .tabs button.active {
+      background: ${p} !important;
+      border-color: ${p} !important;
+      color: #ffffff !important;
+    }
+
+    .card-btn {
+      border-left: 3px solid ${p} !important;
+    }
+    .card-btn:hover {
+      border-color: ${d} !important;
+    }
+
+    .checkin-pill input:checked + span,
+    .checkin-pill:has(input:checked) {
+      border-color: ${d} !important;
+      background: rgba(${dRgb}, 0.12) !important;
+    }
+
+    .notif-badge {
+      background: ${p} !important;
+    }
+
+    .push-banner {
+      border-color: rgba(${dRgb}, 0.4) !important;
+    }
+    .push-banner button {
+      background: ${d} !important;
+      color: #081421 !important;
+    }
+
+    .login-clinica-badge {
+      border-color: rgba(${dRgb}, 0.45) !important;
+      color: ${d} !important;
+      background: rgba(${dRgb}, 0.12) !important;
+    }
+  `;
 }
 
 function aplicarVisualClinica(clinica) {
-  if (!clinica) return
-  clinicaAtivaConfig = clinica
+  const root = document.documentElement;
+  const p = clinica?.cor_primaria || "#ff1493";
+  const d = clinica?.cor_destaque || "#39ff14";
 
-  try {
-    localStorage.setItem(CLINICA_VISUAL_CACHE_KEY, JSON.stringify(clinica))
-  } catch {}
+  root.style.setProperty("--cor-primaria", p);
+  root.style.setProperty("--cor-destaque", d);
+  injetarTemaCoresClinica(p, d);
 
-  injetarTemaCoresClinica(clinica.cor_primaria, clinica.cor_destaque)
-
-  if (clinica.logo_url) {
-    ;["loginLogoImg", "headerLogoImg", "bloqueioLogoImg"].forEach(id => {
-      const img = document.getElementById(id)
-      if (img) img.src = clinica.logo_url
-    })
+  const logoSrc = (clinica?.logo_url && clinica.logo_url.trim()) ? clinica.logo_url.trim() : "logo.png";
+  const loginImg = document.getElementById("loginLogoImg");
+  const headerImg = document.getElementById("headerLogoImg");
+  if (loginImg) {
+    loginImg.src = logoSrc;
+    loginImg.onerror = () => { loginImg.src = "logo.png"; };
+  }
+  if (headerImg) {
+    headerImg.src = logoSrc;
+    headerImg.onerror = () => { headerImg.src = "logo.png"; };
   }
 
-  const nomeCli = clinica.nome || "Tô Me Mexendo"
-  const loginTitulo = document.getElementById("loginTituloPrincipal")
-  if (loginTitulo) loginTitulo.innerText = nomeCli
+  const badge = document.getElementById("loginClinicaBadge");
+  const loginTitulo = document.getElementById("loginTitulo");
+  const menuTitulo = document.getElementById("menuTituloApp");
+  const btnQueroAcesso = document.getElementById("loginBtnQueroAcesso");
 
-  const loginSub = document.querySelector("#login .subtitle, #login p")
-  if (loginSub && loginSub.innerText.includes("AJUSTADO PARA A SUA REALIDADE")) {
-    loginSub.innerText = "Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 💪✨"
+  if (clinica) {
+    document.title = clinica.nome || "Tô Me Mexendo";
+    if (badge) {
+      badge.style.display = "inline-block";
+      badge.innerText = `🏥 ${clinica.nome}`;
+    }
+    if (loginTitulo) loginTitulo.innerText = `Acesso — ${clinica.nome}`;
+    if (menuTitulo) menuTitulo.innerText = clinica.nome;
+    if (btnQueroAcesso) btnQueroAcesso.style.display = "none";
+  } else {
+    document.title = "Tô Me Mexendo";
+    if (badge) badge.style.display = "none";
+    if (loginTitulo) loginTitulo.innerText = "Área do Aluno";
+    if (menuTitulo) menuTitulo.innerText = "Menu";
+    if (btnQueroAcesso) btnQueroAcesso.style.display = "inline-block";
   }
-
-  const headerTitulo = document.getElementById("headerAppTitulo")
-  if (headerTitulo) headerTitulo.innerText = nomeCli
-
-  const floatNome = document.getElementById("installFloatNomeApp")
-  if (floatNome) floatNome.innerText = nomeCli
-
-  const modalInstTitulo = document.getElementById("modalInstalarTitulo")
-  if (modalInstTitulo) modalInstTitulo.innerText = `📲 Instale o App ${nomeCli}`
-
-  const badge = document.getElementById("clinicaLoginBadge")
-  if (badge) {
-    badge.innerText = `🏥 Acesso Exclusivo • ${nomeCli}`
-    badge.classList.remove("hidden")
-  }
-
-  const helper = document.getElementById("clinicaLoginHelper")
-  if (helper) helper.classList.remove("hidden")
-
-  const rodape = document.getElementById("loginRodapeTexto")
-  if (rodape) rodape.innerText = `${nomeCli} • Tecnologia Tô Me Mexendo`
 }
 
-function aplicarPermissoesModulosClinica(clinica) {
-  if (!clinica) return
+function getWhatsAppSuporteUrl(textoPadrao) {
+  const num = (clinicaAtual?.whatsapp_suporte || "5511942829387").replace(/\D/g, "");
+  const msg = clinicaAtual?.whatsapp_mensagem || textoPadrao || "Oi! Preciso de suporte no app.";
+  return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+}
 
-  const toggleVisibilidade = (ids, liberado) => {
-    ids.forEach(id => {
-      const el = document.getElementById(id)
-      if (!el) return
-      if (liberado === false) el.classList.add("hidden")
-      else el.classList.remove("hidden")
-    })
-  }
+function abrirSuporteWhatsApp() {
+  window.open(getWhatsAppSuporteUrl("Oi! Preciso de suporte no app."), "_blank");
+}
 
-  toggleVisibilidade(["menu_dieta"], clinica.libera_dieta)
-  toggleVisibilidade(["menu_treino"], clinica.libera_treino)
-  toggleVisibilidade(["cardTreinoCasaWrapper", "cardTreino5MinWrapper"], clinica.libera_treino_casa)
-  toggleVisibilidade(["cardTreinoAcademiaWrapper"], clinica.libera_treino_academia)
-  toggleVisibilidade(["btn_abrir_rotina"], clinica.libera_rotina)
-  toggleVisibilidade(["menu_extras"], clinica.libera_extras)
-  toggleVisibilidade(["cardEscadaExtrasWrapper", "rotinaEscadaCard"], clinica.libera_escada)
-  toggleVisibilidade(["btn_biblioteca_extras"], clinica.libera_biblioteca_extras)
-  toggleVisibilidade(["cardAulasExtrasWrapper"], clinica.libera_aulas_extras)
-  toggleVisibilidade(["incentive_group", "incentive_group2"], clinica.libera_grupo_interacao)
-  toggleVisibilidade(["notice_group"], clinica.libera_grupo_avisos)
-  toggleVisibilidade(["menu_desafio"], clinica.libera_desafio)
-  toggleVisibilidade(["home_diario", "diario"], clinica.libera_registre_pontos)
+function moduloPermitido(flagName) {
+  if (!clinicaAtual) return true;
+  return clinicaAtual[flagName] !== false;
+}
 
-  const cardPeso = document.getElementById("moduloPesoSemanalCard")
-  if (cardPeso) {
-    if (clinica.modulo_peso_semanal === true) {
-      cardPeso.classList.remove("hidden")
-      carregarHistoricoPesoSemanal()
+function aplicarPermissoesClinica() {
+  const c = clinicaAtual;
+
+  const setVis = (id, visivel, displayMode = "") => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = visivel ? displayMode : "none";
+  };
+
+  const liberaDieta = !c || c.libera_dieta !== false;
+  const liberaTreino = !c || c.libera_treino !== false;
+  const liberaCasa = liberaTreino && (!c || c.libera_treino_casa !== false);
+  const liberaAcad = liberaTreino && (!c || c.libera_treino_academia !== false);
+  const liberaRotina = !c || c.libera_rotina !== false;
+  const liberaExtras = !c || c.libera_extras !== false;
+  const liberaEscada = !c || c.libera_escada !== false;
+  const liberaBibExtras = liberaExtras && (!c || c.libera_biblioteca_extras !== false);
+  const liberaAulasExtras = liberaExtras && (!c || c.libera_aulas_extras !== false);
+  const liberaGrupoInt = !c || c.libera_grupo_interacao !== false;
+  const liberaGrupoAv = !c || c.libera_grupo_avisos !== false;
+  const liberaDesafio = !c || c.libera_desafio !== false;
+  const liberaPontos = !c || c.libera_registre_pontos !== false;
+  const liberaPeso = Boolean(c && c.modulo_peso_semanal);
+
+  setVis("btnHomeDieta", liberaDieta);
+  setVis("menuBtnDieta", liberaDieta, "block");
+
+  setVis("btnHomeTreino", liberaTreino);
+  setVis("menuBtnTreino", liberaTreino, "block");
+  setVis("btnTreinoCasaCard", liberaCasa);
+  setVis("btnTreinoAcademiaCard", liberaAcad);
+
+  setVis("btnHomeRotina", liberaRotina);
+  setVis("menuBtnRotina", liberaRotina, "block");
+
+  setVis("btnHomeExtras", liberaExtras);
+  setVis("menuBtnExtras", liberaExtras, "block");
+  setVis("btnExtrasBiblioteca", liberaBibExtras);
+  setVis("btnAulasExtras", liberaAulasExtras);
+
+  setVis("cardHomeEscada", liberaEscada);
+  setVis("menuBtnEscada", liberaEscada, "block");
+
+  setVis("grupoInteracao", liberaGrupoInt);
+  setVis("grupoAvisos", liberaGrupoAv);
+  setVis("btnDesafio14", liberaDesafio);
+  setVis("menuBtnDesafio", liberaDesafio, "block");
+  setVis("registrePontos", liberaPontos);
+
+  setVis("cardHomePeso", liberaPeso);
+  setVis("menuBtnPeso", liberaPeso, "block");
+
+  /* Banner informativo sutil para planos segmentados (Nutricionista ou Academia) */
+  const bannerSeg = document.getElementById("bannerParceiroInfo");
+  if (bannerSeg) {
+    if (c && !liberaDieta && liberaTreino) {
+      bannerSeg.style.display = "inline-block";
+      bannerSeg.innerText = "💪 Programa de Treinos & Constância";
+    } else if (c && liberaDieta && !liberaTreino) {
+      bannerSeg.style.display = "inline-block";
+      bannerSeg.innerText = "🥗 Programa Alimentar & Constância";
     } else {
-      cardPeso.classList.add("hidden")
-    }
-  }
-}
-
-async function buscarClinicaPorCodigo(codigo) {
-  const cod = (codigo || "").trim().toUpperCase()
-  if (!cod) return null
-  const { data } = await supabase
-    .from("clinicas")
-    .select("*")
-    .eq("codigo_parceiro", cod)
-    .eq("ativa", true)
-    .maybeSingle()
-  return data || null
-}
-
-async function inicializarClinicaUrlOuCache() {
-  const params = new URLSearchParams(window.location.search)
-  const codigoUrl = (params.get("clinica") || "").trim().toUpperCase()
-
-  if (codigoUrl) {
-    const clinica = await buscarClinicaPorCodigo(codigoUrl)
-    if (clinica) {
-      aplicarVisualClinica(clinica)
-      return clinica
+      bannerSeg.style.display = "none";
     }
   }
 
-  try {
-    const salvo = JSON.parse(localStorage.getItem(CLINICA_VISUAL_CACHE_KEY) || "null")
-    if (salvo?.codigo_parceiro) {
-      aplicarVisualClinica(salvo)
-      buscarClinicaPorCodigo(salvo.codigo_parceiro).then(atualizada => {
-        if (atualizada) aplicarVisualClinica(atualizada)
-      })
-      return salvo
+  /* Adaptação da Escada da Constância quando só Treino ou só Dieta */
+  const escadaRefBox = document.getElementById("escadaRefeicoesBox");
+  const escadaTreinoBox = document.getElementById("escadaTreinoBox");
+  const escadaRegraTxt = document.getElementById("escadaRegraHoje");
+  if (escadaRefBox) escadaRefBox.style.display = liberaDieta ? "" : "none";
+  if (escadaTreinoBox) escadaTreinoBox.style.display = liberaTreino ? "" : "none";
+  if (escadaRegraTxt) {
+    if (!liberaDieta && liberaTreino) {
+      escadaRegraTxt.innerHTML = `Para validar seu dia: marque seu treino e mantenha a meta de <strong>3 treinos na semana</strong>.`;
+    } else if (liberaDieta && !liberaTreino) {
+      escadaRegraTxt.innerHTML = `Para validar o dia de hoje: faça pelo menos <strong>3 das 4 refeições</strong> do seu plano.`;
+    } else {
+      escadaRegraTxt.innerHTML = `Para validar o dia de hoje: faça pelo menos <strong>3 das 4 refeições</strong> e mantenha <strong>3 treinos na semana</strong>.`;
     }
-  } catch {}
-
-  return null
-}
-
-/* ---------------- MÓDULO EXTRA: ACOMPANHAMENTO SEMANAL DE PESO ---------------- */
-
-function getChavePesoSemanal() {
-  return `tmm_peso_semanal_${currentUser?.id || "anon"}`
-}
-
-function carregarHistoricoPesoSemanal() {
-  const listaEl = document.getElementById("listaHistoricoPesoHome")
-  if (!listaEl) return
-  let registros = []
-  try {
-    registros = JSON.parse(localStorage.getItem(getChavePesoSemanal()) || "[]")
-  } catch {}
-
-  if (!registros.length) {
-    listaEl.innerHTML = `<small style="color:#64748b; font-size:11.5px;">Nenhum peso registrado ainda.</small>`
-    return
   }
 
-  listaEl.innerHTML = registros
-    .slice(0, 6)
-    .map((r, i) => {
-      const ant = registros[i + 1]
-      let diffHtml = ""
-      if (ant) {
-        const diff = +(r.peso - ant.peso).toFixed(1)
-        if (diff < 0) diffHtml = `<span style="color:#16a34a; font-weight:bold;"> (${diff} kg)</span>`
-        else if (diff > 0) diffHtml = `<span style="color:#d97706;"> (+${diff} kg)</span>`
-      }
-      return `<div style="display:flex; justify-content:space-between; font-size:12px; padding:5px 8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-top:4px; color:#0f172a;">
-        <span>📅 ${formatarDataBR(r.data)}</span>
-        <span><strong>${r.peso} kg</strong>${diffHtml}</span>
-      </div>`
-    })
-    .join("")
-}
+  /* Adaptação da Rotina na Prática quando só Treino ou só Dieta */
+  const blocoAlim = document.getElementById("blocoRotinaAlimentar");
+  const blocoHidSolo = document.getElementById("blocoRotinaHidratacaoSolo");
+  const blocoTreino = document.getElementById("blocoRotinaTreino");
+  const rotinaSub = document.getElementById("rotinaSubtitulo");
+  const textoPratica = document.getElementById("textoRotinaPratica");
 
-window.salvarPesoSemanalHome = () => {
-  const input = document.getElementById("inputPesoSemanalHome")
-  const peso = parseFloat((input?.value || "").replace(",", "."))
-  if (!peso || peso < 30 || peso > 300) {
-    alert("Digite um peso válido em kg (ex: 68.5).")
-    return
-  }
+  if (blocoAlim) blocoAlim.style.display = liberaDieta ? "block" : "none";
+  if (blocoHidSolo) blocoHidSolo.style.display = (!liberaDieta && liberaTreino) ? "block" : "none";
+  if (blocoTreino) blocoTreino.style.display = liberaTreino ? "block" : "none";
 
-  let registros = []
-  try {
-    registros = JSON.parse(localStorage.getItem(getChavePesoSemanal()) || "[]")
-  } catch {}
-
-  const hoje = getDataHojeISO()
-  const idxHoje = registros.findIndex(r => r.data === hoje)
-  if (idxHoje >= 0) registros[idxHoje].peso = peso
-  else registros.unshift({ data: hoje, peso })
-
-  localStorage.setItem(getChavePesoSemanal(), JSON.stringify(registros))
-  if (input) input.value = ""
-  carregarHistoricoPesoSemanal()
-  alert("✅ Peso registrado com sucesso!")
-}
-
-/* ---------------- WHATSAPP COMERCIAL ---------------- */
-
-function abrirWhatsappComercial() {
-  if (clinicaAtivaConfig?.whatsapp_suporte && currentUser?.origem_clinica) {
-    const numCli = clinicaAtivaConfig.whatsapp_suporte.replace(/\D/g, "")
-    const msgCli = clinicaAtivaConfig.whatsapp_mensagem ||
-      `Oi! Sou paciente da ${clinicaAtivaConfig.nome} e gostaria de renovar/continuar com o app.`
-    window.open(`https://wa.me/${numCli}?text=${encodeURIComponent(msgCli)}`, "_blank")
-    return
-  }
-  const url = `https://wa.me/${WHATSAPP_COMERCIAL}?text=${encodeURIComponent(MSG_WHATSAPP_COMERCIAL)}`
-  window.open(url, "_blank")
-}
-window.abrirWhatsappComercial = abrirWhatsappComercial
-
-/* ---------------- VERIFICAÇÃO DE CONVITE E SESSÃO AO ABRIR ---------------- */
-
-async function inicializarTelaInicial() {
-  const clinica = await inicializarClinicaUrlOuCache()
-  const params = new URLSearchParams(window.location.search)
-  const convite = params.get("convite")
-
-  if (!clinica && convite === CODIGO_CONVITE_VALIDO) {
-    document.getElementById("login")?.classList.add("hidden")
-    document.getElementById("cadastroTeste")?.classList.remove("hidden")
-  }
-
-  try {
-    const userSalvo = JSON.parse(localStorage.getItem("user") || "null")
-    if (userSalvo?.id) {
-      const { data: todosUsers } = await supabase.from("users").select("*").eq("id", userSalvo.id)
-      const userAtualizado = todosUsers?.[0]
-      if (userAtualizado) {
-        if (isTesteExpirado(userAtualizado)) {
-          mostrarTelaBloqueio(userAtualizado)
-        } else {
-          await entrarNoApp(userAtualizado)
-        }
-      }
+  if (rotinaSub && textoPratica) {
+    if (!liberaDieta && liberaTreino) {
+      rotinaSub.innerText = "Organize seus horários, sua hidratação e seus 3 treinos da semana";
+      textoPratica.innerHTML = `
+        • Siga o plano alimentar passado pela sua nutricionista<br>
+        • Garanta pelo menos 3 treinos na semana<br>
+        • Beba sua meta de água ao longo do dia<br>
+        • Não precisa ser perfeito, precisa ser constante
+      `;
+    } else if (liberaDieta && !liberaTreino) {
+      rotinaSub.innerText = "Descubra seus horários de refeições, calorias e meta de água";
+      textoPratica.innerHTML = `
+        • Siga os horários como guia, não como prisão<br>
+        • Mantenha os treinos prescritos pela sua academia<br>
+        • Beba sua meta de água ao longo do dia<br>
+        • Não precisa ser perfeito, precisa ser constante
+      `;
+    } else {
+      rotinaSub.innerText = "Descubra seus horários, sua meta e como organizar seu dia";
+      textoPratica.innerHTML = `
+        • Siga os horários como guia, não como prisão<br>
+        • Faça pelo menos 3 treinos na semana<br>
+        • Beba sua meta de água ao longo do dia<br>
+        • Não precisa ser perfeito, precisa ser constante
+      `;
     }
-  } catch {}
-}
-
-function voltarParaLoginNormal() {
-  window.history.replaceState({}, document.title, window.location.pathname)
-  document.getElementById("cadastroTeste")?.classList.add("hidden")
-  document.getElementById("login")?.classList.remove("hidden")
-}
-window.voltarParaLoginNormal = voltarParaLoginNormal
-
-inicializarTelaInicial()
-
-/* ---------------- VERIFICA EXPIRAÇÃO DO TESTE ---------------- */
-
-function isTesteExpirado(user) {
-  if (!user) return false
-  if (user.status === "bloqueado") return true
-  if (user.data_expiracao && (user.status === "teste" || user.origem_clinica)) {
-    return new Date() > new Date(user.data_expiracao)
   }
-  return false
-}
 
-function mostrarTelaBloqueio(user = currentUser) {
-  document.getElementById("login").style.display = "none"
-  document.getElementById("cadastroTeste")?.classList.add("hidden")
-  document.getElementById("app").classList.add("hidden")
-  document.getElementById("telaBloqueio")?.classList.remove("hidden")
-
-  if (clinicaAtivaConfig && user?.origem_clinica) {
-    const tit = document.getElementById("bloqueioTitulo")
-    if (tit) tit.innerText = `Seu acesso pela ${clinicaAtivaConfig.nome} encerrou 🔒`
+  /* Ajuste simétrico do grid de botões da Home */
+  const mainGrid = document.getElementById("homeMainButtons");
+  if (mainGrid) {
+    const botoesVisiveis = [liberaRotina, liberaDieta, liberaTreino, liberaExtras].filter(Boolean).length;
+    mainGrid.classList.toggle("single-col", botoesVisiveis <= 2);
   }
 }
 
-/* ---------------- AUTOCADASTRO TESTE 30 DIAS ---------------- */
+async function carregarDadosClinicaPorCodigo(codigo) {
+  if (!codigo) return null;
+  const cod = String(codigo).trim().toUpperCase();
+  const res = await sbFetch(`clinicas?codigo_parceiro=eq.${encodeURIComponent(cod)}&select=*&limit=1`);
+  return res && res.length > 0 ? res[0] : null;
+}
 
-async function cadastrarTeste() {
-  if (clinicaAtivaConfig) {
-    voltarParaLoginNormal()
-    return
+/* ---------- CONVITES & IDENTIFICAÇÃO DE CLÍNICA NA URL ---------- */
+function capturarParametrosUrl() {
+  const params = new URLSearchParams(window.location.search);
+  let alterouUrl = false;
+
+  const convite = params.get("convite");
+  if (convite && convite.toLowerCase() === "vip30") {
+    localStorage.setItem("tmm_convite_vip30", "true");
+    params.delete("convite");
+    alterouUrl = true;
   }
 
-  const nomeInput = document.getElementById("cadNome").value.trim()
-  const ultimos4 = document.getElementById("cadWhatsapp").value.replace(/\D/g, "")
-
-  if (!nomeInput || nomeInput.length < 2) {
-    alert("Digite seu primeiro nome.")
-    return
+  const clinicaParam = params.get("clinica") || params.get("parceiro");
+  if (clinicaParam) {
+    const cod = clinicaParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (cod) {
+      localStorage.setItem("tmm_clinica_codigo", cod);
+    }
+    params.delete("clinica");
+    params.delete("parceiro");
+    alterouUrl = true;
   }
 
-  if (ultimos4.length !== 4) {
-    alert("Digite exatamente os 4 últimos dígitos do seu WhatsApp.")
-    return
+  if (alterouUrl) {
+    const novaQuery = params.toString();
+    const novaUrl = window.location.pathname + (novaQuery ? `?${novaQuery}` : "") + window.location.hash;
+    window.history.replaceState({}, document.title, novaUrl);
+  }
+}
+
+function temConviteAtivo() {
+  return localStorage.getItem("tmm_convite_vip30") === "true";
+}
+
+function getCodigoClinicaPendente() {
+  return localStorage.getItem("tmm_clinica_codigo") || "";
+}
+
+/* ---------- VERIFICAÇÃO DE PLANO / TESTE / BLOQUEIO ---------- */
+function isUsuarioTesteAtivo(user = currentUser) {
+  if (!user) return false;
+  if (user.status !== "teste") return false;
+  if (!user.data_expiracao) return true;
+  return new Date() <= new Date(user.data_expiracao);
+}
+
+function atualizarBloqueiosVipUI() {
+  const bloquearVip = isUsuarioTesteAtivo();
+
+  const badgeDesafio = document.getElementById("badgeLockDesafio");
+  const tagMenuDesafio = document.getElementById("tagLockMenuDesafio");
+  const badgeAulas = document.getElementById("badgeLockAulas");
+  const btnDesafio = document.getElementById("btnDesafio14");
+  const btnAulas = document.getElementById("btnAulasExtras");
+
+  if (badgeDesafio) badgeDesafio.style.display = bloquearVip ? "inline-block" : "none";
+  if (tagMenuDesafio) tagMenuDesafio.style.display = bloquearVip ? "inline-block" : "none";
+  if (badgeAulas) badgeAulas.style.display = bloquearVip ? "inline-block" : "none";
+
+  if (btnDesafio) btnDesafio.classList.toggle("vip-locked-btn", bloquearVip);
+  if (btnAulas) btnAulas.classList.toggle("vip-locked-btn", bloquearVip);
+}
+
+function abrirModalVipLock(titulo, texto) {
+  const modal = document.getElementById("modalVipLockOverlay");
+  const titEl = document.getElementById("modalVipLockTitulo");
+  const txtEl = document.getElementById("modalVipLockTexto");
+  const btnWhats = document.getElementById("modalVipLockBtnWhats");
+  if (!modal) return;
+
+  if (titEl) titEl.innerText = titulo;
+  if (txtEl) txtEl.innerText = texto;
+  if (btnWhats) {
+    btnWhats.href = getWhatsAppSuporteUrl("Oi! Estou no teste grátis e quero ativar meu plano completo!");
+  }
+  modal.style.display = "flex";
+}
+
+function fecharModalVipLock() {
+  const modal = document.getElementById("modalVipLockOverlay");
+  if (modal) modal.style.display = "none";
+}
+
+function abrirDesafio14Dias() {
+  if (!moduloPermitido("libera_desafio")) return;
+  closeMenu();
+  if (isUsuarioTesteAtivo()) {
+    abrirModalVipLock(
+      "🏆 Desafio 14 Dias exclusivo para Alunos Ativos",
+      "O Desafio 14 Dias com acompanhamento e premiação é liberado assim que você ativa seu plano completo!"
+    );
+    return;
+  }
+  const url = document.getElementById("btnDesafio14")?.dataset?.url;
+  if (url) {
+    window.open(url, "_blank");
+  } else {
+    alert("Link do Desafio 14 Dias em breve!");
+  }
+}
+
+function abrirAulasExtras() {
+  if (!moduloPermitido("libera_aulas_extras")) return;
+  if (isUsuarioTesteAtivo()) {
+    abrirModalVipLock(
+      "💃 Aulas Extras exclusivas para Alunos Ativos",
+      "As aulas completas de Treino, FitDance, Mobilidade e Pilates são liberadas no Plano Completo!"
+    );
+    return;
+  }
+  navigate("aulasExtrasSection");
+  carregarAulasExtras();
+}
+
+function avaliarStatusAcesso(user) {
+  const agora = new Date();
+  const status = user.status || "ativo";
+  const exp = user.data_expiracao ? new Date(user.data_expiracao) : null;
+  const isClinica = Boolean(user.origem_clinica);
+
+  if (status === "bloqueado") {
+    return {
+      permitido: false,
+      tipo: "bloqueado",
+      badge: "🔒 Acesso Bloqueado",
+      titulo: "Seu acesso está bloqueado",
+      texto: isClinica
+        ? `Seu acesso vinculado a ${clinicaAtual?.nome || user.origem_clinica} foi pausado ou encerrado. Fale com o suporte para renovar.`
+        : "Seu acesso ao aplicativo está temporariamente bloqueado. Fale no WhatsApp para reativar.",
+      pill: ""
+    };
   }
 
-  const btn = document.getElementById("btnCadastrarTeste")
-  btn.disabled = true
-  btn.innerText = "LIBERANDO ACESSO..."
+  if (status === "teste") {
+    if (exp && agora > exp) {
+      return {
+        permitido: false,
+        tipo: "teste_expirado",
+        badge: "⏳ Teste Finalizado",
+        titulo: "Seus 30 dias grátis terminaram!",
+        texto: "Que bom ter você com a gente! Para continuar usando sua dieta, treinos e a Escada da Constância, ative seu plano completo.",
+        pill: ""
+      };
+    }
 
-  try {
-    const { data: todosUsers } = await supabase
-      .from("users")
-      .select("*")
+    const diasRestantes = exp ? Math.max(1, Math.ceil((exp - agora) / 86400000)) : 30;
+    return {
+      permitido: true,
+      tipo: "teste_ativo",
+      diasRestantes,
+      badge: "🎁 Teste Grátis 30 Dias",
+      titulo: `Você tem ${diasRestantes} ${diasRestantes === 1 ? "dia restante" : "dias restantes"}!`,
+      texto: "Aproveite seu acesso gratuito! Se quiser ativar o acompanhamento completo com Desafio 14 Dias e Aulas Extras, clique abaixo.",
+      pill: `🎁 Teste grátis • ${diasRestantes}d restantes`
+    };
+  }
 
-    const userExistente = todosUsers?.find(u =>
-      normalizeText(u.name) === normalizeText(nomeInput) &&
-      String(u.phone).trim() === ultimos4
-    )
+  if (exp && agora > exp) {
+    return {
+      permitido: false,
+      tipo: "plano_vencido",
+      badge: "📅 Plano Vencido",
+      titulo: "Seu período de acesso encerrou",
+      texto: isClinica
+        ? `Seu período de acesso pelo parceiro ${clinicaAtual?.nome || user.origem_clinica} encerrou. Clique abaixo para renovar seu acesso!`
+        : "Seu plano chegou ao fim do período contratado. Clique abaixo para renovar e continuar evoluindo!",
+      pill: ""
+    };
+  }
 
-    if (userExistente) {
-      if (isTesteExpirado(userExistente)) {
-        mostrarTelaBloqueio(userExistente)
-        return
+  if (exp) {
+    const diasRestantes = Math.max(1, Math.ceil((exp - agora) / 86400000));
+    const prefixo = isClinica ? `🏥 ${clinicaAtual?.nome || user.origem_clinica}` : "💎 Plano ativo";
+    return {
+      permitido: true,
+      tipo: "plano_ativo",
+      pill: `${prefixo} • ${diasRestantes}d restantes`
+    };
+  }
+
+  return {
+    permitido: true,
+    tipo: "plano_ativo",
+    pill: isClinica ? `🏥 ${clinicaAtual?.nome || user.origem_clinica}` : ""
+  };
+}
+
+function mostrarModalPlano(info, user) {
+  const overlay = document.getElementById("modalPlanoOverlay");
+  const badge = document.getElementById("modalPlanoBadge");
+  const titulo = document.getElementById("modalPlanoTitulo");
+  const texto = document.getElementById("modalPlanoTexto");
+  const btnWhats = document.getElementById("modalPlanoBtnWhats");
+  const btnContinuar = document.getElementById("modalPlanoBtnContinuar");
+
+  badge.innerText = info.badge;
+  titulo.innerText = info.titulo;
+  texto.innerText = info.texto;
+
+  const textoZap = info.permitido
+    ? `Oi! Sou ${user.name} (${user.phone}), estou no teste grátis e quero ativar meu plano completo!`
+    : `Oi! Sou ${user.name} (${user.phone}) e quero renovar meu acesso no aplicativo!`;
+  btnWhats.href = getWhatsAppSuporteUrl(textoZap);
+
+  if (info.permitido) {
+    badge.className = "modal-plano-badge teste";
+    btnContinuar.style.display = "block";
+    btnWhats.innerText = "💎 Quero ativar plano completo";
+  } else {
+    badge.className = "modal-plano-badge bloqueado";
+    btnContinuar.style.display = "none";
+    btnWhats.innerText = "💬 Renovar meu acesso agora";
+  }
+
+  overlay.style.display = "flex";
+}
+
+function fecharModalPlano() {
+  document.getElementById("modalPlanoOverlay").style.display = "none";
+}
+
+/* ---------- INICIALIZAÇÃO ---------- */
+window.addEventListener("DOMContentLoaded", async () => {
+  capturarParametrosUrl();
+
+  const cacheVisual = carregarCacheVisualClinica();
+  if (cacheVisual) {
+    clinicaAtual = cacheVisual;
+    aplicarVisualClinica(cacheVisual);
+  }
+
+  const savedUser = localStorage.getItem("user");
+
+  if (!savedUser) {
+    const codPendente = getCodigoClinicaPendente();
+    if (codPendente) {
+      const cli = await carregarDadosClinicaPorCodigo(codPendente);
+      if (cli && cli.ativa) {
+        clinicaAtual = cli;
+        salvarCacheVisualClinica(cli);
+        aplicarVisualClinica(cli);
       } else {
-        window.history.replaceState({}, document.title, window.location.pathname)
-        await entrarNoApp(userExistente)
-        return
+        clinicaAtual = null;
+        salvarCacheVisualClinica(null);
+        aplicarVisualClinica(null);
       }
+    } else if (cacheVisual) {
+      clinicaAtual = null;
+      salvarCacheVisualClinica(null);
+      aplicarVisualClinica(null);
     }
+  }
 
-    const expiraEm = new Date()
-    expiraEm.setDate(expiraEm.getDate() + 30)
+  if (temConviteAtivo() && !clinicaAtual) {
+    const aviso = document.getElementById("loginAvisoConvite");
+    if (aviso) aviso.style.display = "block";
+  }
 
-    const { data: novoUser, error } = await supabase
-      .from("users")
-      .insert([{
-        name: nomeInput,
-        phone: ultimos4,
-        status: "teste",
-        data_expiracao: expiraEm.toISOString()
-      }])
-      .select()
-      .single()
+  if (savedUser) {
+    try {
+      const parsed = JSON.parse(savedUser);
+      const refreshed = await sbFetch(
+        `users?id=eq.${encodeURIComponent(parsed.id)}&select=*`
+      );
+      if (refreshed && refreshed.length > 0) {
+        currentUser = refreshed[0];
+        localStorage.setItem("user", JSON.stringify(currentUser));
+      } else {
+        currentUser = parsed;
+      }
 
-    if (error || !novoUser) {
-      alert("Não foi possível ativar agora. Tente novamente.")
-      btn.disabled = false
-      btn.innerText = "LIBERAR MEUS 30 DIAS GRÁTIS"
-      return
+      if (currentUser.origem_clinica) {
+        const cli = await carregarDadosClinicaPorCodigo(currentUser.origem_clinica);
+        clinicaAtual = cli;
+        salvarCacheVisualClinica(cli);
+        aplicarVisualClinica(cli);
+      } else {
+        clinicaAtual = null;
+        salvarCacheVisualClinica(null);
+        aplicarVisualClinica(null);
+      }
+
+      const avaliacao = avaliarStatusAcesso(currentUser);
+      if (!avaliacao.permitido) {
+        showScreen("loginScreen", false);
+        mostrarModalPlano(avaliacao, currentUser);
+        return;
+      }
+
+      showApp(avaliacao);
+      logAccess(currentUser);
+      return;
+    } catch (e) {
+      console.error("Erro ao restaurar sessão:", e);
+      localStorage.removeItem("user");
     }
+  }
 
-    window.history.replaceState({}, document.title, window.location.pathname)
-    await entrarNoApp(novoUser)
-  } catch (err) {
-    console.error(err)
-    alert("Erro de conexão. Tente novamente.")
-    btn.disabled = false
-    btn.innerText = "LIBERAR MEUS 30 DIAS GRÁTIS"
+  showScreen("loginScreen", false);
+});
+
+/* ---------- TELAS & NAVEGAÇÃO ---------- */
+function showScreen(screenId, addHistory = true) {
+  const bloqueiosPorTela = {
+    dietaSection: "libera_dieta",
+    planoSection: "libera_dieta",
+    cardapioSection: "libera_dieta",
+    substituicoesSection: "libera_dieta",
+    checklistSection: "libera_dieta",
+    treinoSection: "libera_treino",
+    treinoCasaSection: "libera_treino_casa",
+    treinoAcademiaSection: "libera_treino_academia",
+    rotinaSection: "libera_rotina",
+    extrasSection: "libera_extras",
+    bibliotecaExtrasSection: "libera_biblioteca_extras",
+    aulasExtrasSection: "libera_aulas_extras",
+    escadaSection: "libera_escada"
+  };
+
+  if (screenId === "pesoSection" && (!clinicaAtual || !clinicaAtual.modulo_peso_semanal)) {
+    return;
+  }
+
+  const flagExigida = bloqueiosPorTela[screenId];
+  if (flagExigida && !moduloPermitido(flagExigida)) {
+    return;
+  }
+
+  if (screenId === "aulasExtrasSection" && isUsuarioTesteAtivo()) {
+    abrirModalVipLock(
+      "💃 Aulas Extras exclusivas para Alunos Ativos",
+      "As aulas completas de Treino, FitDance, Mobilidade e Pilates são liberadas no Plano Completo!"
+    );
+    return;
+  }
+
+  if (addHistory && currentScreen && currentScreen !== screenId) {
+    navigationHistory.push(currentScreen);
+  }
+
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  const target = document.getElementById(screenId);
+  if (target) target.classList.add("active");
+
+  currentScreen = screenId;
+
+  const header = document.getElementById("appHeader");
+  const backBtn = document.getElementById("backBtn");
+
+  if (screenId === "loginScreen") {
+    header.style.display = "none";
+  } else {
+    header.style.display = "flex";
+    backBtn.style.visibility = screenId === "homeScreen" ? "hidden" : "visible";
+  }
+
+  atualizarVisibilidadeBotaoInstalar();
+  window.scrollTo(0, 0);
+}
+
+function navigate(screenId) {
+  closeMenu();
+  showScreen(screenId, true);
+  if (screenId === "escadaSection") renderEscadaUI();
+  if (screenId === "pesoSection") carregarHistoricoPeso();
+}
+
+function goBack() {
+  if (navigationHistory.length > 0) {
+    const prev = navigationHistory.pop();
+    showScreen(prev, false);
+    if (prev === "escadaSection") renderEscadaUI();
+  } else {
+    showScreen("homeScreen", false);
   }
 }
-window.cadastrarTeste = cadastrarTeste
 
-/* ---------------- LOGIN NORMAL + CLÍNICAS ---------------- */
+/* ---------- MENU LATERAL ---------- */
+function openMenu() {
+  document.getElementById("sideMenu").classList.add("open");
+}
 
+function closeMenu() {
+  document.getElementById("sideMenu").classList.remove("open");
+}
+
+/* ---------- LOGIN ---------- */
 async function login() {
-  const nomeBruto = document.getElementById("nome").value.trim()
-  const nome = normalizeText(nomeBruto)
-  const codigo = document.getElementById("codigo").value.replace(/\D/g, "").trim()
+  const rawName = document.getElementById("loginName").value.trim();
+  const firstName = rawName.split(/\s+/)[0] || "";
+  const phone = document.getElementById("loginPhone").value.replace(/\D/g, "");
+  const errorEl = document.getElementById("loginError");
+  const btn = document.getElementById("loginBtn");
 
-  if (!nome || codigo.length !== 4) {
-    alert("Digite seu primeiro nome e os 4 últimos dígitos do WhatsApp.")
-    return
+  errorEl.innerText = "";
+
+  if (!firstName || phone.length !== 4) {
+    errorEl.innerText = "Digite seu primeiro nome e os 4 últimos dígitos do WhatsApp.";
+    return;
   }
 
-  const clinicaAtual = clinicaAtivaConfig || (await inicializarClinicaUrlOuCache())
-
-  const { data, error } = await supabase
-    .from("users")
-    .select("*")
-
-  if (error) {
-    alert("Erro de conexão. Tente novamente.")
-    return
-  }
-
-  let user = data?.find(u =>
-    normalizeText(u.name) === nome &&
-    String(u.phone).trim() === codigo
-  )
-
-  if (!user && clinicaAtual) {
-    if (clinicaAtual.modelo_plano === "lote" && (clinicaAtual.creditos_disponiveis || 0) <= 0) {
-      alert(`As vagas disponíveis da ${clinicaAtual.nome} esgotaram. Fale com a recepção da clínica.`)
-      return
-    }
-
-    const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
-    const expiraEm = new Date()
-    expiraEm.setDate(expiraEm.getDate() + diasAcesso)
-    expiraEm.setHours(23, 59, 59, 999)
-
-    const { data: novoUser, error: errInsert } = await supabase
-      .from("users")
-      .insert([{
-        name: nomeBruto,
-        phone: codigo,
-        status: "ativo",
-        origem_clinica: clinicaAtual.codigo_parceiro,
-        data_expiracao: expiraEm.toISOString()
-      }])
-      .select()
-      .single()
-
-    if (errInsert || !novoUser) {
-      alert("Não foi possível liberar seu acesso agora. Tente novamente.")
-      return
-    }
-
-    if (clinicaAtual.modelo_plano === "lote") {
-      await supabase
-        .from("clinicas")
-        .update({ creditos_disponiveis: Math.max(0, clinicaAtual.creditos_disponiveis - 1) })
-        .eq("id", clinicaAtual.id)
-    }
-
-    user = novoUser
-  }
-
-  if (!user) {
-    alert("Usuário não encontrado")
-    return
-  }
-
-  if (clinicaAtual && user.status === "teste") {
-    const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
-    const expiraEm = new Date()
-    expiraEm.setDate(expiraEm.getDate() + diasAcesso)
-    expiraEm.setHours(23, 59, 59, 999)
-
-    const { data: convertido } = await supabase
-      .from("users")
-      .update({
-        status: "ativo",
-        origem_clinica: clinicaAtual.codigo_parceiro,
-        data_expiracao: user.data_expiracao || expiraEm.toISOString()
-      })
-      .eq("id", user.id)
-      .select()
-      .single()
-
-    if (convertido) user = convertido
-  }
-
-  if (isTesteExpirado(user)) {
-    mostrarTelaBloqueio(user)
-    return
-  }
-
-  await entrarNoApp(user)
-}
-
-/* ---------------- FLUXO UNIFICADO DE ENTRADA NO APP ---------------- */
-
-async function entrarNoApp(user) {
-  if (user.origem_clinica) {
-    const cliUser = await buscarClinicaPorCodigo(user.origem_clinica)
-    if (cliUser) aplicarVisualClinica(cliUser)
-  } else {
-    limparVisualClinica()
-  }
-
-  currentUser = user
-  localStorage.setItem("user", JSON.stringify(user))
+  btn.disabled = true;
+  btn.innerText = "Entrando...";
 
   try {
-    if (window.OneSignal && user?.id) {
-      OneSignal.login(String(user.id))
-      syncNotifications(user)
-    }
-  } catch (e) {
-    console.log("OneSignal erro:", e)
-  }
+    const users = await sbFetch(
+      `users?phone=eq.${encodeURIComponent(phone)}&select=*`
+    );
 
-  await supabase
-    .from("access_logs")
-    .insert([{
-      user_name: user.name,
-      user_phone: user.phone
-    }])
+    const normalize = (str) =>
+      str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
 
-  document.getElementById("login").style.display = "none"
-  document.getElementById("cadastroTeste")?.classList.add("hidden")
-  document.getElementById("telaBloqueio")?.classList.add("hidden")
-  document.getElementById("app").classList.remove("hidden")
-  document.getElementById("userName").innerText = user.name
-  document.getElementById("userName2").innerText = user.name
+    let matched = (users || []).find((u) => {
+      const dbFirst = normalize((u.name || "").trim().split(/\s+/)[0] || "");
+      return dbFirst === normalize(firstName);
+    });
 
-  await loadContent()
-  aplicarRegrasDePlano(user)
-  renderDashboard(user)
-  setupNavigation(user)
-  if (clinicaAtivaConfig && user.origem_clinica) {
-    aplicarPermissoesModulosClinica(clinicaAtivaConfig)
-  }
-  await carregarEscadaConstancia(user)
-  inicializarRotinaNaPratica(user)
-  await atualizarCentralNotificacoes(user)
-}
+    if (!matched) {
+      const codClinica = getCodigoClinicaPendente();
+      if (codClinica) {
+        const clinica = await carregarDadosClinicaPorCodigo(codClinica);
+        if (!clinica) {
+          errorEl.innerText = "Código de parceiro inválido ou não encontrado.";
+          return;
+        }
+        if (!clinica.ativa) {
+          errorEl.innerText = `O cadastro pela ${clinica.nome} está pausado no momento.`;
+          return;
+        }
+        if (clinica.modelo_plano === "lote" && (clinica.creditos_disponiveis || 0) <= 0) {
+          errorEl.innerText = `As vagas deste lote da ${clinica.nome} já foram preenchidas. Fale com o suporte.`;
+          return;
+        }
 
-/* ---------------- REGRAS VISUAIS DE PLANO (TESTE VS ATIVO) ---------------- */
+        const diasAcesso = clinica.dias_acesso_paciente || 30;
+        const expiraEm = new Date();
+        expiraEm.setDate(expiraEm.getDate() + diasAcesso);
+        expiraEm.setHours(23, 59, 59, 999);
 
-function aplicarRegrasDePlano(user) {
-  const isTeste = user.status === "teste" && !user.origem_clinica
+        const nomeFormatado = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase();
+        const criados = await sbFetch("users", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            name: nomeFormatado,
+            phone: phone,
+            status: "ativo",
+            data_expiracao: expiraEm.toISOString(),
+            origem_clinica: clinica.codigo_parceiro.toUpperCase()
+          })
+        });
 
-  const bannerTeste = document.getElementById("bannerTesteStatus")
-  const avisoTreino = document.getElementById("avisoTreinoTeste")
-  const badgeCadeado = document.getElementById("badgeCadeadoAulas")
-  const cardAulasWrapper = document.getElementById("cardAulasExtrasWrapper")
-  const badgeCadeadoDesafio = document.getElementById("badgeCadeadoDesafio")
-  const menuDesafioBtn = document.getElementById("menu_desafio")
-
-  if (isTeste) {
-    bannerTeste?.classList.remove("hidden")
-    avisoTreino?.classList.remove("hidden")
-    badgeCadeado?.classList.remove("hidden")
-    cardAulasWrapper?.classList.add("vip-locked-card")
-    badgeCadeadoDesafio?.classList.remove("hidden")
-    menuDesafioBtn?.classList.add("vip-locked-card")
-
-    if (user.data_expiracao) {
-      const diasRestantes = Math.max(0, Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24)))
-      const textoDias = document.getElementById("textoDiasRestantes")
-      if (textoDias) {
-        textoDias.innerText = `⏳ Teste grátis: restam ${diasRestantes} dia${diasRestantes === 1 ? "" : "s"}`
+        if (criados && criados.length > 0) {
+          matched = criados[0];
+          if (clinica.modelo_plano === "lote") {
+            const novasVagas = Math.max(0, (clinica.creditos_disponiveis || 1) - 1);
+            await sbFetch(`clinicas?id=eq.${clinica.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ creditos_disponiveis: novasVagas })
+            });
+          }
+          localStorage.removeItem("tmm_clinica_codigo");
+        }
       }
     }
 
-    const descCasa = document.getElementById("descTreinoCasa")
-    const descAcad = document.getElementById("descTreinoAcademia")
-    if (descCasa) descCasa.innerText = "Playlist exclusiva de 30 treinos para fazer em casa"
-    if (descAcad) descAcad.innerText = "Ficha base completa para seus treinos na academia"
-  } else {
-    bannerTeste?.classList.add("hidden")
-    avisoTreino?.classList.add("hidden")
-    badgeCadeado?.classList.add("hidden")
-    cardAulasWrapper?.classList.remove("vip-locked-card")
-    badgeCadeadoDesafio?.classList.add("hidden")
-    menuDesafioBtn?.classList.remove("vip-locked-card")
-  }
-}
+    if (!matched && temConviteAtivo()) {
+      const expiraEm = new Date();
+      expiraEm.setDate(expiraEm.getDate() + 30);
+      const nomeFormatado = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase();
 
-/* ---------------- CENTRAL DE NOTIFICAÇÕES (SALVA NO USUÁRIO + CAMPANHAS) ---------------- */
+      const criados = await sbFetch("users", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          name: nomeFormatado,
+          phone: phone,
+          status: "teste",
+          data_expiracao: expiraEm.toISOString()
+        })
+      });
 
-let notificacoesAtuais = []
-
-function getNotifConcluidas(user) {
-  if (!user || !Array.isArray(user.passos_concluidos)) return []
-  return user.passos_concluidos
-}
-
-async function marcarNotifConcluida(user, notifId) {
-  if (!user?.id) return
-  const lista = [...getNotifConcluidas(user)]
-
-  if (!lista.includes(notifId)) {
-    lista.push(notifId)
-    user.passos_concluidos = lista
-    localStorage.setItem("user", JSON.stringify(user))
-
-    await supabase
-      .from("users")
-      .update({ passos_concluidos: lista })
-      .eq("id", user.id)
-  }
-}
-
-function extrairUltimos4Lista(lista = []) {
-  if (!Array.isArray(lista)) return []
-  return lista
-    .map(item => String(item).replace(/\D/g, "").slice(-4))
-    .filter(d => d.length === 4)
-}
-
-async function buscarNotificacoesCampanhaUsuario(user) {
-  try {
-    const agoraIso = new Date().toISOString()
-    const { data, error } = await supabase
-      .from("notificacoes_site")
-      .select("*")
-      .eq("ativa", true)
-      .lte("data_inicio", agoraIso)
-      .gte("data_fim", agoraIso)
-      .order("created_at", { ascending: false })
-
-    if (error || !data) return []
-
-    const userIdStr = String(user?.id || "")
-    const phoneUser4 = String(user?.phone || "").replace(/\D/g, "").slice(-4)
-    const isTeste = user?.status === "teste" && !user?.origem_clinica
-
-    return data.filter(n => {
-      const idsExcluir = Array.isArray(n.usuarios_excluir) ? n.usuarios_excluir.map(String) : []
-      const idsIncluir = Array.isArray(n.usuarios_incluir) ? n.usuarios_incluir.map(String) : []
-      const excluir4 = extrairUltimos4Lista(n.telefones_excluir)
-      const incluir4 = extrairUltimos4Lista(n.telefones_incluir)
-
-      if (userIdStr && idsExcluir.includes(userIdStr)) return false
-      if (idsExcluir.length === 0 && phoneUser4 && excluir4.includes(phoneUser4)) return false
-
-      if (n.publico === "teste") return isTeste
-      if (n.publico === "ativos") return !isTeste
-
-      if (["especificos", "acesso_ativo", "sumidos", "inativos", "nunca"].includes(n.publico)) {
-        if (userIdStr && idsIncluir.includes(userIdStr)) return true
-        if (n.publico === "especificos" && phoneUser4 && incluir4.includes(phoneUser4)) return true
-        return false
+      if (criados && criados.length > 0) {
+        matched = criados[0];
+        localStorage.removeItem("tmm_convite_vip30");
       }
+    }
 
-      return true
-    })
+    if (!matched) {
+      errorEl.innerText = "Nome ou dígitos não encontrados. Verifique e tente novamente.";
+      return;
+    }
+
+    if (matched.origem_clinica) {
+      const cli = await carregarDadosClinicaPorCodigo(matched.origem_clinica);
+      clinicaAtual = cli;
+      salvarCacheVisualClinica(cli);
+      aplicarVisualClinica(cli);
+    } else {
+      clinicaAtual = null;
+      salvarCacheVisualClinica(null);
+      aplicarVisualClinica(null);
+    }
+
+    const avaliacao = avaliarStatusAcesso(matched);
+    if (!avaliacao.permitido) {
+      mostrarModalPlano(avaliacao, matched);
+      return;
+    }
+
+    currentUser = matched;
+    localStorage.setItem("user", JSON.stringify(matched));
+    showApp(avaliacao);
+    logAccess(matched);
+
+    if (avaliacao.tipo === "teste_ativo") {
+      const hojeKey = `tmm_aviso_teste_${getDataLocalISO()}`;
+      if (!localStorage.getItem(hojeKey)) {
+        localStorage.setItem(hojeKey, "1");
+        mostrarModalPlano(avaliacao, matched);
+      }
+    }
   } catch (err) {
-    console.error("Erro ao buscar notificações do site:", err)
-    return []
+    console.error("Erro no login:", err);
+    errorEl.innerText = "Erro de conexão. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "Entrar";
   }
 }
 
-async function atualizarCentralNotificacoes(user) {
-  const concluidas = getNotifConcluidas(user)
-  const lista = []
-  const cli = user?.origem_clinica ? clinicaAtivaConfig : null
+function logout() {
+  closeMenu();
+  localStorage.removeItem("user");
+  currentUser = null;
+  clinicaAtual = null;
+  salvarCacheVisualClinica(null);
+  aplicarVisualClinica(null);
+  navigationHistory = [];
+  showScreen("loginScreen", false);
+}
 
-  const campanhas = await buscarNotificacoesCampanhaUsuario(user)
-  campanhas.forEach(camp => {
-    const campId = `camp_${camp.id}`
-    const jaClicou = concluidas.includes(campId)
+/* ---------- INICIALIZA APP LOGADO ---------- */
+function showApp(avaliacao = null) {
+  const firstName = (currentUser?.name || "Aluno").split(/\s+/)[0];
+  document.getElementById("welcomeText").innerText = `Olá, ${firstName}! 👋`;
 
-    if (camp.sumir_ao_clicar && jaClicou) return
+  aplicarVisualClinica(clinicaAtual);
+  aplicarPermissoesClinica();
 
-    lista.push({
-      id: campId,
-      titulo: camp.titulo,
-      desc: camp.descricao,
-      destaque: Boolean(camp.destaque),
-      concluida: jaClicou,
-      acao: () => {
-        if (!camp.destino) return
-        if (camp.tipo_acao === "tela") {
-          showSectionGlobal?.(camp.destino)
-        } else {
-          window.open(camp.destino, "_blank")
-        }
-      }
-    })
-  })
-
-  if (user.status === "teste" && !user.origem_clinica && user.data_expiracao) {
-    const diasRestantes = Math.ceil((new Date(user.data_expiracao) - new Date()) / (1000 * 60 * 60 * 24))
-    if (diasRestantes <= 5) {
-      lista.push({
-        id: "reta_final_teste",
-        titulo: `⏳ Faltam ${Math.max(1, diasRestantes)} dias do seu teste!`,
-        desc: "Toque aqui para garantir a condição especial de aluno ativo.",
-        destaque: true,
-        concluida: concluidas.includes("reta_final_teste"),
-        acao: () => abrirWhatsappComercial()
-      })
+  const pill = document.getElementById("statusPlanoHome");
+  if (pill) {
+    if (avaliacao && avaliacao.pill) {
+      pill.innerText = avaliacao.pill;
+      pill.style.display = "inline-block";
+    } else {
+      pill.style.display = "none";
     }
   }
 
-  const passosOnboarding = [
-    {
-      id: "passo_grupo",
-      titulo: "1) Entre no grupo de interação",
-      desc: "Receba motivação diária e interaja com a galera",
-      liberado: !cli || cli.libera_grupo_interacao !== false,
-      acao: () => {
-        if (contentData["incentive_group"]?.link) {
-          window.open(contentData["incentive_group"].link, "_blank")
-        }
-      }
-    },
-    {
-      id: "passo_treino",
-      titulo: "2) Acesse seu treino",
-      desc: "Veja seu treino de casa ou academia agora",
-      liberado: !cli || cli.libera_treino !== false,
-      acao: () => showSectionGlobal?.("treinoSection")
-    },
-    {
-      id: "passo_dieta",
-      titulo: "3) Acesse sua dieta",
-      desc: "Escolha seu cardápio calculado pelo seu peso",
-      liberado: !cli || cli.libera_dieta !== false,
-      acao: () => showSectionGlobal?.("dietaSection")
-    },
-    {
-      id: "passo_notificacoes",
-      titulo: "4) Ative as notificações",
-      desc: "Receba lembretes diários para não esquecer de cuidar de você",
-      liberado: true,
-      acao: () => enablePush()
-    },
-    {
-      id: "passo_escada",
-      titulo: "5) Acesse a Escada da Constância",
-      desc: "Marque seu primeiro degrau hoje",
-      liberado: !cli || cli.libera_escada !== false,
-      acao: () => {
-        origemEscada = "homeSection"
-        showSectionGlobal?.("escadaSection")
-      }
-    }
-  ]
+  atualizarBloqueiosVipUI();
+  showScreen("homeScreen", false);
+  loadLinks();
+  verificarBannerPush();
+  carregarEscada();
+  carregarNotificacoesSite();
+  if (clinicaAtual?.modulo_peso_semanal) {
+    carregarHistoricoPeso();
+  }
+}
 
-  passosOnboarding
-    .filter(p => p.liberado)
-    .forEach(p => {
-      lista.push({
-        ...p,
-        concluida: concluidas.includes(p.id)
+/* ---------- REGISTRO DE ACESSO ---------- */
+async function logAccess(user) {
+  try {
+    await sbFetch("access_logs", {
+      method: "POST",
+      body: JSON.stringify({
+        user_id: user.id,
+        user_name: user.name,
+        user_phone: user.phone
       })
-    })
+    });
+  } catch (e) {
+    console.warn("Falha ao registrar acesso:", e);
+  }
+}
 
-  notificacoesAtuais = lista
+/* ---------- LINKS DINÂMICOS (SUPA CONTENT) ---------- */
+async function loadLinks() {
+  try {
+    const data = await sbFetch("content?select=*");
+    if (!data) return;
 
-  const pendentes = lista.filter(n => !n.concluida).length
-  const badge = document.getElementById("bellBadge")
-  const homeCount = document.getElementById("homeInboxCount")
-  const homeSub = document.getElementById("homeInboxSubtitle")
+    data.forEach((item) => {
+      if (item.type === "grupo_interacao") {
+        const el = document.getElementById("grupoInteracao");
+        if (el) el.href = item.link;
+      }
+      if (item.type === "grupo_avisos") {
+        const el = document.getElementById("grupoAvisos");
+        if (el) el.href = item.link;
+      }
+      if (item.type === "desafio") {
+        const el = document.getElementById("btnDesafio14");
+        if (el) el.dataset.url = item.link;
+      }
+      if (item.type === "pontos") {
+        const el = document.getElementById("registrePontos");
+        if (el) el.href = item.link;
+      }
+    });
+  } catch (e) {
+    console.warn("Erro ao carregar links:", e);
+  }
+}
 
-  if (badge) {
-    badge.innerText = pendentes
-    if (pendentes > 0) badge.classList.remove("hidden")
-    else badge.classList.add("hidden")
+/* ---------- NOTIFICAÇÕES INTERNAS (SININHO) ---------- */
+function getNotifStorageKey(prefixo) {
+  return `tmm_${prefixo}_${currentUser?.id || "anon"}`;
+}
+
+function getListaLocalNotif(prefixo) {
+  try {
+    return JSON.parse(localStorage.getItem(getNotifStorageKey(prefixo)) || "[]");
+  } catch (e) {
+    return [];
+  }
+}
+
+function salvarListaLocalNotif(prefixo, arr) {
+  try {
+    localStorage.setItem(getNotifStorageKey(prefixo), JSON.stringify([...new Set(arr)]));
+  } catch (e) {}
+}
+
+function usuarioElegivelNotificacao(n, user) {
+  if (!user || !n || n.ativa === false) return false;
+
+  const agora = new Date();
+  if (n.data_inicio && new Date(n.data_inicio) > agora) return false;
+  if (n.data_fim && new Date(n.data_fim) < agora) return false;
+
+  const uid = String(user.id || "").trim();
+  const uphone = String(user.phone || "").replace(/\D/g, "");
+
+  const idsExcluir = Array.isArray(n.usuarios_excluir) ? n.usuarios_excluir.map(String) : [];
+  const telsExcluir = Array.isArray(n.telefones_excluir)
+    ? n.telefones_excluir.map((t) => String(t).replace(/\D/g, ""))
+    : [];
+
+  if (idsExcluir.includes(uid)) return false;
+  if (uphone && telsExcluir.some((t) => t && (t === uphone || uphone.endsWith(t) || t.endsWith(uphone)))) {
+    return false;
   }
 
-  if (homeCount) homeCount.innerText = pendentes > 0 ? pendentes : "✓"
-  if (homeSub) {
-    homeSub.innerText = pendentes > 0
-      ? `${pendentes} passo${pendentes > 1 ? "s" : ""} pendente${pendentes > 1 ? "s" : ""}`
-      : "Tudo concluído! ✓"
+  const idsIncluir = Array.isArray(n.usuarios_incluir) ? n.usuarios_incluir.map(String) : [];
+  const telsIncluir = Array.isArray(n.telefones_incluir)
+    ? n.telefones_incluir.map((t) => String(t).replace(/\D/g, ""))
+    : [];
+
+  const temListaEspecifica = idsIncluir.length > 0 || telsIncluir.length > 0;
+  const publico = (n.publico || "todos").toLowerCase();
+
+  if (publico === "especificos" || temListaEspecifica) {
+    const bateId = idsIncluir.includes(uid);
+    const bateTel = uphone && telsIncluir.some((t) => t && (t === uphone || uphone.endsWith(t) || t.endsWith(uphone)));
+    return Boolean(bateId || bateTel);
+  }
+
+  if (publico === "ativos") {
+    return (user.status || "ativo") === "ativo";
+  }
+  if (publico === "teste") {
+    return user.status === "teste";
+  }
+
+  return true;
+}
+
+async function carregarNotificacoesSite() {
+  if (!currentUser) return;
+  try {
+    const lista = await sbFetch("notificacoes_site?ativa=eq.true&order=destaque.desc,created_at.desc");
+    const ocultas = getListaLocalNotif("notif_ocultas");
+
+    notificacoesAtivasCache = (lista || []).filter((n) => {
+      if (ocultas.includes(String(n.id))) return false;
+      return usuarioElegivelNotificacao(n, currentUser);
+    });
+
+    atualizarBadgeSininho();
+  } catch (e) {
+    console.warn("Aviso ao carregar notificações do sininho:", e);
+  }
+}
+
+function atualizarBadgeSininho() {
+  const badge = document.getElementById("notifBadge");
+  if (!badge) return;
+
+  const lidas = getListaLocalNotif("notif_lidas");
+  const naoLidas = notificacoesAtivasCache.filter((n) => !lidas.includes(String(n.id))).length;
+
+  if (naoLidas > 0) {
+    badge.innerText = naoLidas > 9 ? "9+" : String(naoLidas);
+    badge.style.display = "flex";
+  } else {
+    badge.style.display = "none";
   }
 }
 
 function abrirModalNotificacoes() {
-  renderizarListaNotificacoes()
-  document.getElementById("modalNotificacoes")?.classList.remove("hidden")
+  const overlay = document.getElementById("modalNotifOverlay");
+  const container = document.getElementById("listaNotifModal");
+  if (!overlay || !container) return;
+
+  const lidas = getListaLocalNotif("notif_lidas");
+
+  if (!notificacoesAtivasCache || notificacoesAtivasCache.length === 0) {
+    container.innerHTML = `<p class="notif-vazio">Nenhum aviso no momento. Tudo em dia por aqui! ✨</p>`;
+  } else {
+    container.innerHTML = notificacoesAtivasCache.map((n) => {
+      const isNaoLida = !lidas.includes(String(n.id));
+      const temAcao = n.destino && n.destino.trim() !== "";
+      const labelBotao = n.tipo_acao === "tela" ? "Abrir no app →" : "Acessar agora →";
+
+      return `
+        <div class="notif-item-card ${isNaoLida ? "nao-lida" : ""}" onclick="clicarNotificacaoItem('${n.id}')">
+          <div class="notif-item-top">
+            <strong>${n.titulo}</strong>
+            ${isNaoLida ? `<span class="notif-dot-nova">Nova</span>` : ""}
+          </div>
+          <p>${n.descricao}</p>
+          ${temAcao ? `<span class="notif-item-cta">${labelBotao}</span>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    const todosIds = notificacoesAtivasCache.map((n) => String(n.id));
+    salvarListaLocalNotif("notif_lidas", [...lidas, ...todosIds]);
+    atualizarBadgeSininho();
+  }
+
+  overlay.style.display = "flex";
 }
 
 function fecharModalNotificacoes() {
-  document.getElementById("modalNotificacoes")?.classList.add("hidden")
+  const overlay = document.getElementById("modalNotifOverlay");
+  if (overlay) overlay.style.display = "none";
 }
 
-function renderizarListaNotificacoes() {
-  const container = document.getElementById("listaNotificacoesInternas")
-  if (!container) return
+function clicarNotificacaoItem(id) {
+  const notif = notificacoesAtivasCache.find((n) => String(n.id) === String(id));
+  if (!notif) return;
 
-  container.innerHTML = notificacoesAtuais.map((item, index) => `
-    <button class="notif-item ${item.concluida ? "done" : ""} ${item.destaque ? "alert-item" : ""}" onclick="executarNotificacao(${index})">
-      <div class="notif-item-text">
-        <strong>${item.titulo}</strong>
-        <small>${item.desc}</small>
-      </div>
-      <span class="notif-item-status">${item.concluida ? "✅" : "›"}</span>
-    </button>
-  `).join("")
-}
+  const lidas = getListaLocalNotif("notif_lidas");
+  salvarListaLocalNotif("notif_lidas", [...lidas, String(notif.id)]);
 
-async function executarNotificacao(index) {
-  const item = notificacoesAtuais[index]
-  if (!item || !currentUser) return
-
-  await marcarNotifConcluida(currentUser, item.id)
-  fecharModalNotificacoes()
-  item.acao()
-  await atualizarCentralNotificacoes(currentUser)
-}
-
-window.abrirModalNotificacoes = abrirModalNotificacoes
-window.fecharModalNotificacoes = fecharModalNotificacoes
-window.executarNotificacao = executarNotificacao
-
-function fecharModalVipLock() {
-  document.getElementById("modalVipLock")?.classList.add("hidden")
-}
-window.fecharModalVipLock = fecharModalVipLock
-
-/* ---------------- LOGOUT ---------------- */
-
-function logout() {
-  localStorage.removeItem("user")
-  localStorage.removeItem(CLINICA_VISUAL_CACHE_KEY)
-  location.reload()
-}
-
-/* ---------------- CONTENT ---------------- */
-
-async function loadContent() {
-  const { data, error } = await supabase
-    .from("content")
-    .select("*")
-
-  if (error) {
-    console.error(error)
-    return
+  if (notif.sumir_ao_clicar) {
+    const ocultas = getListaLocalNotif("notif_ocultas");
+    salvarListaLocalNotif("notif_ocultas", [...ocultas, String(notif.id)]);
+    notificacoesAtivasCache = notificacoesAtivasCache.filter((n) => String(n.id) !== String(notif.id));
   }
 
-  const map = {}
-  data.forEach(item => {
-    map[item.type] = item
-  })
+  atualizarBadgeSininho();
+  fecharModalNotificacoes();
 
-  contentData = map
-}
+  const destino = (notif.destino || "").trim();
+  if (!destino) return;
 
-/* ---------------- UTILITÁRIO YOUTUBE PLAYLIST ---------------- */
-
-function extrairPlaylistUrlYoutube(url = "") {
-  if (!url) return { embed: "", playlistPage: "" }
-  try {
-    const u = new URL(url)
-    const listId = u.searchParams.get("list")
-    if (listId) {
-      return {
-        embed: `https://www.youtube.com/embed/videoseries?list=${listId}&rel=0&playsinline=1`,
-        playlistPage: `https://www.youtube.com/playlist?list=${listId}`
-      }
-    }
-    const videoId = u.searchParams.get("v") || (u.hostname.includes("youtu.be") ? u.pathname.slice(1) : "")
-    if (videoId) {
-      return {
-        embed: `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1`,
-        playlistPage: url
-      }
-    }
-  } catch (e) {
-    console.log("Erro URL YouTube:", e)
-  }
-  return { embed: url, playlistPage: url }
-}
-
-function extrairVideoIdYoutube(url = "") {
-  if (!url) return ""
-  try {
-    const u = new URL(url)
-    if (u.hostname.includes("youtu.be")) return u.pathname.replace("/", "").split("?")[0]
-    if (u.pathname.includes("/shorts/")) return u.pathname.split("/shorts/")[1]?.split("?")[0] || ""
-    return u.searchParams.get("v") || ""
-  } catch {
-    return ""
-  }
-}
-
-/* ---------------- DASHBOARD ---------------- */
-
-function renderDashboard(user) {
-  const isTeste = user?.status === "teste" && !user?.origem_clinica
-
-  const abrirSuporteClinicaOuPadrao = () => {
-    if (clinicaAtivaConfig?.whatsapp_suporte && user?.origem_clinica) {
-      const num = clinicaAtivaConfig.whatsapp_suporte.replace(/\D/g, "")
-      const msg = clinicaAtivaConfig.whatsapp_mensagem ||
-        `Oi! Sou ${user.name} (${clinicaAtivaConfig.nome}) e preciso de ajuda.`
-      window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, "_blank")
-      return
-    }
-    if (contentData["whatsapp"]?.link) {
-      window.open(contentData["whatsapp"].link, "_blank")
-    }
-  }
-
-  const bind = (id, key) => {
-    const el = document.getElementById(id)
-    if (!el) return
-
-    el.onclick = () => {
-      if (key === "whatsapp") {
-        abrirSuporteClinicaOuPadrao()
-        return
-      }
-      if (contentData[key]?.link) {
-        window.open(contentData[key].link, "_blank")
-      } else {
-        console.log("Link não configurado:", key)
-      }
-    }
-  }
-
-  /* DIETA */
-  bind("diet_60", "diet_60")
-  bind("diet_90", "diet_90")
-  bind("diet_120", "diet_120")
-  bind("diet_plus", "diet_plus")
-  bind("breakfast", "breakfast")
-  bind("lunch", "lunch")
-  bind("dessert", "dessert")
-  bind("afternoon_snack", "afternoon_snack")
-  bind("dinner", "dinner")
-  bind("binge_eating", "binge_eating")
-  bind("rotine", "rotine")
-  bind("diet_help", "whatsapp")
-
-  /* TREINO */
-  const homeWorkoutBtn = document.getElementById("home_workout")
-  if (homeWorkoutBtn) {
-    homeWorkoutBtn.onclick = () => {
-      const rawLink = isTeste ? LINK_TREINO_CASA_TESTE : contentData["home_workout"]?.link
-      if (rawLink) {
-        const urls = extrairPlaylistUrlYoutube(rawLink)
-        window.open(urls.playlistPage, "_blank")
-      }
-    }
-  }
-
-  const gymWorkoutBtn = document.getElementById("gym_workout")
-  if (gymWorkoutBtn) {
-    gymWorkoutBtn.onclick = () => {
-      const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
-      if (link) window.open(link, "_blank")
-    }
-  }
-
-  const quickWorkoutBtn = document.getElementById("quick_workouts")
-  if (quickWorkoutBtn) {
-    quickWorkoutBtn.onclick = () => {
-      const rawLink = contentData["quick_workouts"]?.link
-      if (rawLink) {
-        const urls = extrairPlaylistUrlYoutube(rawLink)
-        window.open(urls.playlistPage, "_blank")
-      }
-    }
-  }
-
-  bind("workout_help", "whatsapp")
-
-  /* DESAFIO */
-  bind("explication", "explication")
-  bind("incentive_group2", "incentive_group")
-  bind("challenge", "challenge")
-  bind("ranking", "ranking")
-  bind("metas", "metas")
-  bind("diario", "diario")
-  bind("support2", "whatsapp")
-
-  /* EXTRAS */
-  bind("incentive_group", "incentive_group")
-  bind("notice_group", "notice_group")
-  bind("influencer", "influencer")
-  bind("support", "whatsapp")
-  bind("sac", "sac")
-
-  /* ACESSO RÁPIDO DA HOME */
-  bind("home_diario", "diario")
-  bind("home_whatsapp", "whatsapp")
-
-  /* NOTIFICAÇÕES PUSH */
-  const pushBtn = document.getElementById("enablePush")
-  if (pushBtn) {
-    pushBtn.onclick = enablePush
-  }
-}
-
-/* ---------------- NAVEGAÇÃO ---------------- */
-
-function setupNavigation(user) {
-  const isTeste = user?.status === "teste" && !user?.origem_clinica
-
-  const sections = [
-    "homeSection",
-    "rotinaSection",
-    "dietaSection",
-    "treinoSection",
-    "desafioSection",
-    "extrasSection",
-    "aulasBibliotecaSection",
-    "bibliotecaExtrasSection",
-    "escadaSection"
-  ]
-
-  function showSection(sectionId) {
-    sections.forEach(id => {
-      const section = document.getElementById(id)
-      if (!section) return
-
-      if (id === sectionId) {
-        section.classList.remove("hidden")
-      } else {
-        section.classList.add("hidden")
-      }
-    })
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    })
-  }
-
-  showSectionGlobal = showSection
-
-  /* MENU PRINCIPAL */
-  document.getElementById("btn_abrir_rotina")?.addEventListener("click", () => {
-    atualizarRotinaUI()
-    showSection("rotinaSection")
-  })
-  document.getElementById("backFromRotina")?.addEventListener("click", () => showSection("homeSection"))
-
-  document.getElementById("menu_dieta")?.addEventListener("click", () => showSection("dietaSection"))
-  document.getElementById("menu_treino")?.addEventListener("click", () => showSection("treinoSection"))
-  document.getElementById("menu_desafio")?.addEventListener("click", () => {
-    if (isTeste) {
-      document.getElementById("modalVipLock")?.classList.remove("hidden")
-      return
-    }
-    showSection("desafioSection")
-  })
-  document.getElementById("menu_extras")?.addEventListener("click", () => showSection("extrasSection"))
-
-  /* AULAS EXTRAS (BLOQUEIA SE FOR TESTE) */
-  document.getElementById("extra_classes")?.addEventListener("click", async () => {
-    if (isTeste) {
-      document.getElementById("modalVipLock")?.classList.remove("hidden")
-      return
-    }
-    showSection("aulasBibliotecaSection")
-    await carregarPlanilhaAulas()
-    renderizarModalidades()
-  })
-
-  document.getElementById("backFromBiblioteca")?.addEventListener("click", () => {
-    document.getElementById("searchAulasInput").value = ""
-    if (modalidadeSelecionada) {
-      renderizarModalidades()
+  if (notif.tipo_acao === "tela") {
+    if (destino === "desafioSection") {
+      abrirDesafio14Dias();
+    } else if (destino === "aulasExtrasSection") {
+      abrirAulasExtras();
+    } else if (destino === "dietaSection") {
+      navigate("dietaSection");
+    } else if (destino === "treinoSection") {
+      navigate("treinoSection");
+    } else if (destino === "extrasSection") {
+      navigate("extrasSection");
     } else {
-      showSection("treinoSection")
+      navigate(destino);
     }
-  })
-
-  document.getElementById("searchAulasInput")?.addEventListener("input", (e) => {
-    if (modalidadeSelecionada) {
-      renderizarListaAulas(e.target.value)
-    } else {
-      renderizarModalidades(e.target.value)
-    }
-  })
-
-  document.getElementById("btn_biblioteca_extras")?.addEventListener("click", async () => {
-    showSection("bibliotecaExtrasSection")
-    await carregarPlanilhaExtras()
-    renderizarBibliotecaExtras()
-  })
-
-  document.getElementById("backFromBibliotecaExtras")?.addEventListener("click", () => {
-    document.getElementById("searchBibliotecaExtrasInput").value = ""
-    showSection("extrasSection")
-  })
-
-  document.getElementById("searchBibliotecaExtrasInput")?.addEventListener("input", (e) => {
-    renderizarBibliotecaExtras(e.target.value)
-  })
-
-  document.getElementById("btn_abrir_escada")?.addEventListener("click", () => {
-    origemEscada = "extrasSection"
-    showSection("escadaSection")
-  })
-  document.getElementById("backFromEscada")?.addEventListener("click", () => {
-    showSection(origemEscada)
-  })
-
-  document.getElementById("btnToggleVideoEscada")?.addEventListener("click", () => {
-    const box = document.getElementById("escadaVideoBox")
-    const iframe = document.getElementById("escadaVideoIframe")
-    const btn = document.getElementById("btnToggleVideoEscada")
-    if (!box || !iframe) return
-
-    const estaFechado = box.classList.contains("hidden")
-    if (estaFechado) {
-      iframe.src = iframe.dataset.src
-      box.classList.remove("hidden")
-      btn.innerText = "✖️ Fechar vídeo explicativo"
-    } else {
-      box.classList.add("hidden")
-      iframe.removeAttribute("src")
-      btn.innerText = "▶️ VÍDEO: ENTENDA A ESCADA DA CONSTÂNCIA"
-    }
-  })
-
-  /* VOLTAR */
-  document.getElementById("backFromDieta")?.addEventListener("click", () => showSection("homeSection"))
-  document.getElementById("backFromTreino")?.addEventListener("click", () => showSection("homeSection"))
-  document.getElementById("backFromDesafio")?.addEventListener("click", () => showSection("homeSection"))
-  document.getElementById("backFromExtras")?.addEventListener("click", () => showSection("homeSection"))
-
-  showSection("homeSection")
-}
-
-/* =========================================================
-   SUA ROTINA NA PRÁTICA (HORÁRIOS, CALORIAS, DIETA E TREINO)
-========================================================= */
-
-let rotinaTurnoSelecionado = "manha"
-
-function somarMinutosHora(horaStr, minutosAdd) {
-  const [h, m] = (horaStr || "06:00").split(":").map(Number)
-  let totalMin = (h * 60 + m + minutosAdd) % (24 * 60)
-  if (totalMin < 0) totalMin += 24 * 60
-  const hh = String(Math.floor(totalMin / 60)).padStart(2, "0")
-  const mm = String(totalMin % 60).padStart(2, "0")
-  return `${hh}:${mm}`
-}
-
-function calcularCaloriasPorPeso(peso) {
-  const p = parseFloat(peso)
-  if (!p || p <= 0) return null
-  if (p < 60) return { kcal: 1400, faixa: "Menos de 60kg", contentKey: "diet_60" }
-  if (p < 90) return { kcal: 1700, faixa: "60 a 90kg", contentKey: "diet_90" }
-  if (p <= 120) return { kcal: 2000, faixa: "90 a 120kg", contentKey: "diet_120" }
-  return { kcal: 2300, faixa: "Mais de 120kg", contentKey: "diet_plus" }
-}
-
-const PLANILHA_CARDAPIOS_ID = "1l_WiV62HxMvANDJHYQ31A-OBvrl_PC36wBVmIk3PWIk"
-let cardapiosCachePorKcal = {}
-
-function parseCSVCompleto(csvText) {
-  const rows = []
-  let curRow = []
-  let curCell = ""
-  let inQuotes = false
-
-  for (let i = 0; i < csvText.length; i++) {
-    const ch = csvText[i]
-    if (ch === '"') {
-      if (inQuotes && csvText[i + 1] === '"') {
-        curCell += '"'
-        i++
-      } else {
-        inQuotes = !inQuotes
-      }
-    } else if (ch === "," && !inQuotes) {
-      curRow.push(curCell.trim())
-      curCell = ""
-    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-      if (ch === "\r" && csvText[i + 1] === "\n") i++
-      curRow.push(curCell.trim())
-      if (curRow.some(c => c !== "")) rows.push(curRow)
-      curRow = []
-      curCell = ""
-    } else {
-      curCell += ch
-    }
+  } else {
+    window.open(destino, "_blank");
   }
-  if (curCell || curRow.length) {
-    curRow.push(curCell.trim())
-    if (curRow.some(c => c !== "")) rows.push(curRow)
+}
+
+/* ---------- PUSH NOTIFICATIONS (ONESIGNAL) ---------- */
+function verificarBannerPush() {
+  const banner = document.getElementById("pushBanner");
+  if (!banner) return;
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    banner.style.display = "none";
+    sincronizarDeviceOneSignal(true);
+  } else {
+    banner.style.display = "flex";
   }
-  return rows
 }
 
-function identificarChaveRefeicaoPlanilha(textoRefeicao = "") {
-  const norm = normalizeText(textoRefeicao)
-  if (norm.includes("cafe")) return "cafe"
-  if (norm.includes("almoco")) return "almoco"
-  if (norm.includes("sobremesa")) return "sobremesa"
-  if (norm.includes("lanche")) return "lanche"
-  if (norm.includes("jantar") || norm.includes("ceia")) return "jantar"
-  return null
-}
-
-async function carregarCardapioKcal(kcal) {
-  if (!kcal) return null
-  if (cardapiosCachePorKcal[kcal]) return cardapiosCachePorKcal[kcal]
-
-  const cacheKey = `cache_cardapio_${kcal}`
-  try {
-    const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
-    if (saved && Date.now() - saved.ts < 6 * 3600 * 1000 && saved.data) {
-      cardapiosCachePorKcal[kcal] = saved.data
-      return saved.data
-    }
-  } catch {}
-
-  const abaNome = encodeURIComponent(`${kcal} kcal`)
-  const url = `https://docs.google.com/spreadsheets/d/${PLANILHA_CARDAPIOS_ID}/gviz/tq?tqx=out:csv&sheet=${abaNome}`
-
-  try {
-    const res = await fetch(url)
-    const csv = await res.text()
-    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
-      return null
-    }
-
-    const linhas = parseCSVCompleto(csv)
-    const agrupado = {
-      cafe: { kcalInfo: "", opcoes: [] },
-      almoco: { kcalInfo: "", opcoes: [] },
-      sobremesa: { kcalInfo: "", opcoes: [] },
-      lanche: { kcalInfo: "", opcoes: [] },
-      jantar: { kcalInfo: "", opcoes: [] }
-    }
-
-    linhas.forEach(cols => {
-      const refCol = cols[0] || ""
-      const opcaoCol = cols[1] || ""
-      const descCol = cols[2] || ""
-      const qtdCol = cols[3] || ""
-
-      const chave = identificarChaveRefeicaoPlanilha(refCol)
-      if (!chave || !opcaoCol.toLowerCase().includes("op")) return
-
-      const kcalMatch = refCol.match(/\(([^)]+)\)/)
-      if (kcalMatch && !agrupado[chave].kcalInfo) {
-        agrupado[chave].kcalInfo = kcalMatch[1]
-      }
-
-      agrupado[chave].opcoes.push({
-        opcao: opcaoCol,
-        descricao: descCol,
-        quantidades: qtdCol
-      })
-    })
-
-    cardapiosCachePorKcal[kcal] = agrupado
+function ativarNotificacoes(manual = false) {
+  closeMenu();
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
     try {
-      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: agrupado }))
-    } catch {}
-
-    return agrupado
-  } catch (err) {
-    console.error("Erro ao carregar cardápio:", err)
-    return null
-  }
-}
-
-function inicializarRotinaNaPratica(user) {
-  if (!user) return
-
-  const horaInput = document.getElementById("rotinaHoraAcordar")
-  const pesoInput = document.getElementById("rotinaPesoAtual")
-
-  if (horaInput) horaInput.value = user.hora_acordar || "06:00"
-  if (pesoInput && user.peso_atual) pesoInput.value = user.peso_atual
-  rotinaTurnoSelecionado = user.turno_treino || "manha"
-
-  selecionarTurnoTreino(rotinaTurnoSelecionado, false)
-
-  pesoInput?.addEventListener("input", () => atualizarBoxCaloriasRotina())
-  horaInput?.addEventListener("change", () => atualizarRotinaUI())
-
-  const btnSalvar = document.getElementById("btnSalvarRotinaPerfil")
-  if (btnSalvar) {
-    btnSalvar.onclick = () => salvarPerfilRotina(user)
-  }
-
-  const isTeste = user.status === "teste" && !user.origem_clinica
-  const btnAcad = document.getElementById("btnAbrirLinkAcademiaCompleto")
-  if (btnAcad) {
-    btnAcad.onclick = () => {
-      const link = isTeste ? LINK_TREINO_ACADEMIA_TESTE : contentData["gym_workout"]?.link
-      if (link) window.open(link, "_blank")
-    }
-  }
-
-  if (clinicaAtivaConfig && user.origem_clinica) {
-    if (clinicaAtivaConfig.libera_treino_casa === false && clinicaAtivaConfig.libera_treino_academia !== false) {
-      selecionarLocalTreinoRotina("academia")
-    }
-  }
-
-  atualizarResumoDadosDia()
-  toggleDadosDiaRotina(user.peso_atual ? "fechar" : "abrir")
-  atualizarRotinaUI()
-}
-
-function selecionarTurnoTreino(turno, recalcular = true) {
-  rotinaTurnoSelecionado = turno
-  document.getElementById("btnTurnoManha")?.classList.toggle("active", turno === "manha")
-  document.getElementById("btnTurnoNoite")?.classList.toggle("active", turno === "noite")
-  if (recalcular) atualizarRotinaUI()
-}
-window.selecionarTurnoTreino = selecionarTurnoTreino
-
-function atualizarBoxCaloriasRotina() {
-  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
-  const calc = calcularCaloriasPorPeso(pesoVal)
-  const valorEl = document.getElementById("rotinaKcalValor")
-
-  if (!calc) {
-    if (valorEl) valorEl.innerText = "Informe seu peso"
-    return
-  }
-
-  if (valorEl) valorEl.innerText = `${calc.kcal} kcal/dia`
-}
-
-async function salvarPerfilRotina(user) {
-  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
-  const peso = parseFloat(document.getElementById("rotinaPesoAtual")?.value) || null
-  const turno = rotinaTurnoSelecionado
-
-  const btn = document.getElementById("btnSalvarRotinaPerfil")
-  const pill = document.getElementById("rotinaStatusSalvo")
-  if (btn) {
-    btn.disabled = true
-    btn.innerText = "SALVANDO..."
-  }
-
-  const { error } = await supabase
-    .from("users")
-    .update({
-      hora_acordar: hora,
-      peso_atual: peso,
-      turno_treino: turno
-    })
-    .eq("id", user.id)
-
-  if (!error) {
-    user.hora_acordar = hora
-    user.peso_atual = peso
-    user.turno_treino = turno
-    currentUser = user
-    localStorage.setItem("user", JSON.stringify(user))
-    if (pill) pill.innerText = "✓ Salvo agora"
-    atualizarResumoDadosDia()
-    toggleDadosDiaRotina("fechar")
-  } else {
-    alert("Não foi possível salvar no momento. Verifique sua conexão.")
-  }
-
-  if (btn) {
-    btn.disabled = false
-    btn.innerText = "💾 SALVAR E CALCULAR MEUS HORÁRIOS"
-  }
-
-  atualizarRotinaUI()
-}
-
-function toggleOpcaoRefeicao(refIdx, opIdx) {
-  const body = document.getElementById(`op-body-${refIdx}-${opIdx}`)
-  const card = document.getElementById(`op-card-${refIdx}-${opIdx}`)
-  if (!body || !card) return
-  body.classList.toggle("hidden")
-  card.classList.toggle("open")
-}
-window.toggleOpcaoRefeicao = toggleOpcaoRefeicao
-
-async function atualizarRotinaUI() {
-  atualizarBoxCaloriasRotina()
-  atualizarResumoDadosDia()
-
-  const horaAcordar = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
-  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
-  const calcKcal = calcularCaloriasPorPeso(pesoVal)
-  const hojeStr = getDataHojeISO()
-  const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
-
-  if (escadaEstado) {
-    const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
-    const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
-    const bateuHoje = totalRef >= infoNivel.refeicoesReq
-
-    const titEl = document.getElementById("rotinaEscadaTitulo")
-    const metaEl = document.getElementById("rotinaEscadaMetaDestaque")
-    const metaResumoEl = document.getElementById("rotinaEscadaMetaResumo")
-    const textosResumoPorNivel = {
-      1: "Incluir 1 refeição da dieta no seu dia",
-      2: "Incluir 2 refeições da dieta no seu dia",
-      3: "Incluir 3 refeições da dieta no seu dia",
-      4: "Incluir 4 refeições da dieta no seu dia",
-      5: "4 refeições/dia + 1 treino na semana",
-      6: "4 refeições/dia + 2 treinos na semana"
-    }
-    if (metaResumoEl) {
-      metaResumoEl.innerText = textosResumoPorNivel[escadaEstado.nivel_atual] || infoNivel.metaTexto
-    }
-    const subEl = document.getElementById("rotinaEscadaSub")
-    const badEl = document.getElementById("rotinaEscadaBadge")
-    const stepsEl = document.getElementById("rotinaEscadaVisualMini")
-
-    if (titEl) titEl.innerText = `🪜 ESCADA DA CONSTÂNCIA • DEGRAU ${escadaEstado.nivel_atual}/6`
-    if (metaEl) metaEl.innerText = infoNivel.metaTexto
-    if (subEl) subEl.innerText = `Feito hoje: ${totalRef}/${infoNivel.refeicoesReq} refeições`
-    if (badEl) {
-      badEl.innerText = bateuHoje ? "✅ Meta cumprida!" : `Falta ${Math.max(0, infoNivel.refeicoesReq - totalRef)}`
-      badEl.classList.toggle("ok", bateuHoje)
-    }
-
-    if (stepsEl) {
-      const rotulosCurtos = [
-        "1 REF/DIA",
-        "2 REF/DIA",
-        "3 REF/DIA",
-        "4 REF/DIA",
-        "4 REF/DIA + 1 TREINO/<br>SEMANA",
-        "4 REF/DIA + 2 TREINOS/<br>SEMANA"
-      ]
-
-      stepsEl.innerHTML = rotulosCurtos.map((label, i) => {
-        const degrauNum = i + 1
-        const isCurrent = degrauNum === escadaEstado.nivel_atual
-        const isDone = degrauNum < escadaEstado.nivel_atual
-        const isGoal = degrauNum === 6
-        const altura = 34 + i * 11
-
-        return `
-          <div class="r-step-col">
-            ${isCurrent ? `<span class="r-step-tag">SUA META</span>` : ""}
-            <div class="r-step-bar ${isCurrent ? "current" : isDone ? "done" : ""} ${isGoal ? "goal-step" : ""}" style="min-height:${altura}px;">
-              <span>${label}</span>
-            </div>
-          </div>
-        `
-      }).join("")
-    }
-  }
-
-  const cafeFim = somarMinutosHora(horaAcordar, 180)
-  const almocoIni = somarMinutosHora(horaAcordar, 300)
-  const almocoFim = somarMinutosHora(horaAcordar, 450)
-  const lancheIni = somarMinutosHora(horaAcordar, 540)
-  const lancheFim = somarMinutosHora(horaAcordar, 690)
-  const jantarIni = somarMinutosHora(horaAcordar, 750)
-  const jantarFim = somarMinutosHora(horaAcordar, 900)
-
-  const inicioTreinoNoite = somarMinutosHora(jantarFim, -180)
-  const treinoHorario = rotinaTurnoSelecionado === "manha"
-    ? `Entre ${horaAcordar} e ${cafeFim}`
-    : `Entre ${inicioTreinoNoite} e ${jantarFim}`
-
-  const treinoSugEl = document.getElementById("rotinaHorarioTreinoSugestao")
-  if (treinoSugEl) {
-    treinoSugEl.innerText = `Sugestão (${rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"}): ${treinoHorario}`
-  }
-
-  const kcalAlvo = calcKcal ? calcKcal.kcal : 1700
-  const dadosCardapio = await carregarCardapioKcal(kcalAlvo)
-
-  const avisoPesoHtml = !calcKcal
-    ? `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 10px; border-radius:10px; font-size:11.5px; margin-bottom:10px;">
-        ⚠️ Exibindo porções base de <strong>1700 kcal</strong>. Informe seu <strong>peso atual</strong> acima para calcular as quantidades exatas para você!
-       </div>`
-    : `<div style="background:#dcfce7; border:1px solid #22c55e; color:#166534; padding:8px 10px; border-radius:10px; font-size:11.5px; margin-bottom:10px;">
-        ✅ Porções calculadas de acordo com <strong>O SEU PESO</strong>
-       </div>`
-
-  const BLOCO_MONTAR_CAFE_LANCHE = `
-    <div class="montar-box">
-      <div class="montar-instrucao">Escolha <strong>1 Proteína + 1 Carboidrato</strong>:</div>
-      <div class="montar-grupo">
-        <span class="montar-tag carb">🥖 Carboidratos</span>
-        <div class="montar-chips">
-          <span>Pão de forma</span><span>Pão francês</span><span>Tapioca</span>
-          <span>Cuscuz</span><span>Wrap</span><span>Torradas</span>
-        </div>
-      </div>
-      <div class="montar-grupo">
-        <span class="montar-tag prot">🍳 Proteínas</span>
-        <div class="montar-chips">
-          <span>Ovo mexido</span><span>Frango desfiado</span><span>Patê de atum</span>
-          <span>Whey Protein</span><span>Ovo cozido</span><span>Queijo + Leite</span>
-        </div>
-      </div>
-      <div class="montar-divider">⚡ Ou monte um Lanche Rápido (1 de cada):</div>
-      <div class="montar-grupo">
-        <span class="montar-tag fruta">🍎 Fruta</span>
-        <div class="montar-chips">
-          <span>Banana</span><span>Morango</span><span>Maçã</span><span>Melão</span><span>Uva</span>
-        </div>
-      </div>
-      <div class="montar-grupo">
-        <span class="montar-tag prot">🥛 Proteína</span>
-        <div class="montar-chips">
-          <span>Iogurte</span><span>Leite em pó</span><span>Copo de leite</span><span>Whey</span><span>YoPRO</span>
-        </div>
-      </div>
-      <div class="montar-grupo">
-        <span class="montar-tag carb">🥣 Carboidrato</span>
-        <div class="montar-chips">
-          <span>Aveia</span><span>Sucrilhos</span><span>Granola</span><span>Torradas</span><span>Bolacha água e sal</span>
-        </div>
-      </div>
-    </div>
-  `
-
-  const BLOCO_MONTAR_ALMOCO_JANTAR = `
-    <div class="montar-box">
-      <div class="montar-instrucao">Escolha <strong>1 Proteína + 1 Carboidrato</strong> (+ salada à vontade):</div>
-      <div class="montar-grupo">
-        <span class="montar-tag carb">🍚 Carboidratos</span>
-        <div class="montar-chips">
-          <span>Arroz e feijão</span><span>Batata</span><span>Macarrão</span>
-          <span>Mandioca</span><span>Arroz</span><span>Batata doce</span>
-        </div>
-      </div>
-      <div class="montar-grupo">
-        <span class="montar-tag prot">🍗 Proteínas</span>
-        <div class="montar-chips">
-          <span>Filé de frango</span><span>Filé de peixe</span><span>Bife bovino</span>
-          <span>Lombo suíno</span><span>Carne moída</span><span>Omelete</span>
-        </div>
-      </div>
-    </div>
-  `
-
-  const refeicoesBase = [
-    {
-      chave: "cafe",
-      nome: "☕ Café da Manhã",
-      horario: `Entre ${horaAcordar} e ${cafeFim}`,
-      feito: Boolean(regHoje.cafe),
-      linkKey: "breakfast",
-      montarHtml: BLOCO_MONTAR_CAFE_LANCHE
-    },
-    {
-      chave: "almoco",
-      nome: "🍽️ Almoço",
-      horario: `Entre ${almocoIni} e ${almocoFim}`,
-      feito: Boolean(regHoje.almoco),
-      linkKey: "lunch",
-      montarHtml: BLOCO_MONTAR_ALMOCO_JANTAR
-    },
-    {
-      chave: "sobremesa",
-      nome: "🍫 Sobremesa",
-      horario: "Após o almoço",
-      feito: null,
-      linkKey: "dessert",
-      montarHtml: `<div class="montar-box"><div class="montar-instrucao">Escolha uma das opções da sua tabela de sobremesas do plano.</div></div>`
-    },
-    {
-      chave: "lanche",
-      nome: "🥪 Lanche da Tarde",
-      horario: `Entre ${lancheIni} e ${lancheFim}`,
-      feito: Boolean(regHoje.lanche),
-      linkKey: "afternoon_snack",
-      montarHtml: BLOCO_MONTAR_CAFE_LANCHE
-    },
-    {
-      chave: "jantar",
-      nome: "🥗 Jantar",
-      horario: `Entre ${jantarIni} e ${jantarFim}`,
-      feito: Boolean(regHoje.jantar),
-      linkKey: "dinner",
-      montarHtml: `${BLOCO_MONTAR_ALMOCO_JANTAR}<div style="font-size:11px; color:#64748b; margin-top:6px;">💡 Se preferir lanche à noite, também pode usar as combinações do Café/Lanche.</div>`
-    }
-  ]
-
-  const container = document.getElementById("rotinaRefeicoesContainer")
-  if (container) {
-    container.innerHTML = avisoPesoHtml + refeicoesBase.map((ref, idx) => {
-      const temCheckEscada = ref.feito !== null
-      const statusBadge = temCheckEscada
-        ? (ref.feito ? `<span class="meal-status-tag done">✅ Feita</span>` : `<span class="meal-status-tag">Pendente</span>`)
-        : `<span class="meal-status-tag">Opcional</span>`
-
-      const blocoPlanilha = dadosCardapio?.[ref.chave]
-      const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
-
-      const opcoesHtml = (blocoPlanilha?.opcoes?.length)
-        ? blocoPlanilha.opcoes.map((op, opIdx) => {
-            const isPrimeira = opIdx === 0
-            return `
-              <div id="op-card-${idx}-${opIdx}" class="meal-option-acc ${isPrimeira ? "open" : ""}">
-                <button type="button" class="meal-option-header" onclick="toggleOpcaoRefeicao(${idx}, ${opIdx})">
-                  <span><strong>${op.opcao}:</strong> ${op.descricao}</span>
-                  <span class="op-chevron">▾</span>
-                </button>
-                <div id="op-body-${idx}-${opIdx}" class="meal-option-body ${isPrimeira ? "" : "hidden"}">
-                  <div style="color:#334155; white-space:pre-line; font-size:12px; line-height:1.45;">${op.quantidades}</div>
-                </div>
-              </div>
-            `
-          }).join("")
-        : `<div class="meal-option-box"><strong>Cardápio:</strong> Abra a tabela completa abaixo para ver as quantidades.</div>`
-
-      const checkControls = temCheckEscada
-        ? `
-          <div class="rotina-check-row">
-            <span>Status de hoje:</span>
-            <div class="rotina-check-btns">
-              <button type="button" class="r-chk-btn sim ${ref.feito ? "active" : ""}" onclick="marcarRefeicaoRotina('${ref.chave}', true)">
-                ✅ Fiz
-              </button>
-              <button type="button" class="r-chk-btn nao" onclick="marcarRefeicaoRotina('${ref.chave}', false)">
-                ❌ Não fiz
-              </button>
-            </div>
-          </div>
-        `
-        : ""
-
-      return `
-        <div id="meal-card-${idx}" class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
-          <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden'); document.getElementById('meal-card-${idx}').classList.toggle('open')">
-            <div>
-              <span class="meal-time-pill">🕒 ${ref.horario}${kcalRefTag}</span>
-              <strong>${ref.nome}</strong>
-            </div>
-            <div class="meal-right-indicator">
-              ${statusBadge}
-              <span class="meal-chevron">▾</span>
-            </div>
-          </button>
-
-          <div id="meal-body-${idx}" class="meal-acc-content hidden">
-            ${opcoesHtml}
-
-            <div id="slot-montar-refeicao-${ref.chave}" class="meal-montar-slot">
-              <button type="button" class="meal-sub-toggle" onclick="document.getElementById('meal-sub-${idx}').classList.toggle('hidden')">
-                🔄 Monte sua própria refeição (ver opções práticas) ▾
-              </button>
-              <div id="meal-sub-${idx}" class="meal-sub-panel hidden">
-                ${ref.montarHtml}
-                ${contentData[ref.linkKey]?.link ? `<a href="${contentData[ref.linkKey].link}" target="_blank" style="font-weight:800; color:#ff1493; display:inline-block; margin-top:10px; font-size:12px;">📄 +9 OPÇÕES PRONTAS PRA VOCÊ VARIAR ›</a>` : ""}
-              </div>
-            </div>
-
-            ${checkControls}
-          </div>
-        </div>
-      `
-    }).join("")
-  }
-
-  const treinou = Boolean(regHoje.treino)
-  document.getElementById("btnTreinoFeitoSim")?.classList.toggle("active", treinou)
-  document.getElementById("btnPlaylistTreinoSim")?.classList.toggle("active", treinou)
-}
-
-function toggleRotinaAcc(bodyId) {
-  const body = document.getElementById(bodyId)
-  if (body) body.classList.toggle("hidden")
-}
-window.toggleRotinaAcc = toggleRotinaAcc
-
-function selecionarLocalTreinoRotina(local) {
-  document.getElementById("tabRotinaCasa")?.classList.toggle("active", local === "casa")
-  document.getElementById("tabRotinaAcademia")?.classList.toggle("active", local === "academia")
-  document.getElementById("painelRotinaCasa")?.classList.toggle("hidden", local !== "casa")
-  document.getElementById("painelRotinaAcademia")?.classList.toggle("hidden", local !== "academia")
-
-  if (local === "academia") {
-    carregarFichaAcademia()
-  }
-}
-window.selecionarLocalTreinoRotina = selecionarLocalTreinoRotina
-
-/* =========================================================
-   TREINOS EM CASA (ABAS TREINOS_SEMANA E TREINOS_5MIN)
-========================================================= */
-
-const PLANILHA_TREINOS_CASA_ID = "1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo"
-let treinosCasaCache = {}
-
-async function carregarTreinosCasaAba(nomeAba) {
-  if (treinosCasaCache[nomeAba]?.length > 0) return treinosCasaCache[nomeAba]
-
-  const cacheKey = `cache_${nomeAba.toLowerCase()}`
-  try {
-    const cache = JSON.parse(localStorage.getItem(cacheKey) || "null")
-    if (cache && Date.now() - cache.ts < 2 * 3600 * 1000 && cache.data?.length) {
-      treinosCasaCache[nomeAba] = cache.data
-      return cache.data
-    }
-  } catch {}
-
-  const url = `https://docs.google.com/spreadsheets/d/${PLANILHA_TREINOS_CASA_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nomeAba)}`
-
-  try {
-    const res = await fetch(url)
-    const csv = await res.text()
-    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) return []
-
-    const linhas = parseCSVCompleto(csv)
-    const lista = []
-
-    for (let i = 0; i < linhas.length; i++) {
-      const col0 = linhas[i][0] || ""
-      const col1 = linhas[i][1] || ""
-      const col2 = linhas[i][2] || ""
-
-      if (normalizeText(col0) === "dia" && normalizeText(col2).includes("link")) continue
-
-      const link = col2.startsWith("http") ? col2 : (col1.startsWith("http") ? col1 : "")
-      if (!link) continue
-
-      const dia = col2.startsWith("http") ? col0 : `Treino ${lista.length + 1}`
-      const titulo = col2.startsWith("http") ? col1 : col0
-
-      lista.push({
-        dia: dia || `Dia ${lista.length + 1}`,
-        titulo: titulo || "Treino Tô Me Mexendo",
-        link,
-        videoId: extrairVideoIdYoutube(link)
-      })
-    }
-
-    if (lista.length > 0) {
-      treinosCasaCache[nomeAba] = lista
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: lista }))
-      } catch {}
-    }
-
-    return lista
-  } catch (e) {
-    console.error(`Erro ao carregar aba ${nomeAba}:`, e)
-    return []
-  }
-}
-
-function tocarVideoTreinoNaLista(index, link, tituloTexto) {
-  const wrapper = document.getElementById("playerVideoWrapper")
-  const iframe = document.getElementById("rotinaVideoIframe")
-  const sub = document.getElementById("playerModalSubtitulo")
-  if (!wrapper || !iframe) return
-
-  const videoId = extrairVideoIdYoutube(link)
-  if (!videoId) {
-    window.open(link, "_blank")
-    return
-  }
-
-  iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`
-  wrapper.classList.remove("hidden")
-  if (sub) sub.innerText = `▶ Tocando: ${tituloTexto}`
-
-  document.querySelectorAll(".yt-video-card").forEach((el, idx) => {
-    el.classList.toggle("active", idx === index)
-  })
-}
-window.tocarVideoTreinoNaLista = tocarVideoTreinoNaLista
-
-async function abrirPlaylistCasaRotina(tipo) {
-  const modal = document.getElementById("modalPlayerTreino")
-  const wrapper = document.getElementById("playerVideoWrapper")
-  const iframe = document.getElementById("rotinaVideoIframe")
-  const titulo = document.getElementById("playerModalTitulo")
-  const subtitulo = document.getElementById("playerModalSubtitulo")
-  const bannerNome = document.getElementById("ytPlaylistNome")
-  const listaContainer = document.getElementById("listaTreinosSemanaContainer")
-  if (!modal || !listaContainer) return
-
-  if (!Object.keys(contentData).length) {
-    await loadContent()
-  }
-
-  const hojeStr = getDataHojeISO()
-  const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
-  document.getElementById("btnPlaylistTreinoSim")?.classList.toggle("active", Boolean(regHoje.treino))
-
-  const isTeste = currentUser?.status === "teste" && !currentUser?.origem_clinica
-  const linkFallback = tipo === "completo"
-    ? (isTeste ? LINK_TREINO_CASA_TESTE : (contentData["home_workout"]?.link || LINK_TREINO_CASA_TESTE))
-    : (contentData["quick_workouts"]?.link || "")
-
-  const urls = extrairPlaylistUrlYoutube(linkFallback)
-  urlPlaylistYoutubeAtual = urls.playlistPage
-
-  const nomeAba = tipo === "completo" ? "TREINOS_SEMANA" : "TREINOS_5MIN"
-  if (titulo) titulo.innerText = tipo === "completo" ? "💪 Treino Completo pra Casa" : "⚡ Treinos de 5 Minutos"
-  if (subtitulo) subtitulo.innerText = "Escolha o treino do dia abaixo"
-  if (bannerNome) bannerNome.innerText = tipo === "completo" ? "TREINOS COMPLETOS DA SEMANA" : "TREINOS RÁPIDOS DE 5 MINUTOS"
-
-  wrapper?.classList.add("hidden")
-  iframe?.removeAttribute("src")
-
-  listaContainer.innerHTML = `<p style="text-align:center; padding:16px; color:#64748b;">Carregando treinos...</p>`
-  modal.classList.remove("hidden")
-  document.body.style.overflow = "hidden"
-
-  const treinos = await carregarTreinosCasaAba(nomeAba)
-
-  if (treinos.length > 0) {
-    listaContainer.innerHTML = treinos.map((item, idx) => {
-      const thumbUrl = item.videoId ? `https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg` : ""
-      const labelEscapada = `${item.dia} | ${item.titulo}`.replace(/'/g, "\\'")
-      return `
-        <button type="button" class="yt-video-card" onclick="tocarVideoTreinoNaLista(${idx}, '${item.link}', '${labelEscapada}')">
-          <div class="yt-thumb-box">
-            ${thumbUrl
-              ? `<img src="${thumbUrl}" alt="${item.dia}" loading="lazy">`
-              : `<span class="yt-thumb-fallback">${item.dia}</span>`}
-          </div>
-          <div class="yt-video-info">
-            <span class="yt-video-day">${item.dia}</span>
-            <span class="yt-video-title">${item.titulo}</span>
-            <span class="yt-video-meta">Tô Me Mexendo • Toque para assistir</span>
-          </div>
-        </button>
-      `
-    }).join("")
-  } else {
-    listaContainer.innerHTML = `
-      <div style="text-align:center; padding:24px 16px;">
-        <p style="font-size:13px; color:#334155; margin-bottom:14px;">
-          Toque no botão abaixo para abrir a playlist completa no YouTube:
-        </p>
-        <button type="button" class="btn-video-escada" onclick="abrirListaCompletaYoutubeExterno()">
-          ▶️ ABRIR PLAYLIST NO YOUTUBE
-        </button>
-      </div>
-    `
-  }
-}
-window.abrirPlaylistCasaRotina = abrirPlaylistCasaRotina
-
-function abrirListaCompletaYoutubeExterno() {
-  if (urlPlaylistYoutubeAtual) {
-    window.open(urlPlaylistYoutubeAtual, "_blank")
-  }
-}
-window.abrirListaCompletaYoutubeExterno = abrirListaCompletaYoutubeExterno
-
-function fecharPlaylistCasaRotina() {
-  const modal = document.getElementById("modalPlayerTreino")
-  const wrapper = document.getElementById("playerVideoWrapper")
-  const iframe = document.getElementById("rotinaVideoIframe")
-
-  modal?.classList.add("hidden")
-  wrapper?.classList.add("hidden")
-  iframe?.removeAttribute("src")
-  document.body.style.overflow = ""
-}
-window.fecharPlaylistCasaRotina = fecharPlaylistCasaRotina
-
-/* =========================================================
-   FICHA DE ACADEMIA INTERATIVA (A, B, C + HIIT + VÍDEOS)
-========================================================= */
-
-const ACADEMIA_SHEET_ID = "1d7nTG0cpl3A1B6OKfMhha-XprzCMTw3PHuVBxHrJd8Y"
-const ACADEMIA_ABAS_LISTA = ["TREINO A", "TREINO B", "TREINO C", "EXPLICAÇÕES"]
-let academiaAbasCache = {}
-
-function limparUrlGoogleRedirect(href = "") {
-  if (!href) return ""
-  try {
-    const u = new URL(href)
-    if (u.hostname.includes("google.com") && u.pathname === "/url") {
-      return u.searchParams.get("q") || href
-    }
-  } catch {}
-  return href
-}
-
-function extrairUrlsTexto(str = "") {
-  const matches = str.match(/https?:\/\/[^\s"'<>]+/g)
-  return matches ? [...new Set(matches)] : []
-}
-
-async function buscarDadosAbaAcademia(nomeAba) {
-  if (academiaAbasCache[nomeAba]) return academiaAbasCache[nomeAba]
-
-  const cacheKey = `cache_acad_v11_${normalizeText(nomeAba)}`
-  try {
-    const saved = JSON.parse(localStorage.getItem(cacheKey) || "null")
-    if (saved && Date.now() - saved.ts < 3 * 3600 * 1000 && saved.data?.length) {
-      academiaAbasCache[nomeAba] = saved.data
-      return saved.data
-    }
-  } catch {}
-
-  const url = `https://docs.google.com/spreadsheets/d/${ACADEMIA_SHEET_ID}/gviz/tq?tqx=out:html&sheet=${encodeURIComponent(nomeAba)}`
-  const res = await fetch(url)
-  const html = await res.text()
-
-  const doc = new DOMParser().parseFromString(html, "text/html")
-  const trs = Array.from(doc.querySelectorAll("table tr"))
-
-  if (!trs.length) {
-    throw new Error("Planilha restrita ou vazia")
-  }
-
-  const rows = trs.map(tr => {
-    const expanded = []
-    const cells = Array.from(tr.querySelectorAll("td, th"))
-    cells.forEach(td => {
-      const colspan = parseInt(td.getAttribute("colspan") || "1", 10)
-      const text = (td.innerText || td.textContent || "")
-        .replace(/\u00a0/g, " ")
-        .split("\n")
-        .map(l => l.trim())
-        .filter(Boolean)
-        .join("\n")
-
-      const aLinks = Array.from(td.querySelectorAll("a"))
-        .map(a => limparUrlGoogleRedirect(a.getAttribute("href") || ""))
-        .filter(u => u.startsWith("http"))
-
-      const textLinks = extrairUrlsTexto(text)
-      const cellObj = {
-        text,
-        links: [...new Set([...aLinks, ...textLinks])]
+      await OneSignal.Notifications.requestPermission();
+      const granted = OneSignal.Notifications.permission;
+      if (granted) {
+        document.getElementById("pushBanner").style.display = "none";
+        await sincronizarDeviceOneSignal(true);
+        if (manual) alert("🔔 Lembretes ativados com sucesso!");
+      } else if (manual) {
+        alert("Permissão bloqueada no navegador. Libere nas configurações do site.");
       }
-
-      for (let c = 0; c < colspan; c++) {
-        expanded.push(cellObj)
-      }
-    })
-    return expanded
-  })
-
-  academiaAbasCache[nomeAba] = rows
-  try {
-    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: rows }))
-  } catch {}
-
-  return rows
-}
-
-function estruturarTreinoAcademiaHTML(rows = []) {
-  let mesTitulo = "TREINO DO MÊS"
-  let treinoTitulo = ""
-  let metodoTreino = ""
-  let cadencia = ""
-  let cadenciaVideo = ""
-  let descanso = ""
-  const notas = []
-  const exercicios = []
-  let avisoCircuito = ""
-  let blocoHiit = null
-
-  const blocoTopoLinhas = []
-  const blocoTopoLinks = []
-  let idxPrimeiroExercicio = rows.length
-
-  for (let i = 0; i < rows.length; i++) {
-    const cells = rows[i] || []
-    const textos = [...new Set(cells.map(c => c.text).filter(Boolean))]
-    if (!textos.length) continue
-
-    if (/^EXERC[IÍ]CIO\s*1\b/i.test(textos[0]) || textos.some(t => /^EXERC[IÍ]CIO\s*1\b/i.test(t))) {
-      idxPrimeiroExercicio = i
-      break
+    } catch (e) {
+      console.warn("Erro OneSignal:", e);
     }
-
-    textos.forEach(t => {
-      t.split("\n").forEach(sub => {
-        const limpo = sub.trim()
-        if (limpo && !blocoTopoLinhas.includes(limpo)) blocoTopoLinhas.push(limpo)
-      })
-    })
-    blocoTopoLinks.push(...cells.flatMap(c => c.links))
-  }
-
-  const textoTopoFull = blocoTopoLinhas.join(" \n ")
-
-  const matchMes = textoTopoFull.match(/((?:T[ÔO]\s*ME\s*MEXENDO\s*)?ACADEMIA\s+TREINO\s+DE\s+[A-ZÇÃÕÁÉÍÓÚ]+)/i)
-  if (matchMes) mesTitulo = matchMes[1].trim()
-
-  const matchTreino = textoTopoFull.match(/(TREINO\s+[A-Z]\b[^\n]*?)(?=\s+M[ÉE]TODO|\s+CAD[ÊE]NCIA|\s+DESCANSO|\n|$)/i)
-  if (matchTreino) {
-    treinoTitulo = matchTreino[1].trim()
-  }
-
-  const matchMetodoTopo = textoTopoFull.match(/M[ÉE]TODO\s*[:\-]?\s*([A-ZÇÃÕÁÉÍÓÚ0-9 ]+?)(?=\s+CAD[ÊE]NCIA|\n|$)/i)
-  if (matchMetodoTopo && !/CAD[ÊE]NCIA/i.test(matchMetodoTopo[1])) {
-    metodoTreino = matchMetodoTopo[1].trim()
-  }
-
-  const matchCadNum = textoTopoFull.match(/CAD[ÊE]NCIA[\s\S]{0,60}?(\b\d{4}\b|\bCONTROLADA\b|\bCADENCIADA\b|\bLENTA\b)/i)
-  if (matchCadNum) {
-    cadencia = matchCadNum[1].trim()
-  } else {
-    const idxCadLinha = blocoTopoLinhas.findIndex(l => /CAD[ÊE]NCIA/i.test(l))
-    if (idxCadLinha !== -1) {
-      for (let k = idxCadLinha + 1; k < blocoTopoLinhas.length; k++) {
-        const cand = blocoTopoLinhas[k]
-        if (!/DESCANSO|V[ÍI]DEO|AQUECIMENTO|ALONGAMENTO|CARDIO/i.test(cand)) {
-          cadencia = cand
-          break
-        }
-      }
-    }
-  }
-
-  const matchDesc = textoTopoFull.match(/DESCANSO(?:\s+ENTRE\s+S[ÉE]RIES)?[\s\S]{0,40}?\b((?:De\s+)?\d+[^\n]{3,45}?(?:minutos?|segundos?|seg|min))/i)
-  if (matchDesc) {
-    descanso = matchDesc[1].trim()
-  } else {
-    const idxDescLinha = blocoTopoLinhas.findIndex(l => /DESCANSO/i.test(l))
-    if (idxDescLinha !== -1) {
-      for (let k = idxDescLinha + 1; k < blocoTopoLinhas.length; k++) {
-        const cand = blocoTopoLinhas[k]
-        if (!/V[ÍI]DEO|AQUECIMENTO|ALONGAMENTO|CARDIO/i.test(cand) && cand !== cadencia) {
-          descanso = cand
-          break
-        }
-      }
-    }
-  }
-
-  cadenciaVideo = [...new Set(blocoTopoLinks)][0] || ""
-
-  blocoTopoLinhas.forEach(l => {
-    if (/^(AQUECIMENTO|ALONGAMENTO|CARDIO):/i.test(l) && !notas.includes(l)) {
-      notas.push(l)
-    }
-  })
-
-  for (let i = idxPrimeiroExercicio; i < rows.length; i++) {
-    const cells = rows[i] || []
-    const textosUnicos = [...new Set(cells.map(c => c.text).filter(Boolean))]
-    const linhaUpper = textosUnicos.join(" | ").toUpperCase()
-
-    if (!textosUnicos.length) continue
-
-    if (linhaUpper.includes("VOLTAS DO CIRCUITO") || linhaUpper.includes("VOLTAS NO CIRCUITO")) {
-      avisoCircuito = textosUnicos[0].trim()
-      continue
-    }
-
-    if (linhaUpper.includes("HIIT") && !/^TREINO [A-Z]\b/i.test(textosUnicos[0] || "")) {
-      let escolha = ""
-      let specsHiit = []
-      const extrasHiit = []
-      const linksHiit = []
-
-      for (let h = i + 1; h < rows.length; h++) {
-        const rH = rows[h] || []
-        linksHiit.push(...rH.flatMap(c => c.links))
-
-        const tH = [...new Set(rH.map(c => c.text).filter(Boolean))]
-        if (!tH.length) continue
-        if (/^EXERC[IÍ]CIO\s*\d+/i.test(tH[0])) break
-
-        const joinedH = tH.join(" ").toUpperCase()
-        if (joinedH.includes("ESCOLHA UMA OP")) continue
-
-        if (joinedH.includes("AQUEC") && (joinedH.includes("TIROS") || joinedH.includes("DESCANSO"))) {
-          const valsH = [...new Set((rows[h + 1] || []).map(c => c.text).filter(Boolean))]
-          specsHiit = tH.map((label, idxSpec) => ({
-            label: label.replace(/:$/, "").trim(),
-            valor: valsH[idxSpec] || "-"
-          }))
-          h++
-          continue
-        }
-
-        const limpo = tH
-          .join(" — ")
-          .replace(/https?:\/\/\S+/g, "")
-          .replace(/▶️\s*V[ÍI]DEO(\s*DE\s*EXECU[ÇC][ÃA]O)?/gi, "")
-          .replace(/\s+/g, " ")
-          .trim()
-
-        if (!limpo || limpo === "—" || limpo === "-") continue
-
-        if (!escolha && (joinedH.includes("ESTEIRA") || joinedH.includes("BIKE") || joinedH.includes("ELÍPTICO") || joinedH.includes("ELIPTICO"))) {
-          escolha = limpo
-        } else {
-          extrasHiit.push(limpo)
-        }
-      }
-
-      blocoHiit = {
-        titulo: textosUnicos[0].replace(/https?:\/\/\S+/g, "").trim(),
-        escolha,
-        specs: specsHiit,
-        extras: [...new Set(extrasHiit)],
-        links: [...new Set(linksHiit)]
-      }
-      break
-    }
-
-    if (/^EXERC[IÍ]CIO\s*\d+/i.test(textosUnicos[0] || "")) {
-      const labelEx = textosUnicos[0]
-      const metadeHeader = Math.ceil(cells.length / 2)
-
-      let nomeEx = ""
-      let nomeSub = ""
-      let linhaNomeIdx = i + 1
-
-      for (let k = i + 1; k < Math.min(i + 4, rows.length); k++) {
-        const rowCand = rows[k] || []
-        const candUnicos = [...new Set(rowCand.map(c => c.text).filter(Boolean))]
-        if (candUnicos.length && candUnicos[0] !== labelEx) {
-          const esqTextos = [...new Set(rowCand.slice(0, metadeHeader).map(c => c.text).filter(Boolean))]
-          const dirTextos = [...new Set(rowCand.slice(metadeHeader).map(c => c.text).filter(t => t && !esqTextos.includes(t)))]
-
-          nomeEx = esqTextos[0] || candUnicos[0] || ""
-          nomeSub = dirTextos[0] || (candUnicos.length > 1 ? candUnicos[candUnicos.length - 1] : "")
-          linhaNomeIdx = k
-          break
-        }
-      }
-
-      let videosEx = []
-      let videosSub = []
-      let metodoEx = ""
-      let metodoVideo = ""
-      let trabalha = ""
-      let series = ""
-      let reps = ""
-
-      for (let j = linhaNomeIdx + 1; j < Math.min(linhaNomeIdx + 15, rows.length); j++) {
-        const r = rows[j] || []
-        const rUnicos = [...new Set(r.map(c => c.text).filter(Boolean))]
-        const rJoined = rUnicos.join(" ").toUpperCase()
-
-        if (
-          /^EXERC[IÍ]CIO\s*\d+/i.test(rUnicos[0] || "") ||
-          rJoined.includes("TREINO HIIT") ||
-          rJoined.includes("VOLTAS DO CIRCUITO") ||
-          rJoined.includes("VOLTAS NO CIRCUITO")
-        ) break
-
-        if (rJoined.includes("MÉTODO") || rJoined.includes("METODO")) {
-          metodoVideo = r.flatMap(c => c.links)[0] || metodoVideo
-          const textoMetodoBruto = rUnicos
-            .join("\n")
-            .replace(/https?:\/\/\S+/g, "")
-            .replace(/▶️\s*V[ÍI]DEO[^\n]*/gi, "")
-            .trim()
-
-          const semPrefixo = textoMetodoBruto.replace(/^M[ÉE]TODO\s*[:\-]?\s*/i, "").trim()
-          if (semPrefixo.length > 0) {
-            metodoEx = `MÉTODO: ${semPrefixo.replace(/\n+/g, " ")}`
-          } else {
-            const proxM = [...new Set((rows[j + 1] || []).map(c => c.text).filter(Boolean))]
-            const valProxM = (proxM[0] || "").replace(/https?:\/\/\S+/g, "").trim()
-            if (valProxM) metodoEx = `MÉTODO: ${valProxM}`
-          }
-          continue
-        }
-
-        if (rJoined.includes("VÍDEO") || rJoined.includes("VIDEO") || rJoined.includes("HTTP") || /\d+\s*(SEG|REPETI[ÇC][ÕO]ES|REPS?)/i.test(rJoined)) {
-          const metade = Math.ceil(r.length / 2)
-          videosEx.push(...r.slice(0, metade).flatMap(c => c.links))
-          videosSub.push(...r.slice(metade).flatMap(c => c.links))
-
-          const repCircuitoMatch = r.map(c => c.text).join(" ").match(/(\d+\s*(?:seg(?:undos?)?\s*de\s*execu[çc][ãa]o|repeti[çc][õo]es|reps?))/i)
-          if (repCircuitoMatch) reps = repCircuitoMatch[1].trim()
-        }
-
-        if (rJoined.includes("TRABALHA")) {
-          const valRow = rows[j + 1] || []
-          const vals = [...new Set(valRow.map(c => c.text).filter(Boolean))]
-          trabalha = vals[0] || "-"
-          series = vals[1] || "-"
-          reps = vals[2] || reps || "-"
-        }
-      }
-
-      const videosSubLimpos = [...new Set(videosSub)].filter(link => link !== metodoVideo)
-
-      exercicios.push({
-        label: labelEx,
-        nome: nomeEx.replace(/https?:\/\/\S+/g, "").trim(),
-        substituicao: nomeSub.replace(/https?:\/\/\S+/g, "").trim(),
-        videosEx: [...new Set(videosEx)],
-        videosSub: videosSubLimpos,
-        metodo: metodoEx,
-        metodoVideo,
-        trabalha,
-        series,
-        reps
-      })
-    }
-  }
-
-  const ehCircuito = Boolean(avisoCircuito) || normalizeText(metodoTreino).includes("circuito")
-  const voltasTexto = avisoCircuito
-    ? (avisoCircuito.match(/(\d+\s*voltas?)/i)?.[1] || avisoCircuito)
-    : "4 voltas"
-
-  exercicios.forEach(ex => {
-    if (!ex.trabalha) ex.trabalha = ehCircuito ? "Abdômen / Core" : "Geral"
-    if (!ex.series) ex.series = ehCircuito ? voltasTexto : "-"
-    if (!ex.reps) ex.reps = "-"
-  })
-
-  return { mesTitulo, treinoTitulo, metodoTreino, cadencia, cadenciaVideo, descanso, notas, exercicios, avisoCircuito, blocoHiit }
+  });
 }
 
-function selecionarAbaAcademia(nomeAba, btnEl) {
-  document.querySelectorAll(".acad-tab-btn").forEach(b => b.classList.remove("active"))
-  if (btnEl) btnEl.classList.add("active")
-  carregarFichaAcademia(nomeAba)
-}
-window.selecionarAbaAcademia = selecionarAbaAcademia
+function sincronizarDeviceOneSignal(enabled) {
+  if (!currentUser) return;
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    try {
+      await OneSignal.login(String(currentUser.id));
+      const playerId = OneSignal.User?.PushSubscription?.id || null;
 
-function abrirVideoExercicioAcademia(url, tituloEx) {
-  const modal = document.getElementById("modalPlayerTreino")
-  const wrapper = document.getElementById("playerVideoWrapper")
-  const iframe = document.getElementById("rotinaVideoIframe")
-  const titulo = document.getElementById("playerModalTitulo")
-  const subtitulo = document.getElementById("playerModalSubtitulo")
-  const listaContainer = document.getElementById("listaTreinosSemanaContainer")
-
-  const videoId = extrairVideoIdYoutube(url)
-  if (!modal || !iframe || !videoId) {
-    window.open(url, "_blank")
-    return
-  }
-
-  urlPlaylistYoutubeAtual = url
-  if (titulo) titulo.innerText = "🎬 Execução do Exercício"
-  if (subtitulo) subtitulo.innerText = tituloEx || "Assista a execução correta"
-  iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`
-  wrapper?.classList.remove("hidden")
-  if (listaContainer) {
-    listaContainer.innerHTML = `
-      <div style="text-align:center; padding:14px;">
-        <button type="button" class="btn-video-escada" onclick="window.open('${url}', '_blank')">
-          ▶️ Abrir vídeo direto no YouTube
-        </button>
-      </div>
-    `
-  }
-  modal.classList.remove("hidden")
-  document.body.style.overflow = "hidden"
-}
-window.abrirVideoExercicioAcademia = abrirVideoExercicioAcademia
-
-async function carregarFichaAcademia(nomeAbaSolicitada = "TREINO A") {
-  const container = document.getElementById("fichaAcademiaContainer")
-  const tabsRow = document.getElementById("acadTabsContainer")
-  if (!container) return
-
-  const abaAlvo = nomeAbaSolicitada || "TREINO A"
-
-  if (tabsRow) {
-    tabsRow.style.gridTemplateColumns = `repeat(${Math.min(ACADEMIA_ABAS_LISTA.length, 3)}, 1fr)`
-    tabsRow.innerHTML = ACADEMIA_ABAS_LISTA.map(nome => {
-      const isAtiva = normalizeText(nome) === normalizeText(abaAlvo)
-      return `
-        <button type="button" class="acad-tab-btn ${isAtiva ? "active" : ""}" onclick="selecionarAbaAcademia('${nome}', this)">
-          ${nome}
-        </button>
-      `
-    }).join("")
-  }
-
-  container.innerHTML = `<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Carregando ${abaAlvo}...</p>`
-
-  try {
-    const rows = await buscarDadosAbaAcademia(abaAlvo)
-
-    if (normalizeText(abaAlvo).includes("explicac") || normalizeText(abaAlvo).includes("informac")) {
-      const paragrafos = [...new Set(
-        rows
-          .map(r => [...new Set(r.map(c => c.text).filter(Boolean))].join(" • "))
-          .filter(Boolean)
-      )]
-      container.innerHTML = `
-        <div class="acad-notas-box">
-          ${paragrafos.map(p => `<p>• ${p}</p>`).join("")}
-        </div>
-      `
-      return
-    }
-
-    const treino = estruturarTreinoAcademiaHTML(rows)
-
-    const headerHtml = `
-      <div class="acad-header-card">
-        <small>${treino.mesTitulo}</small>
-        <h4>${treino.treinoTitulo || abaAlvo}</h4>
-        <div class="acad-meta-grid ${treino.metodoTreino ? "tres-colunas" : ""}">
-          ${treino.metodoTreino ? `
-            <div>
-              <strong>Método</strong>
-              <span>${treino.metodoTreino}</span>
-            </div>
-          ` : ""}
-          <div>
-            <strong>Cadência</strong>
-            <span>${treino.cadencia || "-"}</span>
-            ${treino.cadenciaVideo ? `<button type="button" class="acad-btn-video" style="margin-top:6px;" onclick="abrirVideoExercicioAcademia('${treino.cadenciaVideo}', 'Cadência (${treino.cadencia || "Execução"})')">▶️ Vídeo</button>` : ""}
-          </div>
-          <div>
-            <strong>Descanso</strong>
-            <span>${treino.descanso || "-"}</span>
-          </div>
-        </div>
-      </div>
-    `
-
-    const notasHtml = treino.notas.length
-      ? `<div class="acad-notas-box">${treino.notas.map(n => `<p>${n}</p>`).join("")}</div>`
-      : ""
-
-    const exerciciosHtml = treino.exercicios.map((ex, idx) => {
-      const nomeEsc = ex.nome
-        .replace(/[\r\n]+/g, " ")
-        .replace(/['"]/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-      const btnsVideoEx = ex.videosEx.map((v, vIdx) => `
-        <button type="button" class="acad-btn-video" onclick="abrirVideoExercicioAcademia('${v}', '${nomeEsc}')">
-          ▶️ Vídeo ${ex.videosEx.length > 1 ? vIdx + 1 : "execução"}
-        </button>
-      `).join("")
-
-      const temSub = ex.substituicao && ex.substituicao.toLowerCase() !== "pedir no suporte"
-      const btnsVideoSub = ex.videosSub.map((v, vIdx) => `
-        <button type="button" class="acad-btn-video" style="margin-top:6px;" onclick="abrirVideoExercicioAcademia('${v}', 'Substituição: ${nomeEsc}')">
-          ▶️ Vídeo substituição ${ex.videosSub.length > 1 ? vIdx + 1 : ""}
-        </button>
-      `).join("")
-
-      return `
-        <div id="acad-ex-card-${idx}" class="acad-ex-card">
-          <div class="acad-ex-top">
-            <span class="acad-ex-badge">${ex.label}</span>
-            <label class="acad-ex-check">
-              <input type="checkbox" onchange="document.getElementById('acad-ex-card-${idx}').classList.toggle('feito', this.checked)">
-              Feito
-            </label>
-          </div>
-
-          <div class="acad-ex-nome">${ex.nome}</div>
-
-          <div class="acad-ex-actions">
-            ${btnsVideoEx}
-            ${temSub ? `<button type="button" class="acad-btn-sub" onclick="document.getElementById('acad-sub-${idx}').classList.toggle('hidden')">🔄 Ver substituição ▾</button>` : ""}
-          </div>
-
-          ${temSub ? `
-            <div id="acad-sub-${idx}" class="acad-sub-box hidden">
-              <strong>Substituição:</strong><br>
-              <span>${ex.substituicao}</span><br>
-              ${btnsVideoSub}
-            </div>
-          ` : ""}
-
-          ${ex.metodo ? `
-            <div class="acad-metodo-bar">
-              <span>⚡ ${ex.metodo}</span>
-              ${ex.metodoVideo ? `<button type="button" class="acad-btn-video" onclick="abrirVideoExercicioAcademia('${ex.metodoVideo}', '${ex.metodo}')">▶️ Vídeo método</button>` : ""}
-            </div>
-          ` : ""}
-
-          <div class="acad-specs-grid">
-            <div><strong>Trabalha</strong>${ex.trabalha}</div>
-            <div><strong>Séries</strong>${ex.series}</div>
-            <div><strong>Repetições</strong>${ex.reps}</div>
-          </div>
-        </div>
-      `
-    }).join("")
-
-    const circuitoHtml = treino.avisoCircuito ? `
-      <div style="background:#dcfce7; border:1.5px solid #16a34a; color:#14532d; text-align:center; font-weight:800; font-size:13px; padding:11px; border-radius:12px; margin-bottom:12px; letter-spacing:0.4px;">
-        🔁 ${treino.avisoCircuito}
-      </div>
-    ` : ""
-
-    const hiitHtml = treino.blocoHiit ? `
-      <div class="acad-hiit-card">
-        <div class="acad-hiit-badge">🔥 PROTOCOLO FINAL • ${treino.blocoHiit.titulo}</div>
-        ${treino.blocoHiit.escolha ? `
-          <p style="margin:6px 0 10px; font-size:13px;">
-            <strong>Escolha uma opção:</strong> ${treino.blocoHiit.escolha}
-          </p>
-        ` : ""}
-        ${treino.blocoHiit.specs?.length ? `
-          <div style="display:grid; grid-template-columns:repeat(${treino.blocoHiit.specs.length}, 1fr); gap:6px; background:rgba(255,255,255,0.08); padding:9px 6px; border-radius:10px; text-align:center; margin-bottom:10px;">
-            ${treino.blocoHiit.specs.map(s => `
-              <div>
-                <div style="font-size:10px; opacity:0.8; text-transform:uppercase; font-weight:700;">${s.label}</div>
-                <div style="font-size:13px; font-weight:800; margin-top:2px;">${s.valor}</div>
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
-        ${(treino.blocoHiit.extras || []).map(l => `<p>• ${l}</p>`).join("")}
-        ${treino.blocoHiit.links.map((lk, i) => `
-          <button type="button" class="acad-btn-video" style="margin-top:8px;" onclick="abrirVideoExercicioAcademia('${lk}', 'Treino HIIT')">
-            ▶️ Vídeo explicativo HIIT ${treino.blocoHiit.links.length > 1 ? i + 1 : ""}
-          </button>
-        `).join("")}
-      </div>
-    ` : ""
-
-    container.innerHTML = headerHtml + notasHtml + exerciciosHtml + circuitoHtml + hiitHtml
-  } catch (err) {
-    console.error("Erro ficha academia:", err)
-    container.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626;">Não foi possível carregar automaticamente. Verifique se a planilha está como "Qualquer pessoa com o link".</p>`
-  }
-}
-
-function abrirEscadaPelaRotina() {
-  origemEscada = "rotinaSection"
-  showSectionGlobal?.("escadaSection")
-}
-window.abrirEscadaPelaRotina = abrirEscadaPelaRotina
-
-async function marcarRefeicaoRotina(chave, fez) {
-  if (!currentUser || !escadaEstado) return
-  const mapIds = {
-    cafe: "chkCafe",
-    almoco: "chkAlmoco",
-    lanche: "chkLanche",
-    jantar: "chkJantar"
-  }
-  const chk = document.getElementById(mapIds[chave])
-  if (chk) chk.checked = fez
-  await salvarCheckinEscada(currentUser)
-  atualizarRotinaUI()
-}
-window.marcarRefeicaoRotina = marcarRefeicaoRotina
-
-async function marcarTreinoRotina(fez) {
-  if (!currentUser || !escadaEstado) return
-  const chk = document.getElementById("escadaTreinouHoje")
-  if (chk) chk.checked = fez
-  await salvarCheckinEscada(currentUser)
-  atualizarRotinaUI()
-}
-window.marcarTreinoRotina = marcarTreinoRotina
-
-function toggleEscadaRotina() {
-  const body = document.getElementById("rotinaEscadaExpandBody")
-  const card = document.getElementById("rotinaEscadaCard")
-  if (!body || !card) return
-  body.classList.toggle("hidden")
-  card.classList.toggle("open")
-}
-window.toggleEscadaRotina = toggleEscadaRotina
-
-function toggleDadosDiaRotina(forcarEstado = null) {
-  const body = document.getElementById("rotinaDadosExpandBody")
-  const card = document.getElementById("rotinaDadosCard")
-  if (!body || !card) return
-
-  if (forcarEstado === "fechar") {
-    body.classList.add("hidden")
-    card.classList.remove("open")
-  } else if (forcarEstado === "abrir") {
-    body.classList.remove("hidden")
-    card.classList.add("open")
-  } else {
-    body.classList.toggle("hidden")
-    card.classList.toggle("open")
-  }
-}
-window.toggleDadosDiaRotina = toggleDadosDiaRotina
-
-function atualizarResumoDadosDia() {
-  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
-  const pesoVal = document.getElementById("rotinaPesoAtual")?.value
-  const calc = calcularCaloriasPorPeso(pesoVal)
-  const turnoTxt = rotinaTurnoSelecionado === "manha" ? "Manhã" : "Noite"
-  const resumoEl = document.getElementById("rotinaDadosResumo")
-
-  if (resumoEl) {
-    const pesoParte = calc ? `${pesoVal}kg (${calc.kcal} kcal)` : "Informe seu peso"
-    resumoEl.innerText = `⏰ ${hora} • ⚖️ ${pesoParte} • 🏋️ ${turnoTxt}`
-  }
-}
-
-function abrirSuporteIndividualRotina() {
-  if (clinicaAtivaConfig?.whatsapp_suporte && currentUser?.origem_clinica) {
-    const numCli = clinicaAtivaConfig.whatsapp_suporte.replace(/\D/g, "")
-    const msgCli = clinicaAtivaConfig.whatsapp_mensagem ||
-      `Oi! Sou ${currentUser.name} (${clinicaAtivaConfig.nome}) e gostaria de pedir um ajuste individual na minha rotina.`
-    window.open(`https://wa.me/${numCli}?text=${encodeURIComponent(msgCli)}`, "_blank")
-    return
-  }
-
-  const nome = currentUser?.name || "Aluno(a)"
-  const peso = document.getElementById("rotinaPesoAtual")?.value || "não informado"
-  const hora = document.getElementById("rotinaHoraAcordar")?.value || "06:00"
-  const calc = calcularCaloriasPorPeso(peso)
-  const kcalTxt = calc ? `${calc.kcal} kcal` : "a definir"
-
-  const texto = `Oi Tainan! Sou ${nome} e estou na tela Sua Rotina na Prática. Gostaria de pedir um ajuste individual (Peso: ${peso}kg | Meta: ${kcalTxt} | Acordo às: ${hora}).`
-  window.open(`https://wa.me/${WHATSAPP_SUPORTE_INDIVIDUAL}?text=${encodeURIComponent(texto)}`, "_blank")
-}
-window.abrirSuporteIndividualRotina = abrirSuporteIndividualRotina
-
-/* ---------------- ONE SIGNAL ---------------- */
-
-async function syncNotifications(user) {
-  try {
-    if (!window.OneSignal || !user?.id) return
-
-    let playerId = null
-    let tentativas = 0
-
-    while (!playerId && tentativas < 5) {
-      playerId = OneSignal.User.PushSubscription.id
-      if (!playerId) {
-        await new Promise(resolve => setTimeout(resolve, 500))
-      }
-      tentativas++
-    }
-
-    const notificationsEnabled = OneSignal.User.PushSubscription.optedIn
-    if (!playerId) return
-
-    await supabase
-      .from("user_devices")
-      .upsert({
-        user_id: user.id,
-        onesignal_player_id: playerId,
-        status: "active",
-        notifications_enabled: notificationsEnabled,
-        updated_at: new Date()
-      })
-  } catch (err) {
-    console.log("Erro sincronização:", err)
-  }
-}
-
-async function enablePush() {
-  try {
-    const permission = await OneSignal.Notifications.requestPermission()
-
-    if (permission === "denied" || Notification.permission === "denied") {
-      showBlockedMessage()
-      return
-    }
-
-    setTimeout(async () => {
-      const playerId = OneSignal.User.PushSubscription.id
-      const notificationsEnabled = OneSignal.User.PushSubscription.optedIn
-      if (!playerId) return
-
-      localStorage.setItem("onesignal_player_id", playerId)
-      const user = JSON.parse(localStorage.getItem("user"))
-      if (!user) return
-
-      const { error } = await supabase
-        .from("user_devices")
-        .upsert({
-          user_id: user.id,
+      await sbFetch("user_devices", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({
+          user_id: currentUser.id,
           onesignal_player_id: playerId,
-          status: "active",
-          notifications_enabled: notificationsEnabled,
-          updated_at: new Date()
+          notifications_enabled: enabled,
+          status: enabled ? "active" : "inactive",
+          updated_at: new Date().toISOString()
         })
-
-      if (!error) alert("INCENTIVO ATIVADO 🔔")
-    }, 1500)
-  } catch (err) {
-    console.error("Erro push:", err)
-  }
-}
-
-function showBlockedMessage() {
-  document.getElementById("pushBlockedMsg")?.classList.remove("hidden")
-}
-
-window.login = login
-window.logout = logout
-
-/* ---------------- PLANILHA DE AULAS EXTRAS (COM CACHE DE 6H) ---------------- */
-
-const PLANILHA_AULAS_CSV_URL = "https://docs.google.com/spreadsheets/d/1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo/gviz/tq?tqx=out:csv&sheet=BASE_APP"
-
-const ICONES_MODALIDADES = {
-  "GLOBAL": "🔥", "SEM IMPACTO": "👟", "HIIT": "⚡", "PERNA+GLUTEO": "🍑",
-  "SUPERIORES": "💪", "GAP": "🦵", "CARDIO": "❤️‍🔥", "RITBOX": "👊",
-  "ABDÔMEN": "🧱", "ALONGAMENTO": "🧘‍♀️", "PILATES": "🌿", "ZUMBA": "💃",
-  "FITDANCE": "🎶", "VACUUM": "🌬️", "YOGA": "🕉️", "STEP": "🪜",
-  "GLOBAL MOVE": "🏃‍♀️", "SUPRA MOVE": "🚀", "BALLET FIT": "🩰"
-}
-
-let modalidadesData = []
-let modalidadeSelecionada = null
-
-async function carregarPlanilhaAulas() {
-  if (modalidadesData.length > 0) return
-
-  try {
-    const cache = JSON.parse(localStorage.getItem("cache_aulas_extras") || "null")
-    if (cache && Date.now() - cache.ts < 6 * 3600 * 1000 && cache.data?.length) {
-      modalidadesData = cache.data
-      return
+      });
+    } catch (e) {
+      console.warn("Erro ao sincronizar device:", e);
     }
-  } catch {}
-
-  const container = document.getElementById("modalidadesContainer")
-  container.innerHTML = `<p style="grid-column:1/-1; text-align:center;">Carregando aulas...</p>`
-
-  try {
-    const res = await fetch(PLANILHA_AULAS_CSV_URL)
-    const csv = await res.text()
-
-    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) {
-      container.innerHTML = `<p style="grid-column:1/-1; text-align:center; color:#dc2626;">A planilha ainda está restrita.</p>`
-      return
-    }
-
-    const linhas = csv.split(/\r?\n/).map(l =>
-      l.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, "").trim())
-    )
-
-    const linhaCabecalhoIdx = linhas.findIndex(l =>
-      l.some(cel => cel.toUpperCase() === "GLOBAL")
-    )
-
-    if (linhaCabecalhoIdx === -1) return
-
-    const cabecalho = linhas[linhaCabecalhoIdx]
-    const resultado = []
-
-    for (let col = 0; col < cabecalho.length; col += 2) {
-      const nome = cabecalho[col]
-      if (!nome) continue
-
-      const aulas = []
-      for (let row = linhaCabecalhoIdx + 1; row < linhas.length; row++) {
-        const codigo = linhas[row][col] || ""
-        const link = linhas[row][col + 1] || ""
-        if (codigo && link.startsWith("http")) {
-          aulas.push({ codigo, link })
-        }
-      }
-
-      resultado.push({
-        nome,
-        icone: ICONES_MODALIDADES[nome.toUpperCase()] || "🏋️‍♀️",
-        aulas
-      })
-    }
-
-    modalidadesData = resultado
-    try {
-      localStorage.setItem("cache_aulas_extras", JSON.stringify({ ts: Date.now(), data: resultado }))
-    } catch {}
-  } catch (err) {
-    console.error("Erro planilha:", err)
-  }
+  });
 }
 
-function renderizarModalidades(filtro = "") {
-  modalidadeSelecionada = null
-  document.getElementById("bibliotecaMainTitle").innerText = "💃🏻🧘🏻 AULAS EXTRAS"
-  document.getElementById("backFromBiblioteca").innerText = "← VOLTAR"
-  const search = document.getElementById("searchAulasInput")
-  search.placeholder = "Buscar modalidade (ex: HIIT, Pilates, Zumba)..."
-
-  const modContainer = document.getElementById("modalidadesContainer")
-  const aulasContainer = document.getElementById("aulasListaContainer")
-  modContainer.classList.remove("hidden")
-  aulasContainer.classList.add("hidden")
-
-  const filtradas = modalidadesData.filter(m =>
-    normalizeText(m.nome).includes(normalizeText(filtro))
-  )
-
-  modContainer.innerHTML = filtradas.map(m => `
-    <button class="modalidade-card" onclick="abrirModalidade('${m.nome}')">
-      <span class="modalidade-icon">${m.icone}</span>
-      <span class="modalidade-nome">${m.nome}</span>
-      <span class="modalidade-count">${m.aulas.length} aulas</span>
-    </button>
-  `).join("")
-}
-
-function abrirModalidade(nome) {
-  const mod = modalidadesData.find(m => m.nome === nome)
-  if (!mod) return
-  modalidadeSelecionada = mod
-  document.getElementById("bibliotecaMainTitle").innerText = `${mod.icone} ${mod.nome}`
-  document.getElementById("backFromBiblioteca").innerText = "← VOLTAR PARA MODALIDADES"
-  const search = document.getElementById("searchAulasInput")
-  search.value = ""
-  search.placeholder = `Buscar aula em ${mod.nome}...`
-
-  document.getElementById("modalidadesContainer").classList.add("hidden")
-  document.getElementById("aulasListaContainer").classList.remove("hidden")
-  renderizarListaAulas()
-}
-
-function renderizarListaAulas(filtro = "") {
-  if (!modalidadeSelecionada) return
-  const aulasContainer = document.getElementById("aulasListaContainer")
-  const filtradas = modalidadeSelecionada.aulas.filter(a =>
-    normalizeText(a.codigo).includes(normalizeText(filtro))
-  )
-
-  aulasContainer.innerHTML = filtradas.length
-    ? filtradas.map(a => `
-        <div class="aula-row">
-          <div class="aula-row-info">
-            <span class="aula-row-code">Aula ${a.codigo}</span>
-            <span class="aula-row-mod">${modalidadeSelecionada.nome}</span>
-          </div>
-          <a href="${a.link}" target="_blank" rel="noopener noreferrer" class="btn-assistir-aula">▶ ASSISTIR</a>
-        </div>
-      `).join("")
-    : `<p style="text-align:center;">Nenhuma aula com link cadastrado nesta modalidade ainda.</p>`
-}
-
-window.abrirModalidade = abrirModalidade
-
-/* ---------------- BIBLIOTECA DE CONTEÚDOS EXTRAS (COM CACHE DE 6H) ---------------- */
-
-const PLANILHA_EXTRAS_CSV_URL = "https://docs.google.com/spreadsheets/d/1Zl8fF-3FM-ONv4wEVUmAYPqynrouOX5AoOKwTws6cBo/gviz/tq?tqx=out:csv&sheet=BIBLIOTECA_EXTRAS"
-
-let bibliotecaExtrasData = []
-
-async function carregarPlanilhaExtras() {
-  if (bibliotecaExtrasData.length > 0) return
-
-  try {
-    const cache = JSON.parse(localStorage.getItem("cache_bib_extras") || "null")
-    if (cache && Date.now() - cache.ts < 6 * 3600 * 1000 && cache.data?.length) {
-      bibliotecaExtrasData = cache.data
-      return
-    }
-  } catch {}
-
-  const container = document.getElementById("bibliotecaExtrasListaContainer")
-  container.innerHTML = `<p style="text-align:center;">Carregando conteúdos...</p>`
-
-  try {
-    const res = await fetch(PLANILHA_EXTRAS_CSV_URL)
-    const csv = await res.text()
-
-    if (csv.trim().startsWith("<!DOCTYPE") || csv.trim().startsWith("<html")) return
-
-    const linhas = csv.split(/\r?\n/).map(l =>
-      l.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, "").trim())
-    )
-
-    const resultado = []
-    for (let row = 1; row < linhas.length; row++) {
-      const nome = linhas[row][0] || ""
-      const link = linhas[row][1] || ""
-      if (nome && link.startsWith("http")) {
-        resultado.push({ nome, link })
-      }
-    }
-
-    bibliotecaExtrasData = resultado
-    try {
-      localStorage.setItem("cache_bib_extras", JSON.stringify({ ts: Date.now(), data: resultado }))
-    } catch {}
-  } catch (err) {
-    console.error("Erro planilha extras:", err)
-  }
-}
-
-function renderizarBibliotecaExtras(filtro = "") {
-  const container = document.getElementById("bibliotecaExtrasListaContainer")
-  const filtrados = bibliotecaExtrasData.filter(item =>
-    normalizeText(item.nome).includes(normalizeText(filtro))
-  )
-
-  container.innerHTML = filtrados.length
-    ? filtrados.map(item => `
-        <div class="aula-row">
-          <div class="aula-row-info">
-            <span class="aula-row-code">${item.nome}</span>
-          </div>
-          <a href="${item.link}" target="_blank" rel="noopener noreferrer" class="btn-assistir-aula">ver vídeo ▶️</a>
-        </div>
-      `).join("")
-    : `<p style="text-align:center;">Nenhum conteúdo encontrado.</p>`
-}
-
-/* ---------------- INSTALAR APP (IPHONE / ANDROID) ---------------- */
-
-function detectarSistemaOperacional() {
-  const ua = navigator.userAgent || navigator.vendor || window.opera
-  if (/iPad|iPhone|iPod/.test(ua) && !window.MSStream) {
-    return "iphone"
-  }
-  return "android"
-}
-
-function selecionarAbaSO(so) {
-  const tabIphone = document.getElementById("tabIphone")
-  const tabAndroid = document.getElementById("tabAndroid")
-  const instIphone = document.getElementById("instrucoesIphone")
-  const instAndroid = document.getElementById("instrucoesAndroid")
-
-  if (so === "iphone") {
-    tabIphone.classList.add("active")
-    tabAndroid.classList.remove("active")
-    instIphone.classList.remove("hidden")
-    instAndroid.classList.add("hidden")
-  } else {
-    tabAndroid.classList.add("active")
-    tabIphone.classList.remove("active")
-    instAndroid.classList.remove("hidden")
-    instIphone.classList.add("hidden")
-  }
-}
-
-function abrirModalInstalarApp() {
-  selecionarAbaSO(detectarSistemaOperacional())
-  document.getElementById("modalInstalarApp")?.classList.remove("hidden")
-}
-
-function fecharModalInstalarApp() {
-  document.getElementById("modalInstalarApp")?.classList.add("hidden")
-}
-
-if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
-  document.getElementById("btnInstalarAppFloat")?.classList.add("hidden")
-}
-
-window.abrirModalInstalarApp = abrirModalInstalarApp
-window.fecharModalInstalarApp = fecharModalInstalarApp
-window.selecionarAbaSO = selecionarAbaSO
-
-/* =========================================================
-   ESCADA DA CONSTÂNCIA (EDITÁVEL ATÉ 23H59)
-========================================================= */
-
-const ESCADA_NIVEIS = [
-  { nivel: 1, titulo: "Degrau 1", metaTexto: "1 refeição do cardápio por dia", refeicoesReq: 1, treinosSemReq: 0, proxMeta: "2 refeições do cardápio/dia" },
-  { nivel: 2, titulo: "Degrau 2", metaTexto: "2 refeições do cardápio por dia", refeicoesReq: 2, treinosSemReq: 0, proxMeta: "3 refeições do cardápio/dia" },
-  { nivel: 3, titulo: "Degrau 3", metaTexto: "3 refeições do cardápio por dia", refeicoesReq: 3, treinosSemReq: 0, proxMeta: "4 refeições do cardápio/dia" },
-  { nivel: 4, titulo: "Degrau 4", metaTexto: "4 refeições do cardápio por dia", refeicoesReq: 4, treinosSemReq: 0, proxMeta: "4 refeições/dia + 1 treino/semana" },
-  { nivel: 5, titulo: "Degrau 5", metaTexto: "4 refeições/dia + 1 treino na semana", refeicoesReq: 4, treinosSemReq: 1, proxMeta: "4 refeições/dia + 2 treinos/semana" },
-  { nivel: 6, titulo: "Degrau 6", metaTexto: "4 refeições/dia + 2 treinos na semana", refeicoesReq: 4, treinosSemReq: 2, proxMeta: "Constância Master concluída! 🏆" }
-]
-
-let escadaEstado = null
-
-function getDataHojeISO() {
-  const agora = new Date()
-  const offset = agora.getTimezoneOffset() * 60000
-  return new Date(agora - offset).toISOString().split("T")[0]
+/* ---------- ESCADA DA CONSTÂNCIA ---------- */
+function getDataLocalISO(dateObj = new Date()) {
+  const offset = dateObj.getTimezoneOffset() * 60000;
+  return new Date(dateObj.getTime() - offset).toISOString().split("T")[0];
 }
 
 function formatarDataBR(isoStr) {
-  const [ano, mes, dia] = isoStr.split("-")
-  return `${dia}/${mes}/${ano}`
+  if (!isoStr) return "--/--";
+  const [ano, mes, dia] = isoStr.split("-");
+  return `${dia}/${mes}`;
 }
 
-function calcularDiffDias(dataInicioStr, dataFimStr) {
-  const d1 = new Date(dataInicioStr + "T00:00:00")
-  const d2 = new Date(dataFimStr + "T00:00:00")
-  return Math.floor((d2 - d1) / (1000 * 60 * 60 * 24))
+function getInicioSemanaISO(dateObj = new Date()) {
+  const d = new Date(dateObj);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  return getDataLocalISO(d);
 }
 
-async function carregarEscadaConstancia(user) {
-  if (!user?.id) return
-  const hojeStr = getDataHojeISO()
+async function carregarEscada() {
+  if (!currentUser || !moduloPermitido("libera_escada")) return;
 
-  let { data, error } = await supabase
-    .from("escada_constancia")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle()
+  try {
+    const rows = await sbFetch(
+      `escada_constancia?user_id=eq.${encodeURIComponent(currentUser.id)}&select=*`
+    );
 
-  if (!data && !error) {
-    const novo = {
-      user_id: user.id,
-      nivel_atual: 1,
-      data_inicio_nivel: hojeStr,
-      data_inicio_ciclo: hojeStr,
-      dias_validos_ciclo: 0,
-      treinos_semana_1: 0,
-      treinos_semana_2: 0,
-      historico_checkins: []
-    }
-    const res = await supabase.from("escada_constancia").insert(novo).select().single()
-    data = res.data
-  }
-
-  if (!data) return
-
-  let mudou = false
-  let feedback = ""
-
-  const diasNoNivel = calcularDiffDias(data.data_inicio_nivel, hojeStr)
-  if (diasNoNivel >= 90 && data.nivel_atual > 1) {
-    data.nivel_atual -= 1
-    data.data_inicio_nivel = hojeStr
-    data.data_inicio_ciclo = hojeStr
-    data.dias_validos_ciclo = 0
-    data.treinos_semana_1 = 0
-    data.treinos_semana_2 = 0
-    feedback = "Voltamos 1 degrau para você retomar no seu ritmo com leveza! 💜"
-    mudou = true
-  }
-
-  const diasNoCiclo = calcularDiffDias(data.data_inicio_ciclo, hojeStr)
-  const infoNivel = ESCADA_NIVEIS[data.nivel_atual - 1]
-  const bateuTreinos =
-    data.treinos_semana_1 >= infoNivel.treinosSemReq &&
-    data.treinos_semana_2 >= infoNivel.treinosSemReq
-
-  if (diasNoCiclo >= 14) {
-    if (data.dias_validos_ciclo >= 10 && bateuTreinos) {
-      if (data.nivel_atual < 6) {
-        data.nivel_atual += 1
-        data.data_inicio_nivel = hojeStr
-        feedback = `🎉 Parabéns! Você subiu para o Degrau ${data.nivel_atual}!`
-      } else {
-        feedback = "🏆 Você manteve a Constância Master por mais 2 semanas!"
-      }
+    if (rows && rows.length > 0) {
+      const reg = rows[0];
+      escadaState = {
+        nivel_atual: reg.nivel_atual || 1,
+        dias_validos_ciclo: reg.dias_validos_ciclo || 0,
+        treinos_semana_1: reg.treinos_semana_1 || 0,
+        treinos_semana_2: reg.treinos_semana_2 || 0,
+        ultimo_checkin: reg.ultimo_checkin || null,
+        historico_checkins: Array.isArray(reg.historico_checkins) ? reg.historico_checkins : []
+      };
     } else {
-      feedback = "Você manteve seu degrau! Vamos repetir essas 2 semanas para consolidar."
+      const novo = {
+        user_id: currentUser.id,
+        nivel_atual: 1,
+        dias_validos_ciclo: 0,
+        treinos_semana_1: 0,
+        treinos_semana_2: 0,
+        ultimo_checkin: null,
+        historico_checkins: []
+      };
+      await sbFetch("escada_constancia", {
+        method: "POST",
+        body: JSON.stringify(novo)
+      });
+      escadaState = novo;
     }
-    data.data_inicio_ciclo = hojeStr
-    data.dias_validos_ciclo = 0
-    data.treinos_semana_1 = 0
-    data.treinos_semana_2 = 0
-    mudou = true
+
+    renderEscadaUI();
+  } catch (e) {
+    console.error("Erro ao carregar Escada:", e);
   }
-
-  if (mudou) {
-    await supabase.from("escada_constancia").update(data).eq("user_id", user.id)
-  }
-
-  escadaEstado = data
-
-  const btnSalvar = document.getElementById("btnSalvarEscada")
-  if (btnSalvar) {
-    btnSalvar.onclick = () => salvarCheckinEscada(user)
-  }
-
-  renderizarEscadaUI(feedback)
 }
 
-function renderizarEscadaUI(feedback = "") {
-  if (!escadaEstado) return
+function contarTreinosNaSemana(historico, inicioSemanaISO) {
+  return historico.filter((item) => item.treino && item.data >= inicioSemanaISO).length;
+}
 
-  const hojeStr = getDataHojeISO()
-  const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
-  const diaAtualCiclo = Math.min(14, calcularDiffDias(escadaEstado.data_inicio_ciclo, hojeStr) + 1)
-  const diasRestantesCiclo = Math.max(0, 14 - diaAtualCiclo)
-  const diasFaltamSubir = Math.max(0, 10 - escadaEstado.dias_validos_ciclo)
+function renderEscadaUI() {
+  const degrau = DEGRAUS_ESCADA.find((d) => d.nivel === escadaState.nivel_atual) || DEGRAUS_ESCADA[0];
+  const pct = Math.min(100, Math.round((escadaState.dias_validos_ciclo / 10) * 100));
 
-  document.getElementById("escadaDataHoje").innerText = `📅 Hoje: ${formatarDataBR(hojeStr)}`
-  document.getElementById("escadaCicloInfo").innerText = `Dia ${diaAtualCiclo} de 14 • Restam ${diasRestantesCiclo} dias neste ciclo`
-  document.getElementById("escadaBadgeNivel").innerText = `Degrau ${escadaEstado.nivel_atual}/6`
+  const homeNivel = document.getElementById("homeEscadaNivel");
+  const homeTitulo = document.getElementById("homeEscadaTitulo");
+  const homeSub = document.getElementById("homeEscadaSub");
+  const homeBar = document.getElementById("homeEscadaBar");
 
-  const degrausContainer = document.getElementById("escadaDegrausVisual")
-  degrausContainer.innerHTML = ESCADA_NIVEIS.map(item => {
-    const isAtual = item.nivel === escadaEstado.nivel_atual
-    const isConcluido = item.nivel < escadaEstado.nivel_atual
-    const classe = isAtual ? "atual" : isConcluido ? "concluido" : "futuro"
-    const altura = item.nivel * 13 + 14
+  if (homeNivel) homeNivel.innerText = `Degrau ${degrau.nivel}/6`;
+  if (homeTitulo) homeTitulo.innerText = degrau.tituloHome;
+  if (homeSub) homeSub.innerText = `${escadaState.dias_validos_ciclo} de 10 dias válidos neste ciclo`;
+  if (homeBar) homeBar.style.width = `${pct}%`;
 
-    return `
-      <div class="escada-degrau-col">
-        ${isAtual ? `<span class="escada-voce-tag">VOCÊ</span>` : ""}
-        <div class="escada-degrau-bar ${classe}" style="height:${altura}px;">
-          ${item.nivel}
+  const secNome = document.getElementById("escadaNivelNome");
+  const secMedalha = document.getElementById("escadaMedalha");
+  const secDesc = document.getElementById("escadaNivelDesc");
+  const secCont = document.getElementById("escadaContadorDias");
+  const secBar = document.getElementById("escadaSectionBar");
+
+  if (secNome) secNome.innerText = degrau.nome;
+  if (secMedalha) secMedalha.innerText = degrau.medalha;
+  if (secDesc) secDesc.innerText = degrau.desc;
+  if (secCont) secCont.innerText = `${escadaState.dias_validos_ciclo} / 10 dias válidos`;
+  if (secBar) secBar.style.width = `${pct}%`;
+
+  document.querySelectorAll("#escadaVisualSteps .step-node").forEach((node) => {
+    const stepNum = Number(node.dataset.step);
+    node.classList.remove("active", "done");
+    if (stepNum < degrau.nivel) node.classList.add("done");
+    if (stepNum === degrau.nivel) node.classList.add("active");
+  });
+
+  const inicioSemAtual = getInicioSemanaISO();
+  const treinosSemanaAtual = contarTreinosNaSemana(escadaState.historico_checkins, inicioSemAtual);
+
+  const elSem1 = document.getElementById("escadaTreinosSem1");
+  const elSem2 = document.getElementById("escadaTreinosSem2");
+  if (elSem1) elSem1.innerText = `${Math.min(3, treinosSemanaAtual)}/3`;
+  if (elSem2) elSem2.innerText = `${escadaState.treinos_semana_2}/3`;
+
+  const hojeISO = getDataLocalISO();
+  const dataHojeEl = document.getElementById("escadaDataHoje");
+  if (dataHojeEl) dataHojeEl.innerText = formatarDataBR(hojeISO);
+
+  const regHoje = escadaState.historico_checkins.find((h) => h.data === hojeISO);
+  if (regHoje) {
+    document.getElementById("chkRef1").checked = Boolean(regHoje.r1);
+    document.getElementById("chkRef2").checked = Boolean(regHoje.r2);
+    document.getElementById("chkRef3").checked = Boolean(regHoje.r3);
+    document.getElementById("chkRef4").checked = Boolean(regHoje.r4);
+    document.getElementById("chkTreinoHoje").checked = Boolean(regHoje.treino);
+  } else {
+    document.getElementById("chkRef1").checked = false;
+    document.getElementById("chkRef2").checked = false;
+    document.getElementById("chkRef3").checked = false;
+    document.getElementById("chkRef4").checked = false;
+    document.getElementById("chkTreinoHoje").checked = false;
+  }
+
+  atualizarPreviewCheckin();
+  renderHistoricoEscada();
+}
+
+function atualizarPreviewCheckin() {
+  const liberaDieta = moduloPermitido("libera_dieta");
+  const liberaTreino = moduloPermitido("libera_treino");
+
+  const r1 = document.getElementById("chkRef1")?.checked ? 1 : 0;
+  const r2 = document.getElementById("chkRef2")?.checked ? 1 : 0;
+  const r3 = document.getElementById("chkRef3")?.checked ? 1 : 0;
+  const r4 = document.getElementById("chkRef4")?.checked ? 1 : 0;
+  const treino = document.getElementById("chkTreinoHoje")?.checked;
+  const totalRef = r1 + r2 + r3 + r4;
+
+  const preview = document.getElementById("escadaPreviewStatus");
+  if (!preview) return;
+
+  if (!liberaDieta && liberaTreino) {
+    if (treino) {
+      preview.innerHTML = `<span style="color:#4ade80;">✅ Dia válido! Treino concluído hoje.</span>`;
+    } else {
+      preview.innerHTML = `Marque quando concluir seu treino de hoje para validar o dia.`;
+    }
+    return;
+  }
+
+  if (totalRef >= 3) {
+    preview.innerHTML = `<span style="color:#4ade80;">✅ Dia válido! (${totalRef}/4 refeições${treino && liberaTreino ? " + Treino 💪" : ""})</span>`;
+  } else {
+    preview.innerHTML = `Você marcou <strong>${totalRef}/4 refeições</strong>. Faltam ${3 - totalRef} para validar o dia.`;
+  }
+}
+
+async function salvarCheckinEscada() {
+  if (!currentUser) return;
+  const btn = document.getElementById("btnSalvarCheckinEscada");
+  btn.disabled = true;
+  btn.innerText = "Salvando...";
+
+  try {
+    const liberaDieta = moduloPermitido("libera_dieta");
+    const liberaTreino = moduloPermitido("libera_treino");
+
+    const hojeISO = getDataLocalISO();
+    const r1 = document.getElementById("chkRef1").checked;
+    const r2 = document.getElementById("chkRef2").checked;
+    const r3 = document.getElementById("chkRef3").checked;
+    const r4 = document.getElementById("chkRef4").checked;
+    const treino = document.getElementById("chkTreinoHoje").checked;
+
+    const totalRef = (r1 ? 1 : 0) + (r2 ? 1 : 0) + (r3 ? 1 : 0) + (r4 ? 1 : 0);
+    const diaValido = (!liberaDieta && liberaTreino) ? Boolean(treino) : (totalRef >= 3);
+
+    let historico = [...escadaState.historico_checkins];
+    const idxExistente = historico.findIndex((h) => h.data === hojeISO);
+    const jaEraValido = idxExistente >= 0 ? Boolean(historico[idxExistente].valido) : false;
+
+    const registroHoje = {
+      data: hojeISO,
+      r1,
+      r2,
+      r3,
+      r4,
+      refeicoes: totalRef,
+      treino,
+      valido: diaValido
+    };
+
+    if (idxExistente >= 0) {
+      historico[idxExistente] = registroHoje;
+    } else {
+      historico.push(registroHoje);
+    }
+
+    historico.sort((a, b) => a.data.localeCompare(b.data));
+    if (historico.length > 45) historico = historico.slice(-45);
+
+    let diasValidos = escadaState.dias_validos_ciclo;
+    let nivelAtual = escadaState.nivel_atual;
+
+    if (diaValido && !jaEraValido) {
+      diasValidos += 1;
+    } else if (!diaValido && jaEraValido && diasValidos > 0) {
+      diasValidos -= 1;
+    }
+
+    let subiuDegrau = false;
+    if (diasValidos >= 10) {
+      if (nivelAtual < 6) {
+        nivelAtual += 1;
+        diasValidos = 0;
+        subiuDegrau = true;
+      } else {
+        diasValidos = 10;
+      }
+    }
+
+    const inicioSemAtual = getInicioSemanaISO();
+    const treinosSemAtual = contarTreinosNaSemana(historico, inicioSemAtual);
+
+    const payload = {
+      nivel_atual: nivelAtual,
+      dias_validos_ciclo: diasValidos,
+      treinos_semana_1: Math.min(3, treinosSemAtual),
+      ultimo_checkin: hojeISO,
+      historico_checkins: historico,
+      updated_at: new Date().toISOString()
+    };
+
+    await sbFetch(`escada_constancia?user_id=eq.${encodeURIComponent(currentUser.id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    });
+
+    escadaState = {
+      ...escadaState,
+      ...payload
+    };
+
+    renderEscadaUI();
+
+    if (subiuDegrau) {
+      alert(`🎉 PARABÉNS! Você completou 10 dias válidos e subiu para o Degrau ${nivelAtual}/6!`);
+    } else {
+      alert(diaValido ? "✅ Check-in salvo! Mais 1 dia válido na sua Escada!" : "💾 Check-in atualizado!");
+    }
+  } catch (e) {
+    console.error("Erro ao salvar check-in:", e);
+    alert("Erro ao salvar check-in. Tente novamente.");
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "💾 Salvar Check-in de Hoje";
+  }
+}
+
+function renderHistoricoEscada() {
+  const container = document.getElementById("escadaHistoricoLista");
+  if (!container) return;
+
+  const lista = [...escadaState.historico_checkins].reverse().slice(0, 7);
+  if (lista.length === 0) {
+    container.innerHTML = `<p class="subtitle">Nenhum check-in registrado ainda.</p>`;
+    return;
+  }
+
+  const liberaDieta = moduloPermitido("libera_dieta");
+
+  container.innerHTML = lista
+    .map((h) => `
+      <div class="hist-row">
+        <span>
+          <strong>${formatarDataBR(h.data)}</strong>
+          ${liberaDieta ? `• ${h.refeicoes}/4 refeições` : ""}
+          ${h.treino ? "• 💪 Treinou" : ""}
+        </span>
+        <span class="hist-badge ${h.valido ? "ok" : "parcial"}">
+          ${h.valido ? "✅ Válido" : "Parcial"}
+        </span>
+      </div>
+    `)
+    .join("");
+}
+
+/* ---------- ACOMPANHAMENTO SEMANAL DE PESO ---------- */
+function getChavePesoLocal() {
+  return `tmm_peso_semanal_${currentUser?.id || "anon"}`;
+}
+
+function carregarHistoricoPeso() {
+  let registros = [];
+  try {
+    registros = JSON.parse(localStorage.getItem(getChavePesoLocal()) || "[]");
+  } catch (e) {
+    registros = [];
+  }
+
+  const homeTag = document.getElementById("homePesoUltimoTag");
+  const homeSub = document.getElementById("homePesoSub");
+  const resumoBox = document.getElementById("resumoEvolucaoPeso");
+  const listaBox = document.getElementById("listaHistoricoPeso");
+
+  if (registros.length === 0) {
+    if (homeTag) homeTag.innerText = "Registrar";
+    if (homeSub) homeSub.innerText = "Registre seu peso 1x por semana";
+    if (resumoBox) resumoBox.style.display = "none";
+    if (listaBox) listaBox.innerHTML = `<p class="subtitle">Nenhum peso registrado ainda.</p>`;
+    return;
+  }
+
+  const ultimo = registros[registros.length - 1];
+  const primeiro = registros[0];
+  const diff = +(ultimo.peso - primeiro.peso).toFixed(1);
+  const sinal = diff > 0 ? `+${diff}` : `${diff}`;
+
+  if (homeTag) homeTag.innerText = `${ultimo.peso} kg`;
+  if (homeSub) homeSub.innerText = `Último em ${formatarDataBR(ultimo.data)} (${sinal} kg)`;
+
+  if (resumoBox) {
+    resumoBox.style.display = "block";
+    resumoBox.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <span class="escada-label-mini">PESO ATUAL</span>
+          <h3 style="margin:2px 0;">${ultimo.peso} kg</h3>
+        </div>
+        <div style="text-align:right;">
+          <span class="escada-label-mini">VARIAÇÃO TOTAL</span>
+          <strong style="font-size:16px; color:${diff <= 0 ? "#4ade80" : "#facc15"};">${sinal} kg</strong>
         </div>
       </div>
-    `
-  }).join("")
-
-  document.getElementById("escadaMetaAtualTexto").innerText = infoNivel.metaTexto
-
-  const faltamEl = document.getElementById("escadaFaltamTexto")
-  if (diasFaltamSubir > 0) {
-    faltamEl.innerText = `⏳ Faltam ${diasFaltamSubir} dias válidos para subir de degrau`
-  } else {
-    faltamEl.innerText = `🔥 Meta de 10 dias atingida! Continue firme até fechar o ciclo`
+    `;
   }
 
-  const treinosSemanaAtual = diaAtualCiclo <= 7
-    ? escadaEstado.treinos_semana_1
-    : escadaEstado.treinos_semana_2
-
-  let progTexto = `Concluídos neste ciclo: ${escadaEstado.dias_validos_ciclo}/10 dias válidos`
-  if (infoNivel.treinosSemReq > 0) {
-    progTexto += ` • Treinos: Sem 1 (${escadaEstado.treinos_semana_1}/${infoNivel.treinosSemReq}) | Sem 2 (${escadaEstado.treinos_semana_2}/${infoNivel.treinosSemReq})`
-  } else {
-    progTexto += ` • 💪 Treinos na semana: ${treinosSemanaAtual} (bônus)`
-  }
-  document.getElementById("escadaProgressoTexto").innerText = progTexto
-  document.getElementById("escadaProxMetaTexto").innerHTML = `Próximo degrau: <strong>${infoNivel.proxMeta}</strong>`
-
-  const registroHoje = (escadaEstado.historico_checkins || []).find(item => item.data === hojeStr)
-  document.getElementById("chkCafe").checked = registroHoje ? Boolean(registroHoje.cafe) : false
-  document.getElementById("chkAlmoco").checked = registroHoje ? Boolean(registroHoje.almoco) : false
-  document.getElementById("chkLanche").checked = registroHoje ? Boolean(registroHoje.lanche) : false
-  document.getElementById("chkJantar").checked = registroHoje ? Boolean(registroHoje.jantar) : false
-  document.getElementById("escadaTreinouHoje").checked = registroHoje ? Boolean(registroHoje.treino) : false
-
-  const btnSalvar = document.getElementById("btnSalvarEscada")
-  btnSalvar.innerText = registroHoje ? "ATUALIZAR CHECK-IN DE HOJE" : "SALVAR CHECK-IN DE HOJE"
-
-  const mapaContainer = document.getElementById("escadaMapaNiveis")
-  if (mapaContainer) {
-    mapaContainer.innerHTML = ESCADA_NIVEIS.map(item => {
-      const isAtual = item.nivel === escadaEstado.nivel_atual
-      const isConcluido = item.nivel < escadaEstado.nivel_atual
-      const classe = isAtual ? "atual" : isConcluido ? "concluido" : ""
-      const statusHtml = isAtual
-        ? `<span class="escada-mapa-status" style="color:#ff1493;">📍 ATUAL</span>`
-        : isConcluido
-          ? `<span class="escada-mapa-status" style="color:#39ff14;">✅ FEITO</span>`
-          : `<span class="escada-mapa-status" style="color:#64748b;">🔒 Sem. ${(item.nivel - 1) * 2 + 1}-${item.nivel * 2}</span>`
-
+  if (listaBox) {
+    listaBox.innerHTML = [...registros].reverse().map((r, i, arr) => {
+      const ant = arr[i + 1];
+      let varTxt = "";
+      if (ant) {
+        const d = +(r.peso - ant.peso).toFixed(1);
+        varTxt = ` (${d > 0 ? `+${d}` : d} kg)`;
+      }
       return `
-        <div class="escada-mapa-item ${classe}">
-          <div class="escada-mapa-info">
-            <strong>Degrau ${item.nivel}</strong>
-            <span>${item.metaTexto}</span>
-          </div>
-          ${statusHtml}
+        <div class="hist-row">
+          <span>
+            <strong>${formatarDataBR(r.data)}</strong> • ${r.peso} kg${varTxt}
+            ${r.obs ? `<br><small style="color:#94a3b8;">${r.obs}</small>` : ""}
+          </span>
+          <span class="hist-badge ok">⚖️</span>
         </div>
-      `
-    }).join("")
-  }
-
-  const histContainer = document.getElementById("escadaHistoricoLista")
-  if (histContainer) {
-    const ultimos = [...(escadaEstado.historico_checkins || [])].reverse().slice(0, 7)
-    histContainer.innerHTML = ultimos.length
-      ? ultimos.map(h => `
-          <div class="escada-hist-row">
-            <span>
-              <strong>${formatarDataBR(h.data)}</strong> • ${h.refeicoes}/4 refeições ${h.treino ? "• 💪 Treinou" : ""}
-            </span>
-            <span class="escada-hist-badge ${h.valido ? "ok" : "parcial"}">
-              ${h.valido ? "✅ Meta batida" : "Parcial"}
-            </span>
-          </div>
-        `).join("")
-      : `<p style="font-size:12px; color:#94a3b8; margin:0; text-align:center;">Nenhum dia registrado ainda. Comece marcando hoje acima!</p>`
-  }
-
-  const feedbackEl = document.getElementById("escadaFeedbackMsg")
-  if (feedback) {
-    feedbackEl.innerText = feedback
-    feedbackEl.classList.remove("hidden")
+      `;
+    }).join("");
   }
 }
 
-async function salvarCheckinEscada(user) {
-  const hojeStr = getDataHojeISO()
-  if (!escadaEstado) return
+function salvarPesoSemanal() {
+  const inputPeso = document.getElementById("inputPesoSemanal");
+  const inputObs = document.getElementById("inputObsPeso");
+  const peso = parseFloat((inputPeso?.value || "").replace(",", "."));
+  const obs = (inputObs?.value || "").trim();
 
-  const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
-  const cafe = document.getElementById("chkCafe").checked
-  const almoco = document.getElementById("chkAlmoco").checked
-  const lanche = document.getElementById("chkLanche").checked
-  const jantar = document.getElementById("chkJantar").checked
-  const treinouHoje = document.getElementById("escadaTreinouHoje").checked
-
-  const totalRefeicoes = [cafe, almoco, lanche, jantar].filter(Boolean).length
-  const diaValido = totalRefeicoes >= infoNivel.refeicoesReq
-  const diaDoCiclo = calcularDiffDias(escadaEstado.data_inicio_ciclo, hojeStr)
-
-  const historicoAtual = Array.isArray(escadaEstado.historico_checkins)
-    ? escadaEstado.historico_checkins
-    : []
-
-  const historicoSemHoje = historicoAtual.filter(item => item.data !== hojeStr)
-  const registroAnteriorHoje = historicoAtual.find(item => item.data === hojeStr)
-
-  let diasValidos = escadaEstado.dias_validos_ciclo
-  if (registroAnteriorHoje?.valido) diasValidos -= 1
-  if (diaValido) diasValidos += 1
-  diasValidos = Math.max(0, diasValidos)
-
-  let tSem1 = escadaEstado.treinos_semana_1
-  let tSem2 = escadaEstado.treinos_semana_2
-
-  if (registroAnteriorHoje?.treino) {
-    if (diaDoCiclo < 7) tSem1 = Math.max(0, tSem1 - 1)
-    else tSem2 = Math.max(0, tSem2 - 1)
-  }
-  if (treinouHoje) {
-    if (diaDoCiclo < 7) tSem1 += 1
-    else tSem2 += 1
+  if (!peso || peso < 25 || peso > 350) {
+    alert("Digite um peso válido em kg (ex: 72.4).");
+    return;
   }
 
-  const bateuTreinos = tSem1 >= infoNivel.treinosSemReq && tSem2 >= infoNivel.treinosSemReq
+  let registros = [];
+  try {
+    registros = JSON.parse(localStorage.getItem(getChavePesoLocal()) || "[]");
+  } catch (e) {
+    registros = [];
+  }
 
-  let novoNivel = escadaEstado.nivel_atual
-  let novaDataNivel = escadaEstado.data_inicio_nivel
-  let novaDataCiclo = escadaEstado.data_inicio_ciclo
-  let msg = ""
+  const hojeISO = getDataLocalISO();
+  const idx = registros.findIndex((r) => r.data === hojeISO);
+  if (idx >= 0) {
+    registros[idx] = { data: hojeISO, peso, obs };
+  } else {
+    registros.push({ data: hojeISO, peso, obs });
+  }
 
-  if (diasValidos >= 10 && bateuTreinos && diaDoCiclo >= 9) {
-    if (novoNivel < 6) {
-      novoNivel += 1
-      novaDataNivel = hojeStr
-      msg = `🎉 Meta batida! Você subiu para o Degrau ${novoNivel}!`
+  localStorage.setItem(getChavePesoLocal(), JSON.stringify(registros));
+  inputPeso.value = "";
+  inputObs.value = "";
+  carregarHistoricoPeso();
+  alert("✅ Peso semanal registrado!");
+}
+
+/* ---------- ROTINA NA PRÁTICA ---------- */
+function gerarRotina() {
+  const acordar = document.getElementById("acordar").value || "07:00";
+  const peso = parseFloat(document.getElementById("peso").value);
+  const objetivo = document.getElementById("objetivo").value;
+
+  if (!peso || peso < 30 || peso > 300) {
+    alert("Digite seu peso em kg (ex: 68)");
+    return;
+  }
+
+  let fator = 24;
+  if (objetivo === "manter") fator = 29;
+  if (objetivo === "ganhar") fator = 34;
+
+  const kcal = Math.round((peso * fator) / 100) * 100;
+  const aguaLitros = ((peso * 35) / 1000).toFixed(1);
+
+  const [hStr, mStr] = acordar.split(":");
+  const baseMin = parseInt(hStr, 10) * 60 + parseInt(mStr, 10);
+
+  const fmtHora = (addMin) => {
+    const total = (baseMin + addMin) % 1440;
+    const hh = String(Math.floor(total / 60)).padStart(2, "0");
+    const mm = String(total % 60).padStart(2, "0");
+    return `${hh}:${mm}`;
+  };
+
+  document.getElementById("calorias").innerHTML = `🎯 Meta estimada: <strong>${kcal} kcal/dia</strong>`;
+  document.getElementById("agua").innerHTML = `💧 Meta de água: <strong>${aguaLitros} litros/dia</strong>`;
+  const aguaSoloEl = document.getElementById("aguaSolo");
+  if (aguaSoloEl) {
+    aguaSoloEl.innerHTML = `💧 Beba pelo menos <strong>${aguaLitros} litros de água por dia</strong> (35ml por kg de peso).`;
+  }
+
+  document.getElementById("horarios").innerHTML = `
+    ☕ <strong>Café da manhã:</strong> ${fmtHora(45)}<br>
+    🍽️ <strong>Almoço:</strong> ${fmtHora(315)}<br>
+    🥪 <strong>Café da tarde:</strong> ${fmtHora(540)}<br>
+    🌙 <strong>Jantar:</strong> ${fmtHora(750)}
+  `;
+
+  document.getElementById("resultadoRotina").style.display = "block";
+}
+
+function resetarRotina() {
+  document.getElementById("resultadoRotina").style.display = "none";
+}
+
+document.addEventListener("change", (e) => {
+  if (e.target && e.target.closest(".dias-semana")) {
+    const marcados = Array.from(document.querySelectorAll(".dias-semana input:checked")).map((i) => i.value);
+    const fb = document.getElementById("diasSelecionados");
+    if (fb) {
+      fb.innerText =
+        marcados.length > 0
+          ? `✅ Seus dias escolhidos: ${marcados.join(" • ")} (${marcados.length}/3)`
+          : "";
+    }
+  }
+});
+
+/* ---------- PARSER CSV ROBUSTO (GOOGLE SHEETS) ---------- */
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let cur = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
     } else {
-      msg = "🏆 Constância Master mantida!"
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cur.trim());
+        cur = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(cur.trim());
+        rows.push(row);
+        row = [];
+        cur = "";
+        i++;
+      } else if (ch === "\n" || ch === "\r") {
+        row.push(cur.trim());
+        rows.push(row);
+        row = [];
+        cur = "";
+      } else {
+        cur += ch;
+      }
     }
-    novaDataCiclo = hojeStr
-    diasValidos = 0
-    tSem1 = 0
-    tSem2 = 0
-  } else {
-    msg = diaValido
-      ? `✅ Salvo! (${totalRefeicoes}/4 refeições) — Dia válido contado na escada!`
-      : `✅ Salvo! (${totalRefeicoes}/4 refeições) — Você pode atualizar até 23h59 se fizer mais refeições hoje.`
   }
-
-  const novoRegistroHoje = {
-    data: hojeStr,
-    cafe,
-    almoco,
-    lanche,
-    jantar,
-    refeicoes: totalRefeicoes,
-    treino: treinouHoje,
-    valido: diaValido
+  if (cur.length > 0 || row.length > 0) {
+    row.push(cur.trim());
+    rows.push(row);
   }
+  return rows;
+}
 
-  const novoHistoricoCompleto = [...historicoSemHoje, novoRegistroHoje].sort((a, b) =>
-    a.data.localeCompare(b.data)
-  )
+async function fetchSheetCSV(sheetId, gid = "0") {
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}&t=${Date.now()}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Erro ao ler planilha");
+  const text = await res.text();
+  return parseCSV(text);
+}
 
-  const payload = {
-    nivel_atual: novoNivel,
-    data_inicio_nivel: novaDataNivel,
-    data_inicio_ciclo: novaDataCiclo,
-    dias_validos_ciclo: diasValidos,
-    treinos_semana_1: tSem1,
-    treinos_semana_2: tSem2,
-    ultimo_checkin: hojeStr,
-    historico_checkins: novoHistoricoCompleto
-  }
+function getYoutubeEmbed(url) {
+  if (!url) return null;
+  const reg = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/;
+  const match = url.match(reg);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+}
 
-  const { data, error } = await supabase
-    .from("escada_constancia")
-    .update(payload)
-    .eq("user_id", user.id)
-    .select()
-    .single()
+/* ---------- PLANO ALIMENTAR & CARDÁPIO DO DIA ---------- */
+const SHEET_DIETA_ID = "1sZ1n6g2U3n0xL8yB6v9P0mQ4rW7tY5kH2jF8dG1cV9A";
+let cachePlano = null;
+let cacheCardapio = null;
 
-  if (!error && data) {
-    escadaEstado = {
-      ...data,
-      historico_checkins: novoHistoricoCompleto
+function abrirPlano() {
+  navigate("planoSection");
+  carregarPlanoAlimentar();
+}
+
+function abrirCardapioDia() {
+  navigate("cardapioSection");
+  carregarCardapioDia();
+}
+
+async function carregarPlanoAlimentar() {
+  const tabs = document.getElementById("planoTabs");
+  const lista = document.getElementById("planoLista");
+  lista.innerHTML = `<p class="subtitle">Carregando plano alimentar...</p>`;
+
+  try {
+    if (!cachePlano) {
+      const rows = await fetchSheetCSV(SHEET_DIETA_ID, "0");
+      cachePlano = rows.slice(1).filter((r) => r[0] && r[1]);
     }
-    renderizarEscadaUI(msg)
-    atualizarRotinaUI()
-  } else {
-    alert("Erro ao salvar check-in. Tente novamente.")
+    renderTabelaPorFaixa(cachePlano, tabs, lista);
+  } catch (e) {
+    renderFallbackPlano(tabs, lista);
   }
+}
+
+async function carregarCardapioDia() {
+  const tabs = document.getElementById("cardapioTabs");
+  const lista = document.getElementById("cardapioLista");
+  lista.innerHTML = `<p class="subtitle">Carregando cardápios...</p>`;
+
+  try {
+    if (!cacheCardapio) {
+      const rows = await fetchSheetCSV(SHEET_DIETA_ID, "1498201932");
+      cacheCardapio = rows.slice(1).filter((r) => r[0] && r[1]);
+    }
+    renderTabelaPorFaixa(cacheCardapio, tabs, lista);
+  } catch (e) {
+    renderFallbackCardapio(tabs, lista);
+  }
+}
+
+function renderTabelaPorFaixa(rows, tabsEl, listaEl) {
+  const faixas = [...new Set(rows.map((r) => r[0]))];
+  if (faixas.length === 0) {
+    listaEl.innerHTML = `<p class="subtitle">Nenhum item cadastrado ainda.</p>`;
+    return;
+  }
+
+  const mostrarFaixa = (faixa) => {
+    tabsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === faixa));
+    const itens = rows.filter((r) => r[0] === faixa);
+    listaEl.innerHTML = itens
+      .map(
+        (r) => `
+        <div class="dieta-card">
+          <h4>${r[1]}</h4>
+          <p>${(r[2] || "").replace(/\n/g, "<br>")}</p>
+        </div>
+      `
+      )
+      .join("");
+  };
+
+  tabsEl.innerHTML = faixas.map((f) => `<button type="button">${f}</button>`).join("");
+  tabsEl.querySelectorAll("button").forEach((btn) => {
+    btn.onclick = () => mostrarFaixa(btn.innerText);
+  });
+  mostrarFaixa(faixas[0]);
+}
+
+function renderFallbackPlano(tabsEl, listaEl) {
+  const dados = {
+    "1400 kcal": [
+      ["☕ Café da manhã", "2 ovos mexidos + 1 fatia de pão integral + café sem açúcar + 1 fruta"],
+      ["🍽️ Almoço", "100g arroz + 1 concha pequena feijão + 120g frango grelhado + salada à vontade"],
+      ["🥪 Café da tarde", "1 iogurte natural desnatado + 1 colher de aveia + morangos"],
+      ["🌙 Jantar", "120g carne magra ou frango + legumes refogados + 80g batata ou arroz"],
+      ["🍫 Sobremesa", "1 quadradinho (10g) de chocolate 70% ou 1 gelatina zero"]
+    ],
+    "1600 kcal": [
+      ["☕ Café da manhã", "2 ovos + 2 fatias de pão integral + 1 fatia queijo minas + café"],
+      ["🍽️ Almoço", "130g arroz + 1 concha feijão + 140g frango/patinho + salada + 1 fio azeite"],
+      ["🥪 Café da tarde", "1 iogurte natural + 1 banana + 15g pasta de amendoim ou aveia"],
+      ["🌙 Jantar", "140g proteína grelhada + 100g arroz ou purê + legumes variados"],
+      ["🍫 Sobremesa", "15g chocolate meio amargo ou doce de leite zero (1 colher)"]
+    ],
+    "1800 kcal": [
+      ["☕ Café da manhã", "3 ovos mexidos + 2 fatias pão integral + 1 fruta + café"],
+      ["🍽️ Almoço", "160g arroz + 1 concha cheia feijão + 150g carne/frango + salada + azeite"],
+      ["🥪 Café da tarde", "Sanduíche natural de frango (2 fatias pão) ou vitamina com aveia"],
+      ["🌙 Jantar", "150g proteína + 130g carboidrato (arroz/mandioca) + legumes"],
+      ["🍫 Sobremesa", "20g chocolate ou 1 picolé de fruta"]
+    ]
+  };
+  const faixas = Object.keys(dados);
+  const mostrar = (f) => {
+    tabsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === f));
+    listaEl.innerHTML = dados[f]
+      .map((i) => `<div class="dieta-card"><h4>${i[0]}</h4><p>${i[1]}</p></div>`)
+      .join("");
+  };
+  tabsEl.innerHTML = faixas.map((f) => `<button type="button">${f}</button>`).join("");
+  tabsEl.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(faixas[0]);
+}
+
+function renderFallbackCardapio(tabsEl, listaEl) {
+  const dados = {
+    "Opção Prática": [
+      ["☕ Café", "Pão na chapa com 2 ovos + mamão picado"],
+      ["🍽️ Almoço", "Prato feito brasileiro: arroz, feijão, filé de frango e salada de tomate"],
+      ["🥪 Tarde", "Iogurte proteico + 1 maçã"],
+      ["🌙 Jantar", "Omelete de 3 ovos com queijo e legumes + 1 fatia de pão"]
+    ],
+    "Dia Corrido": [
+      ["☕ Café", "Vitamina rápida: leite + banana + aveia + whey"],
+      ["🍽️ Almoço", "Marmita fit: carne moída magra + arroz + brócolis"],
+      ["🥪 Tarde", "1 barra de proteína ou mix de castanhas (20g) + fruta"],
+      ["🌙 Jantar", "Wrap de rap10 integral com frango desfiado e requeijão light"]
+    ]
+  };
+  const faixas = Object.keys(dados);
+  const mostrar = (f) => {
+    tabsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === f));
+    listaEl.innerHTML = dados[f]
+      .map((i) => `<div class="dieta-card"><h4>${i[0]}</h4><p>${i[1]}</p></div>`)
+      .join("");
+  };
+  tabsEl.innerHTML = faixas.map((f) => `<button type="button">${f}</button>`).join("");
+  tabsEl.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(faixas[0]);
+}
+
+/* ---------- GUIA DE SUBSTITUIÇÕES ---------- */
+function abrirGuiaSubstituicoes() {
+  navigate("substituicoesSection");
+  const tabs = document.getElementById("subsTabs");
+  const lista = document.getElementById("subsLista");
+
+  const grupos = {
+    "🍚 Carboidratos": [
+      ["100g de Arroz cozido", "100g batata inglesa cozida • 80g batata-doce • 80g mandioca • 2 fatias de pão de forma • 1 pão francês sem miolo"]
+    ],
+    "🍗 Proteínas": [
+      ["100g de Peito de frango grelhado", "100g patinho moído • 100g tilápia/merluza • 3 ovos inteiros • 120g lombo suíno magro • 1 dose de whey (30g)"]
+    ],
+    "🫘 Leguminosas": [
+      ["1 concha de Feijão cozido (80g)", "80g lentilha • 80g grão-de-bico • 80g ervilha • 60g soja cozida"]
+    ],
+    "🥑 Gorduras Boas": [
+      ["1 colher de sopa de Azeite (10ml)", "15g pasta de amendoim • 20g castanhas/nozes • 60g abacate • 1 colher de manteiga/requeijão"]
+    ],
+    "🍎 Frutas": [
+      ["1 Banana prata média", "1 maçã • 1 pera • 1 fatia média de mamão • 10 morangos • 1 laranja • 1 fatia de melancia"]
+    ]
+  };
+
+  const nomes = Object.keys(grupos);
+  const mostrar = (g) => {
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === g));
+    lista.innerHTML = grupos[g]
+      .map((item) => `<div class="dieta-card"><h4>Base: ${item[0]}</h4><p><strong>Troque por:</strong><br>${item[1]}</p></div>`)
+      .join("");
+  };
+
+  tabs.innerHTML = nomes.map((n) => `<button type="button">${n}</button>`).join("");
+  tabs.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(nomes[0]);
+}
+
+/* ---------- CHECKLIST DIÁRIO ---------- */
+function abrirChecklist() {
+  navigate("checklistSection");
+  const container = document.getElementById("checklistItems");
+  const hoje = getDataLocalISO();
+  const key = `tmm_checklist_${currentUser?.id || "anon"}_${hoje}`;
+  const saved = JSON.parse(localStorage.getItem(key) || "{}");
+
+  const itens = [
+    { id: "agua", label: "💧 Bati minha meta de água hoje" },
+    { id: "cafe", label: "☕ Fiz meu café da manhã dentro do plano" },
+    { id: "almoco", label: "🍽️ Fiz meu almoço equilibrado" },
+    { id: "tarde", label: "🥪 Fiz meu lanche da tarde sem beliscar" },
+    { id: "jantar", label: "🌙 Fiz meu jantar dentro do plano" },
+    { id: "treino", label: "💪 Treinei ou fiz 30 min de movimento" }
+  ];
+
+  container.innerHTML = itens
+    .map(
+      (it) => `
+      <label class="checklist-row">
+        <input type="checkbox" data-id="${it.id}" ${saved[it.id] ? "checked" : ""} />
+        <span>${it.label}</span>
+      </label>
+    `
+    )
+    .join("");
+
+  container.querySelectorAll("input").forEach((inp) => {
+    inp.onchange = () => {
+      saved[inp.dataset.id] = inp.checked;
+      localStorage.setItem(key, JSON.stringify(saved));
+    };
+  });
+}
+
+/* ---------- TREINOS (CASA & ACADEMIA) ---------- */
+const SHEET_TREINO_CASA_ID = "1sZ1n6g2U3n0xL8yB6v9P0mQ4rW7tY5kH2jF8dG1cV9A";
+let cacheTreinoCasa = null;
+
+function abrirTreinoCasa() {
+  if (!moduloPermitido("libera_treino_casa")) return;
+  navigate("treinoCasaSection");
+  carregarTreinoCasa();
+}
+
+async function carregarTreinoCasa() {
+  const tabs = document.getElementById("treinoCasaTabs");
+  const lista = document.getElementById("treinoCasaLista");
+  lista.innerHTML = `<p class="subtitle">Carregando treinos em casa...</p>`;
+
+  try {
+    if (!cacheTreinoCasa) {
+      const rows = await fetchSheetCSV(SHEET_TREINO_CASA_ID, "983412091");
+      cacheTreinoCasa = rows.slice(1).filter((r) => r[0] && r[1]);
+    }
+    renderTreinosComVideo(cacheTreinoCasa, tabs, lista);
+  } catch (e) {
+    renderFallbackTreinoCasa(tabs, lista);
+  }
+}
+
+function renderTreinosComVideo(rows, tabsEl, listaEl) {
+  const cats = [...new Set(rows.map((r) => r[0]))];
+  const mostrar = (cat) => {
+    tabsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === cat));
+    const itens = rows.filter((r) => r[0] === cat);
+    listaEl.innerHTML = itens
+      .map((r) => {
+        const embed = getYoutubeEmbed(r[3] || r[2]);
+        return `
+          <div class="treino-card">
+            <h4>${r[1]}</h4>
+            <p>${(r[2] || "").replace(/\n/g, "<br>")}</p>
+            ${embed ? `<div class="video-wrap"><iframe src="${embed}" allowfullscreen></iframe></div>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+  };
+  tabsEl.innerHTML = cats.map((c) => `<button type="button">${c}</button>`).join("");
+  tabsEl.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(cats[0]);
+}
+
+function renderFallbackTreinoCasa(tabsEl, listaEl) {
+  const treinos = {
+    "⚡ Express 5-15 min": [
+      ["Circuito Queima Rápida", "3 voltas de:\n• 30s Polichinelo\n• 12 Agachamentos livres\n• 10 Flexões (joelho apoiado)\n• 20s Prancha isométrica"]
+    ],
+    "🍑 Pernas & Glúteos": [
+      ["Treino Inferior Completo", "3 séries de:\n• 15 Agachamento sumô\n• 12 Afundo alternado (cada perna)\n• 15 Elevação pélvica no chão\n• 20 Panturrilha em pé"]
+    ],
+    "💪 Superiores & Abdômen": [
+      ["Postura & Definição", "3 séries de:\n• 12 Flexão inclinada no sofá/parede\n• 15 Remada curvada (com mochila)\n• 15 Abdominal supra\n• 30s Prancha"]
+    ]
+  };
+  const cats = Object.keys(treinos);
+  const mostrar = (c) => {
+    tabsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === c));
+    listaEl.innerHTML = treinos[c]
+      .map((t) => `<div class="treino-card"><h4>${t[0]}</h4><p>${t[1].replace(/\n/g, "<br>")}</p></div>`)
+      .join("");
+  };
+  tabsEl.innerHTML = cats.map((c) => `<button type="button">${c}</button>`).join("");
+  tabsEl.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(cats[0]);
+}
+
+/* ---------- TREINO NA ACADEMIA ---------- */
+function abrirTreinoAcademia() {
+  if (!moduloPermitido("libera_treino_academia")) return;
+  navigate("treinoAcademiaSection");
+  const tabs = document.getElementById("treinoAcademiaTabs");
+  const lista = document.getElementById("treinoAcademiaLista");
+
+  const fichas = {
+    "Treino A (Inferiores)": [
+      ["Agachamento Livre ou Smith", "3 séries de 10–12 reps • Descanso 60s"],
+      ["Leg Press 45°", "3 séries de 12 reps • Descanso 60s"],
+      ["Cadeira Extensora", "3 séries de 12–15 reps • Descanso 45s"],
+      ["Mesa Flexora", "3 séries de 12 reps • Descanso 45s"],
+      ["Panturrilha em Pé", "3 séries de 15 reps • Descanso 45s"]
+    ],
+    "Treino B (Superiores)": [
+      ["Puxada Frontal na Polia", "3 séries de 12 reps • Descanso 60s"],
+      ["Remada Baixa Sentada", "3 séries de 12 reps • Descanso 60s"],
+      ["Supino Reto Máquina ou Halter", "3 séries de 10–12 reps • Descanso 60s"],
+      ["Desenvolvimento com Halteres", "3 séries de 12 reps • Descanso 45s"],
+      ["Tríceps Corda + Rosca Direta", "3 séries de 12 reps • Descanso 45s"]
+    ],
+    "Treino C (Glúteo & Core)": [
+      ["Elevação Pélvica Máquina/Barra", "4 séries de 10–12 reps • Descanso 60s"],
+      ["Cadeira Abdutora", "3 séries de 15 reps • Descanso 45s"],
+      ["Stiff com Halteres", "3 séries de 12 reps • Descanso 60s"],
+      ["Abdominal Infra + Prancha", "3 séries de 15 reps + 30s prancha"]
+    ]
+  };
+
+  const nomes = Object.keys(fichas);
+  const mostrar = (f) => {
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === f));
+    lista.innerHTML = fichas[f]
+      .map(
+        (ex, idx) => `
+        <label class="treino-card exercicio-check">
+          <div class="ex-header">
+            <input type="checkbox" />
+            <h4>${idx + 1}. ${ex[0]}</h4>
+          </div>
+          <p>${ex[1]}</p>
+        </label>
+      `
+      )
+      .join("");
+  };
+
+  tabs.innerHTML = nomes.map((n) => `<button type="button">${n}</button>`).join("");
+  tabs.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(nomes[0]);
+}
+
+/* ---------- BIBLIOTECA & AULAS EXTRAS ---------- */
+function abrirBibliotecaExtras() {
+  if (!moduloPermitido("libera_biblioteca_extras")) return;
+  navigate("bibliotecaExtrasSection");
+  const tabs = document.getElementById("bibliotecaTabs");
+  const lista = document.getElementById("bibliotecaLista");
+
+  const conteudos = {
+    "📖 E-books & Guias": [
+      ["Guia Anti-Compulsão", "Estratégias práticas para controlar a vontade de doce no fim da tarde sem cortar o que você gosta."],
+      ["Receitas Práticas Fit", "15 opções doces e salgadas rápidas para variar sua dieta sem sair das calorias."]
+    ],
+    "🧠 Mentalidade": [
+      ["Regra do 80/20 na Prática", "Como encaixar suas refeições livres no fim de semana sem perder o resultado da semana."],
+      ["Como Retomar Após um Deslize", "Errou uma refeição? Volte na próxima imediatamente — nunca na segunda-feira."]
+    ]
+  };
+
+  const cats = Object.keys(conteudos);
+  const mostrar = (c) => {
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === c));
+    lista.innerHTML = conteudos[c]
+      .map((item) => `<div class="dieta-card"><h4>${item[0]}</h4><p>${item[1]}</p></div>`)
+      .join("");
+  };
+
+  tabs.innerHTML = cats.map((c) => `<button type="button">${c}</button>`).join("");
+  tabs.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(cats[0]);
+}
+
+function carregarAulasExtras() {
+  const tabs = document.getElementById("aulasTabs");
+  const lista = document.getElementById("aulasLista");
+
+  const aulas = {
+    "💃 FitDance": [
+      ["Aula Ritmos Queima Calórica (20 min)", "Coreografias fáceis e animadas para suar em casa."]
+    ],
+    "🧘 Mobilidade & Pilates": [
+      ["Alongamento & Alívio Lombar (15 min)", "Ideal para fazer ao acordar ou antes de dormir."]
+    ]
+  };
+
+  const cats = Object.keys(aulas);
+  const mostrar = (c) => {
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.innerText === c));
+    lista.innerHTML = aulas[c]
+      .map((item) => `<div class="treino-card"><h4>${item[0]}</h4><p>${item[1]}</p></div>`)
+      .join("");
+  };
+
+  tabs.innerHTML = cats.map((c) => `<button type="button">${c}</button>`).join("");
+  tabs.querySelectorAll("button").forEach((b) => (b.onclick = () => mostrar(b.innerText)));
+  mostrar(cats[0]);
 }
