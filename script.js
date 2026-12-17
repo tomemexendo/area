@@ -1013,7 +1013,7 @@ async function atualizarCentralNotificacoes(user) {
   const passosOnboarding = [
     {
       id: "passo_grupo",
-      titulo: "1) Entre no grupo de interação",
+      titulo: "Entre no grupo de interação",
       desc: "Receba motivação diária e interaja com a galera",
       liberado: !cli || cli.libera_grupo_interacao !== false,
       acao: () => {
@@ -1023,29 +1023,25 @@ async function atualizarCentralNotificacoes(user) {
       }
     },
     {
-      id: "passo_treino",
-      titulo: "2) Acesse seu treino",
-      desc: "Veja seu treino de casa ou academia agora",
-      liberado: !cli || cli.libera_treino !== false,
-      acao: () => showSectionGlobal?.("treinoSection")
-    },
-    {
-      id: "passo_dieta",
-      titulo: "3) Acesse sua dieta",
-      desc: "Escolha seu cardápio calculado pelo seu peso",
-      liberado: !cli || cli.libera_dieta !== false,
-      acao: () => showSectionGlobal?.("dietaSection")
+      id: "passo_rotina",
+      titulo: "Acesse sua rotina personalizada",
+      desc: "Veja seus horários, refeições e treino na prática",
+      liberado: !cli || cli.libera_rotina !== false,
+      acao: () => {
+        atualizarRotinaUI()
+        showSectionGlobal?.("rotinaSection")
+      }
     },
     {
       id: "passo_notificacoes",
-      titulo: "4) Ative as notificações",
+      titulo: "Ative as notificações",
       desc: "Receba lembretes diários para não esquecer de cuidar de você",
       liberado: !cli || (cli.libera_incentivo !== false && cli.libera_notificacoes !== false),
       acao: () => enablePush()
     },
     {
       id: "passo_escada",
-      titulo: "5) Acesse a Escada da Constância",
+      titulo: "Acesse a Escada da Constância",
       desc: "Marque seu primeiro degrau hoje",
       liberado: !cli || cli.libera_escada !== false,
       acao: () => {
