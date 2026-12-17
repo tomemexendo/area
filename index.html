@@ -152,7 +152,7 @@
       <div id="listaHistoricoPesoHome" class="peso-semanal-lista"></div>
     </div>
     <!-- LINHA COM PASSO A PASSO (ESQUERDA) E ATIVAR NOTIFICAÇÕES (DIREITA) -->
-    <div class="home-top-dual">
+    <div id="homeTopDual" class="home-top-dual">
       <button id="cardPassoAPassoHome" class="dual-card dual-steps" onclick="abrirModalNotificacoes()">
         <div class="dual-top">
           <span class="dual-badge" id="homeInboxCount">5</span>
@@ -179,6 +179,8 @@
 3. Mude para “Permitir”
       </p>
     </div>
+    <!-- BLOCO 1: SEU DIA A DIA AQUI -->
+    <h3 id="tituloDiaADiaHome">👇 SEU DIA A DIA AQUI</h3>
     <!-- DESTAQUE: SUA ROTINA NA PRÁTICA -->
     <button id="btn_abrir_rotina" class="rotina-hero-btn">
       <span class="rotina-hero-icon">⚡</span>
@@ -189,9 +191,9 @@
       </span>
       <span class="rotina-hero-arrow">›</span>
     </button>
-    <!-- CATEGORIAS -->
-    <h3>👇 ACESSE TUDO POR AQUI</h3>
-    <div class="grid">
+    <!-- BLOCO 2: SEU CONTEÚDO COMPLETO -->
+    <h3 id="tituloConteudoCompletoHome">👇 SEU CONTEÚDO COMPLETO</h3>
+    <div id="homeMainGrid" class="grid">
       <button id="menu_dieta" class="btn extras-green home-category">
         <span class="category-icon">🍎</span>
         <span class="category-title">SUA DIETA</span>
@@ -329,7 +331,7 @@
       </div>
     </div>
     <!-- 2. SANFONA PRINCIPAL: DIETA -->
-    <div class="rotina-accordion">
+    <div id="rotinaDietaAccordion" class="rotina-accordion">
       <button type="button" class="rotina-acc-header dieta-acc" onclick="toggleRotinaAcc('rotinaDietaBody')">
         <div class="rotina-acc-title">
           <span class="rotina-acc-icon">🍎</span>
@@ -345,7 +347,7 @@
       </div>
     </div>
     <!-- 3. SANFONA PRINCIPAL: TREINO -->
-    <div class="rotina-accordion">
+    <div id="rotinaTreinoAccordion" class="rotina-accordion">
       <button type="button" class="rotina-acc-header treino-acc" onclick="toggleRotinaAcc('rotinaTreinoBody')">
         <div class="rotina-acc-title">
           <span class="rotina-acc-icon">💪</span>
