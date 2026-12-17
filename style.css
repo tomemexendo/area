@@ -4147,3 +4147,44 @@ body:has(#rotinaSection:not(.hidden)) .suporte-rotina-float {
   border-radius: 8px;
   font-size: 13px;
 }
+
+
+
+/* =========================================================
+   REALINHAMENTO AUTOMÁTICO QUANDO ITENS ESTÃO OCULTOS
+========================================================= */
+
+/* 1. Barra do topo (Passo a Passo + Incentivo Diário):
+   Se um sumir, o que sobrou ocupa 100% da largura sem buraco */
+.home-top-dual:has(> :not(.hidden):only-child) {
+  grid-template-columns: 1fr;
+}
+
+/* 2. Qualquer grade de 2 colunas (.grid):
+   - Se só tiver 1 card visível, ele ocupa 100% da linha
+   - Se tiver 3 cards visíveis (ímpar), o 3º estica na largura toda embaixo */
+.grid:has(> :not(.hidden):only-child) {
+  grid-template-columns: 1fr;
+}
+
+.grid > :not(.hidden):last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* Garante que o 3º item visível estique mesmo quando há itens .hidden antes dele */
+.grid:has(> :not(.hidden):nth-of-type(3)):not(:has(> :not(.hidden):nth-of-type(4))) > :not(.hidden):last-child {
+  grid-column: 1 / -1;
+}
+
+/* 3. Se uma grade inteira ou seção de acesso rápido ficar 100% vazia, esconde ela */
+.grid:not(:has(> :not(.hidden))),
+.quick-access:not(:has(> :not(.hidden))),
+.home-top-dual:not(:has(> :not(.hidden))) {
+  display: none !important;
+}
+
+/* 4. Abas de treino na Rotina (Casa / Academia):
+   Se o parceiro tiver só Treino em Casa ou só Academia, a aba única ocupa 100% */
+.rotina-treino-tabs:has(> :not(.hidden):only-child) {
+  grid-template-columns: 1fr;
+}
+
