@@ -370,6 +370,9 @@ window.addEventListener("DOMContentLoaded", () => {
           <div style="font-size:12px; font-weight:bold; color:#39ff14; margin-bottom:8px;">🎛️ O que está liberado para esta clínica?</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; font-size:12.5px;">
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input id="modIncentivo" type="checkbox" checked style="accent-color:#22c55e;"> 🔔 Incentivo diário
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input id="modDieta" type="checkbox" checked style="accent-color:#22c55e;"> 🍎 Sua dieta
             </label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
@@ -435,6 +438,7 @@ window.addEventListener("DOMContentLoaded", () => {
             : `♾️ Plano Mensal Ilimitado`
 
           const modulosAtivos = [
+            c.libera_incentivo !== false ? "Incentivo" : null,
             c.libera_dieta !== false ? "Dieta" : null,
             c.libera_treino !== false ? "Treino" : null,
             c.libera_treino_casa !== false ? "Casa" : null,
@@ -528,6 +532,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cliWhatsMsg").value = c.whatsapp_mensagem || ""
     document.getElementById("cliObs").value = c.observacoes || ""
 
+    document.getElementById("modIncentivo").checked = c.libera_incentivo !== false
     document.getElementById("modDieta").checked = c.libera_dieta !== false
     document.getElementById("modTreino").checked = c.libera_treino !== false
     document.getElementById("modTreinoCasa").checked = c.libera_treino_casa !== false
@@ -580,6 +585,7 @@ window.addEventListener("DOMContentLoaded", () => {
       cor_destaque,
       whatsapp_suporte,
       whatsapp_mensagem,
+      libera_incentivo: document.getElementById("modIncentivo").checked,
       libera_dieta: document.getElementById("modDieta").checked,
       libera_treino: document.getElementById("modTreino").checked,
       libera_treino_casa: document.getElementById("modTreinoCasa").checked,
