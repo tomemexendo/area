@@ -1,769 +1,524 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tô Me Mexendo | Sua Área do Aluno</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tô Me Mexendo</title>
+  <link rel="icon" href="logo.png" type="image/png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#081421" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tô Me Mexendo" />
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
       await OneSignal.init({
-        appId: "71ce07fb-c2a1-49f5-b4ba-34222414eb87",
+        appId: "2b8f7a64-24dd-4d98-99cd-5333f6767a29"
       });
     });
   </script>
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body>
-<!-- ========================= -->
-<!-- LOGIN NORMAL / ACESSO CLÍNICA -->
-<!-- ========================= -->
-<div id="login" class="container">
-  <div class="logo">
-    <img id="loginLogoImg" src="logo.png" alt="Logo">
-  </div>
-  <h1 id="loginTituloPrincipal">Tô Me Mexendo</h1>
-  <p id="loginSubtituloPrincipal">Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 🫵🏻</p>
-  <div class="card-login">
-    <div id="clinicaLoginBadge" class="clinica-badge-login hidden"></div>
-    <h2 id="loginCardTitulo">ACESSO RÁPIDO 👇</h2>
-    <label>Seu Primeiro Nome</label>
-    <input id="nome" placeholder="Ex: Maria">
-    <label>4 Últimos Dígitos do WhatsApp</label>
-    <input id="codigo" type="tel" placeholder="0000" maxlength="4">
-    <small id="clinicaLoginHelper" class="hidden" style="display:block; color:#94a3b8; font-size:11.5px; margin:-8px 0 14px;">
-      🔑 Primeiro acesso ou retorno: digite seu nome e os 4 últimos dígitos do WhatsApp para entrar direto.
-    </small>
-    <button id="btnLoginPrincipal" class="btn-login" onclick="login()">
-      ENTRAR
-    </button>
-  </div>
-  <p id="loginRodapeTexto">Siga @tomemexendo</p>
-</div>
-<!-- ========================= -->
-<!-- CADASTRO TESTE 30 DIAS (?convite=vip30) -->
-<!-- ========================= -->
-<div id="cadastroTeste" class="container hidden">
-  <div class="logo">
-    <img src="logo.png" alt="Logo">
-  </div>
-  <h1>Tô Me Mexendo</h1>
-  <p>🎁 Passe Livre de 30 Dias Liberado!</p>
-  <div class="card-login">
-    <h2>ATIVE SEU ACESSO 👇</h2>
-    <label>Seu Primeiro Nome</label>
-    <input id="cadNome" placeholder="Ex: Maria">
-    <label>4 Últimos Dígitos do WhatsApp</label>
-    <input id="cadWhatsapp" type="tel" placeholder="Ex: 8888" maxlength="4">
-    <small style="display:block; color:#94a3b8; font-size:11px; margin:-10px 0 15px;">
-      🔑 Você usará seu nome e esses 4 dígitos nos próximos acessos.
-    </small>
-    <button id="btnCadastrarTeste" class="btn-login" onclick="cadastrarTeste()">
-      LIBERAR MEUS 30 DIAS GRÁTIS
-    </button>
-    <button type="button" onclick="voltarParaLoginNormal()" style="width:100%; background:transparent; color:#94a3b8; font-size:12px; margin-top:14px; text-decoration:underline;">
-      Já tenho cadastro? Fazer login normal
-    </button>
-  </div>
-</div>
-<!-- ========================= -->
-<!-- TELA DE BLOQUEIO (TESTE EXPIRADO) -->
-<!-- ========================= -->
-<div id="telaBloqueio" class="container hidden">
-  <div class="logo">
-    <img id="bloqueioLogoImg" src="logo.png" alt="Logo">
-  </div>
-  <h1 id="bloqueioTitulo">Seu período de acesso encerrou 🔒</h1>
-  <p style="color:#cbd5e1;">
-    Espero que você tenha curtido a experiência! Para manter seu treino, sua dieta, a Escada da Constância e o acompanhamento ativo:
-  </p>
-  <div class="card-login" style="text-align:center;">
-    <h2 style="font-size:20px; margin-bottom:12px;">🔥 Condição Especial de Aluno</h2>
-    <p style="font-size:14px; color:#cbd5e1; line-height:1.45; margin-bottom:18px;">
-      Libere agora as trocas semanais de treino, +900 aulas extras e suporte individual no WhatsApp.
-    </p>
-    <button class="btn-login" onclick="abrirWhatsappComercial()">
-      💬 QUERO CONTINUAR COM DESCONTO
-    </button>
-    <button type="button" onclick="logout()" style="width:100%; background:transparent; color:#94a3b8; font-size:12px; margin-top:14px;">
-      Sair da conta
-    </button>
-  </div>
-</div>
-<!-- ========================= -->
-<!-- APP -->
-<!-- ========================= -->
-<div id="app" class="hidden">
-  <!-- HEADER -->
-  <div class="header">
-    <div class="header-left">
-      <div class="logo-small">
-        <img id="headerLogoImg" src="logo.png">
+
+  <!-- BOTÃO FLUTUANTE DE INSTALAÇÃO DO APP -->
+  <button id="btnInstalarApp" class="install-app-floating" type="button" onclick="instalarAppPWA()">
+    📲 Instalar app
+  </button>
+
+  <!-- TELA DE LOGIN -->
+  <div id="loginScreen" class="screen active">
+    <div class="login-card">
+      <div class="login-logo">
+        <img id="loginLogoImg" src="logo.png" alt="Logo" />
       </div>
-      <div>
-        <h2 id="headerAppTitulo">Tô Me Mexendo</h2>
-        <p>
-          Área do(a) <span id="userName"></span> 👊🏻
-        </p>
+      <div id="loginClinicaBadge" class="login-clinica-badge" style="display:none;"></div>
+      <h2 id="loginTitulo">Área do Aluno</h2>
+      <p id="loginSubtitulo">Digite seu primeiro nome e os 4 últimos dígitos do WhatsApp</p>
+      <div class="login-form">
+        <input id="loginName" type="text" placeholder="Seu primeiro nome (ex: Maria)" autocomplete="given-name" />
+        <input id="loginPhone" type="tel" maxlength="4" inputmode="numeric" placeholder="4 últimos dígitos do WhatsApp (ex: 8749)" />
+        <button id="loginBtn" type="button" onclick="login()">Entrar</button>
       </div>
+      <p id="loginError" class="login-error"></p>
+      <div id="loginAvisoConvite" class="login-aviso-convite" style="display:none;">
+        🎁 Convite ativo: <strong>30 dias grátis</strong> de acesso liberado ao entrar!
+      </div>
+      <a id="loginBtnQueroAcesso" href="https://wa.me/5511942829387?text=Quero%20acesso%20ao%20app%20T%C3%B4%20Me%20Mexendo" target="_blank" class="whatsapp-access">
+        Não tem acesso? Clique aqui
+      </a>
+    </div>
+  </div>
+
+  <!-- MODAL DE AVISO / BLOQUEIO -->
+  <div id="modalPlanoOverlay" class="modal-overlay" style="display:none;">
+    <div class="modal-card modal-plano-card">
+      <div id="modalPlanoBadge" class="modal-plano-badge">🎁 Acesso de Teste</div>
+      <h3 id="modalPlanoTitulo">Seu teste de 30 dias está ativo!</h3>
+      <p id="modalPlanoTexto" class="modal-plano-texto"></p>
+      <div class="modal-plano-acoes">
+        <a id="modalPlanoBtnWhats" href="https://wa.me/5511942829387?text=Quero%20renovar%20meu%20acesso%20no%20T%C3%B4%20Me%20Mexendo" target="_blank" class="btn-modal-whats">
+          💬 Falar no WhatsApp
+        </a>
+        <button id="modalPlanoBtnContinuar" type="button" class="btn-modal-continuar" onclick="fecharModalPlano()">
+          Continuar para o App
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE BLOQUEIO VIP (TESTE GRÁTIS) -->
+  <div id="modalVipLockOverlay" class="modal-overlay" style="display:none;">
+    <div class="modal-card modal-plano-card">
+      <div class="modal-plano-badge" style="background:rgba(255,20,147,0.18); color:#ff69b4; border-color:rgba(255,20,147,0.4);">
+        🔒 Exclusivo para Alunos Ativos
+      </div>
+      <h3 id="modalVipLockTitulo">Recurso exclusivo do Plano Completo</h3>
+      <p id="modalVipLockTexto" class="modal-plano-texto">
+        No período de teste grátis você tem acesso à Dieta, Treinos, Rotina na Prática e Escada da Constância. Para liberar o Desafio 14 Dias e as Aulas Extras, ative seu plano!
+      </p>
+      <div class="modal-plano-acoes">
+        <a id="modalVipLockBtnWhats" href="https://wa.me/5511942829387?text=Oi!%20Estou%20no%20teste%20gr%C3%A1tis%20e%20quero%20ativar%20meu%20plano%20completo%20no%20T%C3%B4%20Me%20Mexendo!" target="_blank" class="btn-modal-whats">
+          💎 Quero ativar meu plano
+        </a>
+        <button type="button" class="btn-modal-continuar" onclick="fecharModalVipLock()">
+          Voltar para o App
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER GLOBAL -->
+  <header id="appHeader" class="topbar">
+    <button id="backBtn" class="header-btn" onclick="goBack()">←</button>
+    <div class="header-logo">
+      <img id="headerLogoImg" src="logo.png" alt="Logo" />
     </div>
     <div class="header-actions">
-      <button id="btnBellNotif" class="bell-btn" onclick="abrirModalNotificacoes()" title="Passo a passo e avisos">
-        🔔
-        <span id="bellBadge" class="bell-badge hidden">0</span>
+      <button id="notifBtn" class="header-btn notif-btn" onclick="abrirModalNotificacoes()" title="Avisos e novidades">
+        🔔<span id="notifBadge" class="notif-badge" style="display:none;">0</span>
       </button>
-      <button class="logout" onclick="logout()">
-        Sair
-      </button>
+      <button class="header-btn" onclick="openMenu()">☰</button>
+    </div>
+  </header>
+
+  <!-- MODAL NOTIFICAÇÕES SININHO -->
+  <div id="modalNotifOverlay" class="modal-overlay" style="display:none;" onclick="if(event.target===this) fecharModalNotificacoes()">
+    <div class="modal-card modal-notif-card">
+      <div class="modal-notif-header">
+        <h3>🔔 Avisos & Novidades</h3>
+        <button type="button" class="modal-notif-close" onclick="fecharModalNotificacoes()">✕</button>
+      </div>
+      <div id="listaNotifModal" class="lista-notif-modal">
+        <p class="notif-vazio">Nenhum aviso no momento.</p>
+      </div>
     </div>
   </div>
-  <!-- ========================= -->
+
+  <!-- MENU LATERAL -->
+  <div id="sideMenu" class="side-menu">
+    <div class="menu-header">
+      <span id="menuTituloApp">Menu</span>
+      <button onclick="closeMenu()">✕</button>
+    </div>
+    <button id="menuBtnHome" onclick="navigate('homeScreen')">🏠 Início</button>
+    <button id="menuBtnEscada" onclick="navigate('escadaSection')">🪜 Escada da Constância</button>
+    <button id="menuBtnRotina" onclick="navigate('rotinaSection')">⚡ Rotina na prática</button>
+    <button id="menuBtnDieta" onclick="navigate('dietaSection')">🍎 Sua dieta</button>
+    <button id="menuBtnTreino" onclick="navigate('treinoSection')">💪 Seu treino</button>
+    <button id="menuBtnPeso" style="display:none;" onclick="navigate('pesoSection')">⚖️ Peso semanal</button>
+    <button id="menuBtnDesafio" onclick="abrirDesafio14Dias()">🏆 Desafio 14 Dias <span id="tagLockMenuDesafio" class="vip-lock-pill" style="display:none;">🔒</span></button>
+    <button id="menuBtnExtras" onclick="navigate('extrasSection')">📚 Extras</button>
+    <hr style="border-color: rgba(255,255,255,0.1); margin: 10px 0;">
+    <button onclick="ativarNotificacoes(true)">🔔 Ativar lembretes</button>
+    <button id="menuBtnSuporte" onclick="abrirSuporteWhatsApp()">💬 Suporte WhatsApp</button>
+    <button onclick="logout()" style="color: #ff6b6b;">🚪 Sair da conta</button>
+  </div>
+
   <!-- HOME -->
-  <!-- ========================= -->
-  <div id="homeSection" class="layout-single">
-    <div id="bannerTesteStatus" class="teste-status-bar hidden">
-      <span id="textoDiasRestantes">⏳ Teste grátis ativo</span>
-      <button type="button" onclick="abrirWhatsappComercial()">Virar Aluno VIP ›</button>
-    </div>
-    <div class="card welcome-card">
-      <h2>
-        Bem-vindo(a), <span id="userName2"></span> 👋
-      </h2>
-      <p id="welcomeSubtitulo">
-        Treino, Dieta, Incentivo e Acompanhamento: tudo que você precisa está aqui!
-      </p>
-    </div>
-    <!-- MÓDULO EXTRA: ACOMPANHAMENTO SEMANAL DE PESO (APARECE APENAS QUANDO ATIVADO NA CLÍNICA) -->
-    <div id="moduloPesoSemanalCard" class="card-peso-semanal hidden">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <h3>⚖️ Registro Semanal de Peso</h3>
-        <span style="font-size:11px; color:var(--cor-destaque, #39ff14); font-weight:800;">Acompanhamento</span>
+  <div id="homeScreen" class="screen">
+    <div class="home-container">
+      <div class="greeting">
+        <h2 id="welcomeText">Olá! 👋</h2>
+        <p id="statusPlanoHome" class="status-plano-pill" style="display:none;"></p>
+        <p id="bannerParceiroInfo" class="parceiro-modo-pill" style="display:none;"></p>
       </div>
-      <p style="font-size:12px; color:#cbd5e1; margin:4px 0 10px;">
-        Registre seu peso 1x por semana para acompanhar sua evolução:
-      </p>
-      <div class="peso-semanal-row">
-        <input id="inputPesoSemanalHome" type="number" step="0.1" min="30" max="300" placeholder="Ex: 68.5 kg">
-        <button type="button" id="btnSalvarPesoSemanalHome" onclick="salvarPesoSemanalHome()">
-          Salvar
+
+      <!-- BANNER DE NOTIFICAÇÕES PUSH -->
+      <div id="pushBanner" class="push-banner" style="display: none;">
+        <div class="push-banner-text">
+          <strong>🔔 Lembretes de treino e dieta</strong>
+          <span>Ative para receber avisos na hora certa</span>
+        </div>
+        <button onclick="ativarNotificacoes()">Ativar</button>
+      </div>
+
+      <!-- CARD ESCADA DA CONSTÂNCIA -->
+      <div id="cardHomeEscada" class="escada-home-card" onclick="navigate('escadaSection')">
+        <div class="escada-home-top">
+          <span class="escada-badge-pill">🪜 ESCADA DA CONSTÂNCIA</span>
+          <span id="homeEscadaNivel" class="escada-nivel-tag">Degrau 1/6</span>
+        </div>
+        <div class="escada-home-mid">
+          <div class="escada-home-info">
+            <strong id="homeEscadaTitulo">Começando a Subir</strong>
+            <span id="homeEscadaSub">0 de 10 dias válidos neste ciclo</span>
+          </div>
+          <span class="escada-home-cta">Marcar hoje →</span>
+        </div>
+        <div class="escada-progress-track">
+          <div id="homeEscadaBar" class="escada-progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- CARD PESO SEMANAL -->
+      <div id="cardHomePeso" class="escada-home-card" style="display:none; border-color: rgba(250,204,21,0.45);" onclick="navigate('pesoSection')">
+        <div class="escada-home-top">
+          <span class="escada-badge-pill" style="background:rgba(250,204,21,0.16); color:#facc15;">⚖️ CONTROLE DE PESO</span>
+          <span id="homePesoUltimoTag" class="escada-nivel-tag" style="color:#facc15;">Registrar</span>
+        </div>
+        <div class="escada-home-mid">
+          <div class="escada-home-info">
+            <strong id="homePesoTitulo">Acompanhamento Semanal</strong>
+            <span id="homePesoSub">Registre seu peso 1x por semana</span>
+          </div>
+          <span class="escada-home-cta" style="color:#facc15;">Abrir →</span>
+        </div>
+      </div>
+
+      <!-- BOTÕES PRINCIPAIS -->
+      <div id="homeMainButtons" class="main-buttons">
+        <button id="btnHomeRotina" class="big-btn" onclick="navigate('rotinaSection')">⚡ Sua rotina na prática</button>
+        <button id="btnHomeDieta" class="big-btn" onclick="navigate('dietaSection')">🍎 Sua dieta</button>
+        <button id="btnHomeTreino" class="big-btn" onclick="navigate('treinoSection')">💪 Seu treino</button>
+        <button id="btnHomeExtras" class="big-btn" onclick="navigate('extrasSection')">📚 Extras</button>
+      </div>
+
+      <!-- BOTÕES SECUNDÁRIOS -->
+      <div id="homeSecondaryButtons" class="secondary-buttons">
+        <a id="grupoInteracao" href="#" target="_blank" class="sec-btn">💬 Grupo de interação</a>
+        <a id="grupoAvisos" href="#" target="_blank" class="sec-btn">📢 Grupo de avisos</a>
+        <button id="btnDesafio14" type="button" class="sec-btn" onclick="abrirDesafio14Dias()">
+          🏆 Desafio 14 Dias <span id="badgeLockDesafio" class="vip-lock-badge" style="display:none;">🔒 Plano Ativo</span>
         </button>
+        <a id="registrePontos" href="#" target="_blank" class="sec-btn">⭐ Registre seus pontos</a>
       </div>
-      <div id="listaHistoricoPesoHome" class="peso-semanal-lista"></div>
-    </div>
-    <!-- LINHA COM PASSO A PASSO (ESQUERDA) E ATIVAR NOTIFICAÇÕES (DIREITA) -->
-    <div class="home-top-dual">
-      <button id="cardPassoAPassoHome" class="dual-card dual-steps" onclick="abrirModalNotificacoes()">
-        <div class="dual-top">
-          <span class="dual-badge" id="homeInboxCount">5</span>
-          <span class="dual-arrow">›</span>
-        </div>
-        <strong>📋 PASSO A PASSO</strong>
-        <small id="homeInboxSubtitle">Complete seus passos iniciais</small>
-      </button>
-      <button id="enablePush" class="dual-card dual-push">
-        <div class="dual-top">
-          <span class="dual-icon">🔔</span>
-          <span class="dual-arrow">›</span>
-        </div>
-        <strong>ATIVAR INCENTIVO</strong>
-        <small>Lembretes diários na correria</small>
-      </button>
-    </div>
-    <div id="pushBlockedMsg" class="card help hidden">
-      <h2>🔔 Notificações bloqueadas</h2>
-      <p>Seu navegador bloqueou as notificações. Para ativar:</p>
-      <p>
-1. Clique no 🔒 ao lado da URL<br>
-2. Vá em “Notificações”<br>
-3. Mude para “Permitir”
-      </p>
-    </div>
-    <!-- DESTAQUE: SUA ROTINA NA PRÁTICA -->
-    <button id="btn_abrir_rotina" class="rotina-hero-btn">
-      <span class="rotina-hero-icon">⚡</span>
-      <span class="rotina-hero-content">
-        <span class="rotina-hero-tag">SEU DIA A DIA NA PRÁTICA</span>
-        <strong>ROTINA PERSONALIZADA</strong>
-        <small>Horários, Meta do dia, Refeições e Treino: tudo fácil pra aplicar ✓</small>
-      </span>
-      <span class="rotina-hero-arrow">›</span>
-    </button>
-    <!-- CATEGORIAS -->
-    <h3>👇 ACESSE TUDO POR AQUI</h3>
-    <div class="grid">
-      <button id="menu_dieta" class="btn extras-green home-category">
-        <span class="category-icon">🍎</span>
-        <span class="category-title">SUA DIETA</span>
-        <span class="category-description">Calculada e fácil de seguir</span>
-      </button>
-      <button id="menu_treino" class="btn treino-dark home-category">
-        <span class="category-icon">💪</span>
-        <span class="category-title">SEU TREINO</span>
-        <span class="category-description">Rápido e eficiente<br>pra casa ou academia</span>
-      </button>
-      <button id="menu_desafio" class="btn desafio-dark home-category" style="position:relative;">
-        <span id="badgeCadeadoDesafio" class="lock-pill hidden" style="position:absolute; top:10px; right:10px;">🔒 VIP</span>
-        <span class="category-icon">🏆</span>
-        <span class="category-title">DESAFIO 14 DIAS</span>
-        <span class="category-description">Incentivo e prêmios para resgatar sua motivação</span>
-      </button>
-      <button id="menu_extras" class="btn extras-green home-category">
-        <span class="category-icon">📚</span>
-        <span class="category-title">EXTRAS</span>
-        <span class="category-description">Grupo de interação, conteúdos, e mais...</span>
-      </button>
-    </div>
-    <!-- ACESSO RÁPIDO -->
-    <h3>⚡ ACESSO RÁPIDO</h3>
-    <div class="quick-access">
-      <button id="home_diario" class="quick-card quick-purple">
-        <span class="quick-icon">✍🏻</span>
-        <span class="quick-content">
-          <strong>PREENCHER MEU DIÁRIO</strong>
-          <small>Registre sua rotina e acumule pontos</small>
-        </span>
-        <span class="quick-arrow">›</span>
-      </button>
-      <button id="home_whatsapp" class="quick-card quick-red">
-        <span class="quick-icon">💬</span>
-        <span class="quick-content">
-          <strong>PRECISO DE AJUDA</strong>
-          <small>Traga suas dúvidas e dificuldades</small>
-        </span>
-        <span class="quick-arrow">›</span>
-      </button>
     </div>
   </div>
-  <!-- ========================= -->
-  <!-- TELA: SUA ROTINA NA PRÁTICA -->
-  <!-- ========================= -->
-  <div id="rotinaSection" class="layout-single hidden">
-    <button id="backFromRotina" class="btn blue">← VOLTAR</button>
-    <h2>⚡ SUA ROTINA NA PRÁTICA</h2>
-    <!-- CARD SEUS DADOS DO DIA (MINIMIZADO APÓS SALVAR) -->
-    <div id="rotinaDadosCard" class="rotina-dados-card">
-      <button type="button" class="rotina-dados-toggle-header" onclick="toggleDadosDiaRotina()">
-        <div class="rotina-dados-header-text">
-          <span class="rotina-dados-mini-label">⚙️ SEUS DADOS DO DIA</span>
-          <strong id="rotinaDadosResumo" class="rotina-dados-resumo">⏰ 06:00 • Informe seu peso • 🏋️ Manhã</strong>
-        </div>
-        <div class="rotina-dados-header-right">
-          <span class="rotina-dados-edit-tag">Editar</span>
-          <span id="rotinaDadosChevron" class="rotina-dados-chevron">▾</span>
-        </div>
-      </button>
-      <!-- FORMULÁRIO EXPANSÍVEL -->
-      <div id="rotinaDadosExpandBody" class="rotina-dados-expand">
-        <div class="rotina-perfil-card">
-          <div class="rotina-perfil-header">
-            <strong>⚙️ Seus Dados do Dia</strong>
-            <span id="rotinaStatusSalvo" class="rotina-salvo-pill">Salvo na sua conta</span>
-          </div>
-          <div class="rotina-inputs-grid">
-            <div class="rotina-field">
-              <label for="rotinaHoraAcordar">⏰ Hora que acorda</label>
-              <input type="time" id="rotinaHoraAcordar" value="06:00">
-            </div>
-            <div class="rotina-field">
-              <label for="rotinaPesoAtual">⚖️ Peso atual (kg)</label>
-              <input type="number" id="rotinaPesoAtual" placeholder="Ex: 72" step="0.1" min="30" max="300">
-            </div>
-          </div>
-          <div class="rotina-field" style="margin-top:8px;">
-            <label>🏋️ Prefere treinar em qual período?</label>
-            <div class="rotina-turno-tabs">
-              <button type="button" id="btnTurnoManha" class="turno-btn active" onclick="selecionarTurnoTreino('manha')">
-                🌅 Manhã
-              </button>
-              <button type="button" id="btnTurnoNoite" class="turno-btn" onclick="selecionarTurnoTreino('noite')">
-                🌙 Noite
-              </button>
-            </div>
-          </div>
-          <!-- RECOMENDAÇÃO PRO SEU OBJETIVO -->
-          <div id="rotinaCaloriasBox" class="rotina-objetivo-box">
-            <span class="rotina-obj-label">🎯 RECOMENDAÇÃO PRO SEU OBJETIVO</span>
-            <div class="rotina-obj-grid">
-              <div class="rotina-obj-left">
-                <span class="rotina-obj-mini">Calorias</span>
-                <strong id="rotinaKcalValor">Informe seu peso</strong>
-              </div>
-              <div class="rotina-obj-right">
-                <span>🍽️ <strong>4 refeições</strong> por dia</span>
-                <span>💪 Treinos na semana: <strong>2 dias no mínimo</strong></span>
-              </div>
-            </div>
-          </div>
-          <button type="button" id="btnSalvarRotinaPerfil" class="btn-salvar-rotina">
-            💾 SALVAR E CALCULAR MEUS HORÁRIOS
-          </button>
-        </div>
-      </div>
-    </div>
-    <!-- CARD DA ESCADA DA CONSTÂNCIA VISUAL (MINIMIZADO POR PADRÃO) -->
-    <div id="rotinaEscadaCard" class="rotina-escada-destaque">
-      <button type="button" class="rotina-escada-toggle-header" onclick="toggleEscadaRotina()">
-        <div class="rotina-escada-header-text">
-          <span class="rotina-escada-mini-label">🎯 SUA META ATUAL:</span>
-          <strong id="rotinaEscadaMetaResumo" class="rotina-escada-meta-resumo">Incluir 1 refeição do cardápio por dia</strong>
-        </div>
-        <div class="rotina-escada-header-right">
-          <span id="rotinaEscadaBadge" class="rotina-meta-badge">Em andamento</span>
-          <span id="rotinaEscadaChevron" class="rotina-escada-chevron">▾</span>
-        </div>
-      </button>
-      <div id="rotinaEscadaExpandBody" class="rotina-escada-expand hidden">
-        <div class="rotina-escada-top">
-          <span id="rotinaEscadaTitulo" class="rotina-escada-degrau">🪜 ESCADA DA CONSTÂNCIA • DEGRAU 1/6</span>
-        </div>
-        <div id="rotinaEscadaVisualMini" class="rotina-escada-steps"></div>
-        <div class="rotina-escada-meta-box">
-          <span class="rotina-escada-only">🎯 SUA META ATUAL É ESSA:</span>
-          <strong id="rotinaEscadaMetaDestaque">1 refeição do cardápio por dia</strong>
-        </div>
-        <div class="rotina-escada-footer" onclick="abrirEscadaPelaRotina()">
-          <small id="rotinaEscadaSub">Feito hoje: 0/1</small>
-          <span class="rotina-escada-link">Ver detalhes da escada ›</span>
-        </div>
-      </div>
-    </div>
-    <!-- 2. SANFONA PRINCIPAL: DIETA -->
-    <div class="rotina-accordion">
-      <button type="button" class="rotina-acc-header dieta-acc" onclick="toggleRotinaAcc('rotinaDietaBody')">
-        <div class="rotina-acc-title">
-          <span class="rotina-acc-icon">🍎</span>
+
+  <!-- ESCADA DA CONSTÂNCIA -->
+  <div id="escadaSection" class="screen">
+    <div class="section-box">
+      <h2>🪜 Escada da Constância</h2>
+      <p class="subtitle">Suba um degrau a cada ciclo de 10 dias cumprindo sua meta diária.</p>
+
+      <div class="escada-status-card">
+        <div class="escada-degrau-header">
           <div>
-            <strong>MINHA DIETA DE HOJE</strong>
-            <small>Horários calculados, opções e check-in automático</small>
+            <span class="escada-label-mini">SEU NÍVEL ATUAL</span>
+            <h3 id="escadaNivelNome">Degrau 1 — Começando</h3>
           </div>
+          <div id="escadaMedalha" class="escada-medalha">🥉</div>
         </div>
-        <span class="rotina-acc-chevron">▼</span>
-      </button>
-      <div id="rotinaDietaBody" class="rotina-acc-body hidden">
-        <div id="rotinaRefeicoesContainer"></div>
-      </div>
-    </div>
-    <!-- 3. SANFONA PRINCIPAL: TREINO -->
-    <div class="rotina-accordion">
-      <button type="button" class="rotina-acc-header treino-acc" onclick="toggleRotinaAcc('rotinaTreinoBody')">
-        <div class="rotina-acc-title">
-          <span class="rotina-acc-icon">💪</span>
-          <div>
-            <strong>MEU TREINO DE HOJE</strong>
-            <small id="rotinaHorarioTreinoSugestao">Sugestão: calcule seus horários acima</small>
+        <p id="escadaNivelDesc" class="escada-nivel-desc">Foco total em construir o ritmo base da semana.</p>
+
+        <div class="escada-visual-steps" id="escadaVisualSteps">
+          <div class="step-node active" data-step="1">1</div>
+          <div class="step-node" data-step="2">2</div>
+          <div class="step-node" data-step="3">3</div>
+          <div class="step-node" data-step="4">4</div>
+          <div class="step-node" data-step="5">5</div>
+          <div class="step-node" data-step="6">6</div>
+        </div>
+
+        <div class="escada-meta-box">
+          <div class="escada-meta-row">
+            <span>Progresso do degrau</span>
+            <strong id="escadaContadorDias">0 / 10 dias válidos</strong>
           </div>
-        </div>
-        <span class="rotina-acc-chevron">▼</span>
-      </button>
-      <div id="rotinaTreinoBody" class="rotina-acc-body hidden">
-        <div class="rotina-treino-tabs">
-          <button type="button" id="tabRotinaCasa" class="rotina-sub-tab active" onclick="selecionarLocalTreinoRotina('casa')">
-            🏠 Treino em Casa
-          </button>
-          <button type="button" id="tabRotinaAcademia" class="rotina-sub-tab" onclick="selecionarLocalTreinoRotina('academia')">
-            🏋️ Treino na Academia
-          </button>
-        </div>
-        <div id="painelRotinaCasa" class="rotina-treino-panel">
-          <p style="font-size:12px; margin:0 0 10px;">
-            Escolha uma opção para abrir a lista dos treinos aqui no app:
-          </p>
-          <div class="rotina-casa-opcoes">
-            <button type="button" id="btnPlayerTreinoCompleto" class="btn-video-escada" onclick="abrirPlaylistCasaRotina('completo')">
-              ▶️ TREINO COMPLETO PRA CASA
-            </button>
-            <button type="button" id="btnPlayerTreino5Min" class="btn-video-escada btn-5min" onclick="abrirPlaylistCasaRotina('5min')">
-              ⚡ TREINO DE 5 MINUTOS
-            </button>
+          <div class="escada-progress-track large">
+            <div id="escadaSectionBar" class="escada-progress-fill" style="width: 0%;"></div>
           </div>
-        </div>
-        <div id="painelRotinaAcademia" class="rotina-treino-panel hidden">
-          <div id="acadTabsContainer" class="acad-tabs-row">
-            <button type="button" class="acad-tab-btn active" onclick="selecionarAbaAcademia('TREINO A', this)">🏋️ Treino A</button>
-            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO B', this)">💪 Treino B</button>
-            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('TREINO C', this)">🔥 Treino C</button>
-            <button type="button" class="acad-tab-btn" onclick="selecionarAbaAcademia('EXPLICAÇÕES', this)">ℹ️ Regras</button>
-          </div>
-          <div id="fichaAcademiaContainer" class="acad-ficha-box">
-            <p style="text-align:center; font-size:12px; color:#64748b;">Carregando ficha de academia...</p>
-          </div>
-          <button type="button" id="btnAbrirLinkAcademiaCompleto" class="btn-outline-rotina" style="margin-top:10px;">
-            📄 Abrir planilha original completa
-          </button>
-        </div>
-        <div class="rotina-treino-check-box">
-          <span>Concluiu o treino de hoje?</span>
-          <div class="rotina-check-btns">
-            <button type="button" id="btnTreinoFeitoSim" class="r-chk-btn sim" onclick="marcarTreinoRotina(true)">
-              ✅ Fiz o treino
-            </button>
-            <button type="button" id="btnTreinoFeitoNao" class="r-chk-btn nao" onclick="marcarTreinoRotina(false)">
-              ❌ Não fiz
-            </button>
+          <div class="escada-treinos-row">
+            <span>💪 Treinos Sem. 1: <strong id="escadaTreinosSem1">0/3</strong></span>
+            <span>💪 Treinos Sem. 2: <strong id="escadaTreinosSem2">0/3</strong></span>
           </div>
         </div>
       </div>
-    </div>
-    <div style="height:60px;"></div>
-  </div>
-  <!-- ========================= -->
-  <!-- DIETA -->
-  <!-- ========================= -->
-  <div id="dietaSection" class="layout-single hidden">
-    <button id="backFromDieta" class="btn blue">← VOLTAR</button>
-    <h2>🍎 SUA DIETA AQUI</h2>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">🍽️</span> CARDÁPIO CALCULADO</h3>
-      <p class="section-description">Escolha a opção de acordo com seu peso atual</p>
-      <div class="grid">
-        <button id="diet_60" class="btn green">Até 60kgs<br><small>(peso atual)</small></button>
-        <button id="diet_90" class="btn green">60 a 90kgs<br><small>(peso atual)</small></button>
-        <button id="diet_120" class="btn green">90 a 120kgs<br><small>(peso atual)</small></button>
-        <button id="diet_plus" class="btn green">+ de 120kgs<br><small>(peso atual)</small></button>
-      </div>
-    </div>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">🥗</span> + OPÇÕES DE REFEIÇÕES</h3>
-      <p class="section-description">Opções práticas para variar sua alimentação</p>
-      <button id="breakfast" class="btn green">☕ CAFÉ DA MANHÃ</button>
-      <button id="lunch" class="btn green">🍛 ALMOÇO</button>
-      <button id="dessert" class="btn green">🍫 SOBREMESA</button>
-      <button id="afternoon_snack" class="btn green">🥪 LANCHE DA TARDE</button>
-      <button id="dinner" class="btn green">🍽️ JANTAR</button>
-    </div>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">🧠</span> MATERIAL COMPLEMENTAR</h3>
-      <p class="section-description">Conteúdo para ajudar você a seguir o plano</p>
-      <button id="binge_eating" class="btn green">🍕 AULA SOBRE COMPULSÃO ALIMENTAR</button>
-      <button id="rotine" class="btn green">🗓 COMO ENCAIXAR NA ROTINA</button>
-    </div>
-    <button id="diet_help" class="btn support-red">
-      <strong>⚠️ DIFICULDADE NA DIETA?</strong>
-      <small>CLIQUE AQUI E CHAME NO SUPORTE</small>
-    </button>
-  </div>
-  <!-- ========================= -->
-  <!-- TREINO -->
-  <!-- ========================= -->
-  <div id="treinoSection" class="layout-single hidden">
-    <button id="backFromTreino" class="btn blue">← VOLTAR</button>
-    <h2>💪 SEU TREINO AQUI</h2>
-    <div id="avisoTreinoTeste" class="teste-info-box hidden">
-      🔒 <strong>Modo Teste:</strong> Você está com acesso à playlist fixa de 30 treinos em casa e à ficha base de academia. As trocas semanais e mensais são liberadas nos planos Trimestral e Anual.
-    </div>
-    <div id="cardTreinoCasaWrapper" class="internal-section dark-section">
-      <h3><span class="section-icon">🏠</span> TREINO EM CASA</h3>
-      <p id="descTreinoCasa" class="section-description">Programação semanal para você treinar em casa</p>
-      <button id="home_workout" class="btn green">
-        ACESSE AQUI <span class="quick-arrow">›</span>
-      </button>
-    </div>
-    <div id="cardTreinoAcademiaWrapper" class="internal-section dark-section">
-      <h3><span class="section-icon">🏋️</span> TREINO NA ACADEMIA</h3>
-      <p id="descTreinoAcademia" class="section-description">Programação mensal para seus treinos na academia</p>
-      <button id="gym_workout" class="btn green">
-        ACESSE AQUI <span class="quick-arrow">›</span>
-      </button>
-    </div>
-    <div id="cardTreino5MinWrapper" class="internal-section dark-section">
-      <h3><span class="section-icon">⏱️</span> TREINOS DE 5 MIN</h3>
-      <p class="section-description">Treinos de apenas 5 minutos para encaixar na correria</p>
-      <button id="quick_workouts" class="btn green">
-        ACESSE AQUI <span class="quick-arrow">›</span>
-      </button>
-    </div>
-    <div class="internal-section dark-section" id="cardAulasExtrasWrapper">
-      <h3>
-        <span class="section-icon">💃🏻🧘🏻</span>
-        AULAS EXTRAS
-        <span id="badgeCadeadoAulas" class="lock-pill hidden">🔒 VIP</span>
-      </h3>
-      <p class="section-description">+ de 900 aulas de 20 modalidades diferentes</p>
-      <button id="extra_classes" class="btn green">
-        DANÇA, PILATES, YOGA E MAIS <span class="quick-arrow">›</span>
-      </button>
-    </div>
-    <button id="workout_help" class="btn support-red">
-      <strong>⚠️ DIFICULDADE NO TREINO?</strong>
-      <small>CLIQUE AQUI E CHAME NO SUPORTE</small>
-    </button>
-  </div>
-  <!-- BIBLIOTECA DE AULAS EXTRAS -->
-  <div id="aulasBibliotecaSection" class="layout-single hidden">
-    <button id="backFromBiblioteca" class="btn blue">← VOLTAR</button>
-    <h2 id="bibliotecaMainTitle">💃🏻🧘🏻 AULAS EXTRAS</h2>
-    <input type="text" id="searchAulasInput" class="search-aulas-input" placeholder="Buscar modalidade...">
-    <div id="modalidadesContainer" class="grid"></div>
-    <div id="aulasListaContainer" class="aulas-list hidden"></div>
-  </div>
-  <!-- ========================= -->
-  <!-- DESAFIO -->
-  <!-- ========================= -->
-  <div id="desafioSection" class="layout-single hidden">
-    <button id="backFromDesafio" class="btn blue">← VOLTAR</button>
-    <h2>🏆 DESAFIO TÔ ME MEXENDO</h2>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">✅</span> COMECE POR AQUI</h3>
-      <p class="section-description">Vídeo rápido explicando o passo a passo do desafio</p>
-      <button id="explication" class="btn orange">🎥 ACESSE AQUI A EXPLICAÇÃO</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">🏋️‍♀️</span> TREINOS DO DESAFIO</h3>
-      <p class="section-description">Treinos rápidos para fazer em casa (na academia também vale)</p>
-      <button id="challenge" class="btn green">💪 ACESSE AQUI OS TREINOS</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">🍽️</span> METAS DE REFEIÇÕES</h3>
-      <p class="section-description">A meta é incluir refeições, sem restrição</p>
-      <button id="metas" class="btn green">🎯 ACESSE AQUI AS METAS</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">🏆</span> RANKING DO DESAFIO</h3>
-      <p class="section-description">Veja sua posição e os prêmios do desafio</p>
-      <button id="ranking" class="btn green">🥇 ACESSAR RANKING</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">⭐</span> ACUMULE PONTOS</h3>
-      <p class="section-description">Registre sua rotina diariamente e acumule pontos</p>
-      <button id="diario" class="btn green">✍🏻 PREENCHER SEU DIÁRIO EM 10 SEGUNDOS</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">🗣</span> GRUPO DE INCENTIVO</h3>
-      <p class="section-description">Grupo aberto de interação para te motivar</p>
-      <button id="incentive_group2" class="btn green">🔥 ACESSAR GRUPO DE INCENTIVO</button>
-    </div>
-    <button id="support2" class="btn support-red">
-      <strong>💬 DÚVIDAS SOBRE O DESAFIO?</strong>
-      <small>CLIQUE AQUI E FALE CONOSCO</small>
-    </button>
-  </div>
-  <!-- ========================= -->
-  <!-- EXTRAS -->
-  <!-- ========================= -->
-  <div id="extrasSection" class="layout-single hidden">
-    <button id="backFromExtras" class="btn blue">← VOLTAR</button>
-    <h2>📚 EXTRAS</h2>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">🗣</span> GRUPO DE INCENTIVO</h3>
-      <p class="section-description">Grupo aberto de interação para te motivar</p>
-      <button id="incentive_group" class="btn green">🔥 ACESSAR GRUPO DE INCENTIVO</button>
-      <h3 style="margin-top:15px;"><span class="section-icon">🤫</span> GRUPO SILENCIOSO DE AVISOS</h3>
-      <p class="section-description">Lembretes diários + avisos de novos desafios</p>
-      <button id="notice_group" class="btn green">📢 ACESSAR GRUPO DE AVISOS</button>
-    </div>
-    <div id="cardEscadaExtrasWrapper" class="internal-section dark-section">
-      <h3><span class="section-icon">🪜</span> ESCADA DA CONSTÂNCIA</h3>
-      <p class="section-description">Construa o hábito passo a passo em 12 semanas, sem sofrer</p>
-      <button id="btn_abrir_escada" class="btn green">🪜 ACESSAR MINHA ESCADA</button>
-    </div>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">📖</span> BIBLIOTECA DE CONTEÚDOS</h3>
-      <p class="section-description">Vídeos curtos para facilitar suas dificuldades</p>
-      <button id="btn_biblioteca_extras" class="btn green">📚 ACESSAR BIBLIOTECA</button>
-    </div>
-    <div class="internal-section dark-section">
-      <h3><span class="section-icon">📞</span> SAC</h3>
-      <p class="section-description">Queremos ouvir seu feedback</p>
-      <button id="sac" class="btn green">💡 DEIXAR SUGESTÃO DE MELHORIA</button>
-    </div>
-    <button id="support" class="btn support-red">
-      <strong>💬 PRECISA DE AJUDA?</strong>
-      <small>CLIQUE AQUI E FALE CONOSCO</small>
-    </button>
-  </div>
-  <!-- ========================= -->
-  <!-- TELA: ESCADA DA CONSTÂNCIA -->
-  <!-- ========================= -->
-  <div id="escadaSection" class="layout-single hidden">
-    <button id="backFromEscada" class="btn blue">← VOLTAR</button>
-    <h2>🪜 ESCADA DA CONSTÂNCIA</h2>
-    <div class="escada-how-box">
-      <strong>💡 Como criar constância em 12 semanas?</strong>
-      <p>
-        O FOCO É SÓ NO PRÓXIMO PASSO ✓<br>
-        ⚪️ São <strong>6 degraus</strong><br>
-        ⚪️ Você fica <strong>14 dias</strong> em cada degrau<br>
-        ✅ Cumpriu a meta em, pelo menos, <strong>10 dos 14 dias, sobe para o próximo</strong><br>
-        ❌ Não cumpriu? Segue no mesmo degrau até conseguir
-      </p>
-    </div>
-    <div class="escada-video-wrapper">
-      <button type="button" id="btnToggleVideoEscada" class="btn-video-escada">
-        ▶️ VÍDEO: ENTENDA A ESCADA DA CONSTÂNCIA
-      </button>
-      <div id="escadaVideoBox" class="escada-video-box hidden">
-        <iframe
-          id="escadaVideoIframe"
-          src=""
-          data-src="https://www.youtube.com/embed/_9JPlnxuTvw"
-          title="Como funciona a Escada da Constância"
-          frameborder="0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowfullscreen>
-        </iframe>
-      </div>
-    </div>
-    <div id="escadaConstanciaCard" class="escada-card">
-      <div class="escada-header">
-        <div>
-          <strong id="escadaDataHoje" class="escada-data-hoje">📅 Hoje: --/--/----</strong>
-          <small id="escadaCicloInfo" style="display:block; margin-top:2px;">Ciclo de 14 dias • Dia 1 de 14</small>
-        </div>
-        <span id="escadaBadgeNivel" class="escada-badge">Degrau 1/6</span>
-      </div>
-      <div id="escadaDegrausVisual" class="escada-degraus"></div>
-      <div class="escada-meta-destaque">
-        <div class="escada-meta-tag">🎯 SUA META HOJE (DEGRAU ATUAL)</div>
-        <div id="escadaMetaAtualTexto" class="escada-meta-principal">...</div>
-        <div class="escada-faltam-pill" id="escadaFaltamTexto">Faltam 10 dias válidos para subir!</div>
-        <div id="escadaProgressoTexto" class="escada-progresso-sub">...</div>
-        <div id="escadaProxMetaTexto" class="escada-prox-meta">...</div>
-      </div>
-      <div class="escada-checkin-area">
-        <label class="escada-label">Marque o que você já cumpriu hoje (editável até 23h59):</label>
-        <div class="escada-checklist">
-          <label class="escada-check-item">
-            <input type="checkbox" id="chkCafe" autocomplete="off">
+
+      <div class="escada-checkin-card">
+        <h3>✅ Check-in de Hoje (<span id="escadaDataHoje">--/--</span>)</h3>
+        <p id="escadaRegraHoje" class="escada-regra-txt">
+          Para validar o dia de hoje: faça pelo menos <strong>3 das 4 refeições</strong> e mantenha <strong>3 treinos na semana</strong>.
+        </p>
+
+        <div id="escadaRefeicoesBox" class="escada-refeicoes-grid">
+          <label class="checkin-pill">
+            <input type="checkbox" id="chkRef1" onchange="atualizarPreviewCheckin()" />
             <span>☕ Café da manhã</span>
           </label>
-          <label class="escada-check-item">
-            <input type="checkbox" id="chkAlmoco" autocomplete="off">
-            <span>🍛 Almoço</span>
+          <label class="checkin-pill">
+            <input type="checkbox" id="chkRef2" onchange="atualizarPreviewCheckin()" />
+            <span>🍽️ Almoço</span>
           </label>
-          <label class="escada-check-item">
-            <input type="checkbox" id="chkLanche" autocomplete="off">
-            <span>🥪 Lanche da tarde</span>
+          <label class="checkin-pill">
+            <input type="checkbox" id="chkRef3" onchange="atualizarPreviewCheckin()" />
+            <span>🥪 Café da tarde</span>
           </label>
-          <label class="escada-check-item">
-            <input type="checkbox" id="chkJantar" autocomplete="off">
-            <span>🍽️ Jantar</span>
-          </label>
-          <div class="escada-divider"></div>
-          <label class="escada-check-item treino-item">
-            <input type="checkbox" id="escadaTreinouHoje" autocomplete="off">
-            <span>💪 Treino do dia</span>
+          <label class="checkin-pill">
+            <input type="checkbox" id="chkRef4" onchange="atualizarPreviewCheckin()" />
+            <span>🌙 Jantar</span>
           </label>
         </div>
-        <button type="button" id="btnSalvarEscada" class="btn-salvar-escada">
-          SALVAR CHECK-IN DE HOJE
+
+        <label id="escadaTreinoBox" class="checkin-pill treino-pill">
+          <input type="checkbox" id="chkTreinoHoje" onchange="atualizarPreviewCheckin()" />
+          <span>💪 Concluí meu treino hoje</span>
+        </label>
+
+        <div id="escadaPreviewStatus" class="escada-preview-status">
+          Marque o que você já fez hoje e salve abaixo.
+        </div>
+
+        <button id="btnSalvarCheckinEscada" type="button" class="btn-salvar-escada" onclick="salvarCheckinEscada()">
+          💾 Salvar Check-in de Hoje
         </button>
       </div>
-      <p id="escadaFeedbackMsg" class="escada-feedback hidden"></p>
-    </div>
-    <div class="escada-card" style="margin-top: 6px;">
-      <h3 style="margin: 0 0 10px; font-size: 15px; color: #fff;">🗺️ TODOS OS 6 DEGRAUS (12 SEMANAS)</h3>
-      <div id="escadaMapaNiveis" class="escada-mapa-lista"></div>
-    </div>
-    <div class="escada-card" style="margin-top: 6px;">
-      <h3 style="margin: 0 0 10px; font-size: 15px; color: #fff;">📅 HISTÓRICO RECENTE</h3>
-      <div id="escadaHistoricoLista" class="escada-historico-lista"></div>
-    </div>
-  </div>
-  <!-- BIBLIOTECA DE CONTEÚDOS EXTRAS -->
-  <div id="bibliotecaExtrasSection" class="layout-single hidden">
-    <button id="backFromBibliotecaExtras" class="btn blue">← VOLTAR</button>
-    <h2>📖 BIBLIOTECA DE CONTEÚDOS</h2>
-    <input type="text" id="searchBibliotecaExtrasInput" class="search-aulas-input" placeholder="Buscar conteúdo...">
-    <div id="bibliotecaExtrasListaContainer" class="aulas-list"></div>
-  </div>
-</div>
-<!-- MODAL CENTRAL DE NOTIFICAÇÕES (PASSO A PASSO + DINÂMICAS) -->
-<div id="modalNotificacoes" class="install-modal-overlay hidden" onclick="fecharModalNotificacoes()">
-  <div class="install-modal-card notif-modal-card" onclick="event.stopPropagation()">
-    <button class="install-modal-close" onclick="fecharModalNotificacoes()">✕</button>
-    <h3>🔔 Suas Notificações</h3>
-    <p class="install-modal-sub">Toque em cada item para ir direto para a área:</p>
-    <div id="listaNotificacoesInternas" class="notif-list"></div>
-  </div>
-</div>
-<!-- MODAL CADEADO VIP (DESAFIO E AULAS EXTRAS) -->
-<div id="modalVipLock" class="install-modal-overlay hidden" onclick="fecharModalVipLock()">
-  <div class="install-modal-card" onclick="event.stopPropagation()" style="text-align:center;">
-    <button class="install-modal-close" onclick="fecharModalVipLock()">✕</button>
-    <h3>🔒 Recurso Exclusivo Aluno VIP</h3>
-    <p class="install-modal-sub" style="font-size:13px; margin:12px 0 18px;">
-      O <strong>Desafio 14 Dias com prêmios</strong>, as <strong>+900 aulas extras</strong> (Dança, Pilates, Yoga, HIIT) e as <strong>trocas semanais de treino</strong> são liberados nos planos Trimestral e Anual.
-    </p>
-    <button class="btn-login" onclick="abrirWhatsappComercial()">
-      💬 QUERO LIBERAR MEU ACESSO
-    </button>
-  </div>
-</div>
-<!-- BOTÃO FLUTUANTE SUPORTE INDIVIDUAL (APARECE NA ROTINA NA PRÁTICA) -->
-<button id="btnSuporteRotinaFloat" class="suporte-rotina-float" onclick="abrirSuporteIndividualRotina()">
-  <span>💬</span>
-  <span>Pedir ajuste<br><strong>individual</strong></span>
-</button>
-<!-- BOTÃO FLUTUANTE INSTALAR APP -->
-<button id="btnInstalarAppFloat" class="install-float-btn" onclick="abrirModalInstalarApp()">
-  <span class="install-float-icon">📲</span>
-  <span class="install-float-text">Baixe o app<br><strong id="installFloatNomeApp">Tô Me Mexendo</strong></span>
-</button>
-<!-- MODAL INSTRUÇÕES INSTALAR APP -->
-<div id="modalInstalarApp" class="install-modal-overlay hidden" onclick="fecharModalInstalarApp(event)">
-  <div class="install-modal-card" onclick="event.stopPropagation()">
-    <button class="install-modal-close" onclick="fecharModalInstalarApp()">✕</button>
-    <h3 id="modalInstalarTitulo">📲 Instale o App Tô Me Mexendo</h3>
-    <p class="install-modal-sub">Acesse direto da tela inicial do seu celular, sem ocupar memória:</p>
-    <div class="install-tabs">
-      <button id="tabIphone" class="install-tab" onclick="selecionarAbaSO('iphone')">🍎 iPhone (Safari)</button>
-      <button id="tabAndroid" class="install-tab" onclick="selecionarAbaSO('android')">🤖 Android (Chrome)</button>
-    </div>
-    <div id="instrucoesIphone" class="install-steps hidden">
-      <ol>
-        <li>Abra este site pelo navegador <strong>Safari</strong>.</li>
-        <li>Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta para cima <span class="badge-icon">⬆️</span>) na barra inferior.</li>
-        <li>Role para baixo e toque em <strong>“Adicionar à Tela de Início”</strong>.</li>
-        <li>Toque em <strong>Adicionar</strong> no canto superior direito.</li>
-      </ol>
-    </div>
-    <div id="instrucoesAndroid" class="install-steps hidden">
-      <ol>
-        <li>Abra este site pelo navegador <strong>Google Chrome</strong>.</li>
-        <li>Toque nos <strong>3 pontinhos (⋮)</strong> no canto superior direito.</li>
-        <li>Toque em <strong>“Adicionar à tela inicial”</strong> ou <strong>“Instalar e criar atalho”</strong>.</li>
-        <li>Confirme tocando em <strong>Instalar ou Criar atalho</strong>.</li>
-      </ol>
-    </div>
-  </div>
-</div>
-<!-- MODAL PLAYER + LISTA DA SEMANA ESTILO YOUTUBE -->
-<div id="modalPlayerTreino" class="player-fullscreen-overlay hidden">
-  <div class="player-fullscreen-header">
-    <div class="player-fullscreen-title">
-      <strong id="playerModalTitulo">💪 Treinos da Semana</strong>
-      <small id="playerModalSubtitulo">Escolha o treino do dia abaixo</small>
-    </div>
-    <div style="display:flex; gap:6px; align-items:center;">
-      <button type="button" id="btnAbrirListaYoutubeExt" class="player-yt-ext-btn" onclick="abrirListaCompletaYoutubeExterno()">
-        ▶ YouTube
-      </button>
-      <button type="button" class="player-close-btn" onclick="fecharPlaylistCasaRotina()">
-        ✕ Fechar
-      </button>
-    </div>
-  </div>
-  <div id="playerVideoWrapper" class="player-video-top-box hidden">
-    <iframe
-      id="rotinaVideoIframe"
-      src=""
-      title="Treino Tô Me Mexendo"
-      frameborder="0"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-      allowfullscreen>
-    </iframe>
-  </div>
-  <div class="player-playlist-scroll">
-    <div class="yt-playlist-banner">
-      <div class="yt-banner-badge">🎯 META: 3 TREINOS NA SEMANA</div>
-      <h4 id="ytPlaylistNome">TREINOS DA SEMANA</h4>
-      <p>Conseguiu mais: ótimo • Conseguiu menos: ótimo também • <strong>Só não pode passar em branco!</strong></p>
-      <div class="yt-checkin-bar">
-        <span>Concluiu o treino?</span>
-        <div class="rotina-check-btns">
-          <button type="button" id="btnPlaylistTreinoSim" class="r-chk-btn sim" onclick="marcarTreinoRotina(true)">
-            ✅ Fiz o treino
-          </button>
-          <button type="button" id="btnPlaylistTreinoNao" class="r-chk-btn nao" onclick="marcarTreinoRotina(false)">
-            ❌ Não fiz
-          </button>
+
+      <div class="escada-historico-box">
+        <h3>📅 Últimos registros</h3>
+        <div id="escadaHistoricoLista" class="escada-historico-lista">
+          <p class="subtitle">Nenhum check-in registrado ainda.</p>
         </div>
       </div>
     </div>
-    <div id="listaTreinosSemanaContainer" class="yt-videos-list"></div>
   </div>
-</div>
-<script type="module" src="script.js"></script>
+
+  <!-- ACOMPANHAMENTO SEMANAL DE PESO -->
+  <div id="pesoSection" class="screen">
+    <div class="section-box">
+      <h2>⚖️ Acompanhamento Semanal de Peso</h2>
+      <p class="subtitle">Registre seu peso 1x por semana em jejum para acompanhar sua evolução.</p>
+
+      <div class="rotina-form" style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#cbd5e1;">Peso atual (kg)</label>
+        <input id="inputPesoSemanal" type="number" step="0.1" inputmode="decimal" placeholder="Ex: 72.4" />
+        <input id="inputObsPeso" type="text" placeholder="Observação opcional (ex: em jejum, pós-viagem...)" />
+        <button type="button" onclick="salvarPesoSemanal()">💾 Registrar Peso</button>
+      </div>
+
+      <div id="resumoEvolucaoPeso" class="escada-status-card" style="display:none; margin-bottom:14px;"></div>
+
+      <h3>📈 Histórico Semanal</h3>
+      <div id="listaHistoricoPeso" class="escada-historico-lista">
+        <p class="subtitle">Nenhum peso registrado ainda.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROTINA NA PRÁTICA -->
+  <div id="rotinaSection" class="screen">
+    <div class="section-box">
+      <h2>⚡ Sua rotina na prática</h2>
+      <p id="rotinaSubtitulo" class="subtitle">Descubra seus horários, sua meta e como organizar seu dia</p>
+
+      <div class="rotina-form">
+        <input id="acordar" type="time" value="07:00" />
+        <input id="peso" type="number" placeholder="Seu peso (kg)" />
+        <select id="objetivo">
+          <option value="emagrecer">Quero emagrecer</option>
+          <option value="manter">Quero manter</option>
+          <option value="ganhar">Quero ganhar massa</option>
+        </select>
+        <button onclick="gerarRotina()">Gerar minha rotina</button>
+      </div>
+
+      <div id="resultadoRotina" class="rotina-resultado" style="display:none;">
+        <!-- BLOCO ALIMENTAR (OCULTO SE PARCEIRO FOR NUTRICIONISTA / SÓ TREINO) -->
+        <div id="blocoRotinaAlimentar">
+          <div class="rotina-card">
+            <h3>🔥 Sua meta diária</h3>
+            <p id="calorias"></p>
+            <p id="agua"></p>
+          </div>
+
+          <div class="rotina-card">
+            <h3>⏰ Horários das refeições</h3>
+            <p id="horarios"></p>
+          </div>
+        </div>
+
+        <!-- BLOCO HIDRATAÇÃO EXTRA (EXIBIDO QUANDO SÓ TREINO) -->
+        <div id="blocoRotinaHidratacaoSolo" class="rotina-card" style="display:none;">
+          <h3>💧 Sua meta diária de hidratação</h3>
+          <p id="aguaSolo"></p>
+        </div>
+
+        <!-- BLOCO DE TREINO (OCULTO SE PARCEIRO FOR ACADEMIA / SÓ DIETA) -->
+        <div id="blocoRotinaTreino">
+          <div class="rotina-card">
+            <h3>💪 Seus 3 treinos da semana</h3>
+            <p class="rotina-dica">Escolha os 3 dias da semana que melhor encaixam na sua rotina.</p>
+            <div class="dias-semana">
+              <label><input type="checkbox" value="Seg" /> Seg</label>
+              <label><input type="checkbox" value="Ter" /> Ter</label>
+              <label><input type="checkbox" value="Qua" /> Qua</label>
+              <label><input type="checkbox" value="Qui" /> Qui</label>
+              <label><input type="checkbox" value="Sex" /> Sex</label>
+              <label><input type="checkbox" value="Sáb" /> Sáb</label>
+              <label><input type="checkbox" value="Dom" /> Dom</label>
+            </div>
+            <p id="diasSelecionados" class="dias-feedback"></p>
+          </div>
+        </div>
+
+        <div class="rotina-card">
+          <h3>✨ Como aplicar na prática</h3>
+          <p id="textoRotinaPratica">
+            • Siga os horários como guia, não como prisão<br>
+            • Faça pelo menos 3 treinos na semana<br>
+            • Beba sua meta de água ao longo do dia<br>
+            • Não precisa ser perfeito, precisa ser constante
+          </p>
+        </div>
+
+        <button class="btn-refazer" onclick="resetarRotina()">🔄 Editar dados</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIETA -->
+  <div id="dietaSection" class="screen">
+    <div class="section-box">
+      <h2>🍎 Sua dieta</h2>
+      <p class="subtitle">Escolha o plano que melhor se encaixa na sua rotina</p>
+      <div class="menu-list">
+        <button id="btnPlanoAlimentar" class="card-btn" onclick="abrirPlano()">📋 Plano alimentar completo</button>
+        <button class="card-btn" onclick="abrirCardapioDia()">🍽️ Cardápio do dia</button>
+        <button class="card-btn" onclick="abrirGuiaSubstituicoes()">🔄 Guia de substituições</button>
+        <button class="card-btn" onclick="abrirChecklist()">✅ Checklist diário</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLANO ALIMENTAR -->
+  <div id="planoSection" class="screen">
+    <div class="section-box">
+      <div class="section-header-row">
+        <div>
+          <h2>📋 Plano alimentar</h2>
+          <p class="subtitle">Selecione sua faixa calórica:</p>
+        </div>
+        <button class="btn-mini-nav" onclick="abrirCardapioDia()">🍽️ Cardápio</button>
+      </div>
+      <div id="planoTabs" class="tabs"></div>
+      <div id="planoLista"></div>
+    </div>
+  </div>
+
+  <!-- CARDÁPIO DO DIA -->
+  <div id="cardapioSection" class="screen">
+    <div class="section-box">
+      <div class="section-header-row">
+        <div>
+          <h2>🍽️ Cardápio do dia</h2>
+          <p class="subtitle">Exemplos prontos dentro das calorias:</p>
+        </div>
+        <button class="btn-mini-nav" onclick="abrirPlano()">📋 Plano</button>
+      </div>
+      <div id="cardapioTabs" class="tabs"></div>
+      <div id="cardapioLista"></div>
+    </div>
+  </div>
+
+  <!-- GUIA DE SUBSTITUIÇÕES -->
+  <div id="substituicoesSection" class="screen">
+    <div class="section-box">
+      <h2>🔄 Guia de substituições</h2>
+      <p class="subtitle">Escolha o grupo alimentar e veja por o que trocar mantendo a mesma média calórica</p>
+      <div id="subsTabs" class="tabs"></div>
+      <div id="subsLista"></div>
+    </div>
+  </div>
+
+  <!-- CHECKLIST -->
+  <div id="checklistSection" class="screen">
+    <div class="section-box">
+      <h2>✅ Checklist diário</h2>
+      <p class="subtitle">Marque o que você cumpriu hoje:</p>
+      <div id="checklistItems"></div>
+    </div>
+  </div>
+
+  <!-- TREINO -->
+  <div id="treinoSection" class="screen">
+    <div class="section-box">
+      <h2>💪 Seu treino</h2>
+      <p class="subtitle">Escolha onde você vai treinar hoje:</p>
+      <div class="menu-list">
+        <button id="btnTreinoCasaCard" class="card-btn" onclick="abrirTreinoCasa()">🏠 Treinar em casa (15–30 min)</button>
+        <button id="btnTreinoAcademiaCard" class="card-btn" onclick="abrirTreinoAcademia()">🏋️ Treinar na academia</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TREINO EM CASA -->
+  <div id="treinoCasaSection" class="screen">
+    <div class="section-box">
+      <h2>🏠 Treinar em casa</h2>
+      <p class="subtitle">Escolha seu treino de hoje</p>
+      <div id="treinoCasaTabs" class="tabs"></div>
+      <div id="treinoCasaLista"></div>
+    </div>
+  </div>
+
+  <!-- TREINO NA ACADEMIA -->
+  <div id="treinoAcademiaSection" class="screen">
+    <div class="section-box">
+      <h2>🏋️ Treinar na academia</h2>
+      <p class="subtitle">Escolha seu nível e ficha</p>
+      <div id="treinoAcademiaTabs" class="tabs"></div>
+      <div id="treinoAcademiaLista"></div>
+    </div>
+  </div>
+
+  <!-- EXTRAS -->
+  <div id="extrasSection" class="screen">
+    <div class="section-box">
+      <h2>📚 Extras</h2>
+      <p class="subtitle">Conteúdos para acelerar seus resultados</p>
+      <div class="menu-list">
+        <button id="btnExtrasBiblioteca" class="card-btn" onclick="abrirBibliotecaExtras()">🎬 Biblioteca de conteúdos</button>
+        <button id="btnAulasExtras" class="card-btn" onclick="abrirAulasExtras()">
+          💃 Aulas extras <span id="badgeLockAulas" class="vip-lock-badge" style="display:none;">🔒 Plano Ativo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIBLIOTECA DE EXTRAS -->
+  <div id="bibliotecaExtrasSection" class="screen">
+    <div class="section-box">
+      <h2>🎬 Biblioteca de conteúdos</h2>
+      <p class="subtitle">Escolha uma categoria:</p>
+      <div id="bibliotecaTabs" class="tabs"></div>
+      <div id="bibliotecaLista"></div>
+    </div>
+  </div>
+
+  <!-- AULAS EXTRAS -->
+  <div id="aulasExtrasSection" class="screen">
+    <div class="section-box">
+      <h2>💃 Aulas extras</h2>
+      <p class="subtitle">Escolha uma modalidade e faça a aula guiada:</p>
+      <div id="aulasTabs" class="tabs"></div>
+      <div id="aulasLista"></div>
+    </div>
+  </div>
+
+  <script src="script.js?v=16"></script>
 </body>
 </html>
