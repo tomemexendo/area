@@ -35,7 +35,7 @@
   <div style="margin-bottom:20px; display:flex; gap:8px; flex-wrap:wrap;">
     <button onclick="showContent()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Conteúdos</button>
     <button onclick="showUsers()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Alunos</button>
-    <button onclick="showClinicas()" style="background:#39ff14; color:#081421; border:none; padding:7px 11px; border-radius:6px; font-weight:bold; cursor:pointer;">🏥 Clínicas</button>
+    <button onclick="showClinicas()" style="background:#39ff14; color:#081421; border:none; padding:7px 11px; border-radius:6px; font-weight:bold; cursor:pointer;">🏥 Parceiros B2B</button>
     <button onclick="showAccess()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">Acessos</button>
     <button onclick="showEscada()" style="padding:7px 11px; border-radius:6px; border:none; cursor:pointer;">🪜 Escada</button>
     <button onclick="showNotificacoes()" style="background:#ff1493; color:white; border:none; padding:7px 11px; border-radius:6px; font-weight:bold; cursor:pointer;">🔔 Sininho</button>
@@ -76,7 +76,7 @@
       <button type="button" onclick="setDiasEditUser(365)" style="padding:4px 8px; background:#1e3a5f; color:#93c5fd; border:none; border-radius:5px; font-size:11px; cursor:pointer;">+1 ano</button>
     </div>
 
-    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Clínica Vinculada</label>
+    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Parceiro / Clínica Vinculada</label>
     <select id="editUserClinica" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:14px; box-sizing:border-box;">
       <option value="">Tô Me Mexendo (Direto)</option>
     </select>
@@ -99,7 +99,6 @@ const supabase = createClient(
 const APP_BASE_URL = "https://tomemexendo.vercel.app"
 const BUCKET_LOGOS = "logos-clinicas"
 
-/* Compressão leve de imagem antes do upload (mantém transparência se PNG) */
 function comprimirLogoArquivo(file, maxTamanho = 420) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -165,10 +164,10 @@ window.uploadLogoGaleria = async (inputEl) => {
   }
   try {
     const { blob, ext, mime } = await comprimirLogoArquivo(file, 420)
-    const codRaw = (document.getElementById("cliCodigo")?.value || "clinica")
+    const codRaw = (document.getElementById("cliCodigo")?.value || "parceiro")
       .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, "") || "clinica"
+      .replace(/[^a-z0-9_-]/g, "") || "parceiro"
     const nomeArquivo = `${codRaw}_${Date.now()}.${ext}`
 
     const { error } = await supabase.storage
@@ -187,13 +186,13 @@ window.uploadLogoGaleria = async (inputEl) => {
 
     if (statusEl) {
       statusEl.style.color = "#4ade80"
-      statusEl.innerText = "✅ Logo enviado da galeria! Clique em Salvar Clínica para confirmar."
+      statusEl.innerText = "✅ Logo enviado da galeria! Clique em Salvar Parceiro para confirmar."
     }
   } catch (err) {
     console.error(err)
     if (statusEl) {
       statusEl.style.color = "#f87171"
-      statusEl.innerText = "❌ Erro ao enviar. Rode o SQL do bucket 'logos-clinicas' no Supabase."
+      statusEl.innerText = "❌ Erro ao enviar. Verifique o bucket 'logos-clinicas' no Supabase."
     }
   } finally {
     inputEl.value = ""
@@ -204,6 +203,75 @@ window.setDiasEditUser = (dias) => {
   const dt = new Date()
   dt.setDate(dt.getDate() + dias)
   document.getElementById("editUserExp").value = dt.toISOString().split("T")[0]
+}
+
+/* PRESETS DE SEGMENTAÇÃO B2B (CLÍNICA / NUTRICIONISTA / ACADEMIA) */
+window.aplicarPresetSegmento = (tipo) => {
+  const setCheck = (id, val) => {
+    const el = document.getElementById(id)
+    if (el) el.checked = val
+  }
+
+  if (tipo === "completo") {
+    setCheck("modDieta", true)
+    setCheck("modTreino", true)
+    setCheck("modTreinoCasa", true)
+    setCheck("modTreinoAcad", true)
+    setCheck("modRotina", true)
+    setCheck("modExtras", true)
+    setCheck("modEscada", true)
+    setCheck("modBibExtras", true)
+    setCheck("modAulasExtras", true)
+    setCheck("modGrupoInteracao", true)
+    setCheck("modGrupoAvisos", true)
+    setCheck("modDesafio", true)
+    setCheck("modRegistrePontos", true)
+  } else if (tipo === "nutricionista") {
+    // Nutricionista já entrega a dieta dela: libera só treinos + engajamento
+    setCheck("modDieta", false)
+    setCheck("modTreino", true)
+    setCheck("modTreinoCasa", true)
+    setCheck("modTreinoAcad", true)
+    setCheck("modRotina", true)
+    setCheck("modExtras", true)
+    setCheck("modEscada", true)
+    setCheck("modBibExtras", true)
+    setCheck("modAulasExtras", true)
+    setCheck("modGrupoInteracao", true)
+    setCheck("modGrupoAvisos", true)
+    setCheck("modDesafio", true)
+    setCheck("modRegistrePontos", true)
+  } else if (tipo === "academia") {
+    // Academia já entrega o treino dela: libera só dieta + alimentação + engajamento
+    setCheck("modDieta", true)
+    setCheck("modTreino", false)
+    setCheck("modTreinoCasa", false)
+    setCheck("modTreinoAcad", false)
+    setCheck("modRotina", true)
+    setCheck("modExtras", true)
+    setCheck("modEscada", true)
+    setCheck("modBibExtras", true)
+    setCheck("modAulasExtras", false)
+    setCheck("modGrupoInteracao", true)
+    setCheck("modGrupoAvisos", true)
+    setCheck("modDesafio", true)
+    setCheck("modRegistrePontos", true)
+  }
+}
+
+function detectarPerfilSegmento(c) {
+  const temDieta = c.libera_dieta !== false
+  const temTreino = c.libera_treino !== false
+  if (temDieta && temTreino) {
+    return { badge: "🏥 Completo (Dieta + Treino)", cor: "#39ff14", bg: "#052e16" }
+  }
+  if (!temDieta && temTreino) {
+    return { badge: "🥗 Nutricionista (Só Treinos)", cor: "#38bdf8", bg: "#0c4a6e" }
+  }
+  if (temDieta && !temTreino) {
+    return { badge: "🏋️ Academia (Só Dieta)", cor: "#facc15", bg: "#422006" }
+  }
+  return { badge: "⚙️ Personalizado", cor: "#cbd5e1", bg: "#1e293b" }
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -267,11 +335,11 @@ window.addEventListener("DOMContentLoaded", () => {
     else alert("Erro ao salvar")
   }
 
-  /* ---------------- CLÍNICAS PARCEIRAS (WHITE-LABEL) ---------------- */
+  /* ---------------- PARCEIROS WHITE-LABEL (CLÍNICAS / NUTRIS / ACADEMIAS) ---------------- */
   let cacheClinicasAdmin = []
 
   window.showClinicas = async () => {
-    area.innerHTML = `<h2>🏥 Clínicas Parceiras</h2><p style="color:#94a3b8;">Carregando clínicas...</p>`
+    area.innerHTML = `<h2>🏥 Parceiros B2B (Clínicas, Nutricionistas & Academias)</h2><p style="color:#94a3b8;">Carregando parceiros...</p>`
 
     const [{ data: clinicas, error }, { data: users }] = await Promise.all([
       supabase.from("clinicas").select("*").order("created_at", { ascending: false }),
@@ -279,7 +347,7 @@ window.addEventListener("DOMContentLoaded", () => {
     ])
 
     if (error) {
-      area.innerHTML = `<p style="color:#f87171;">Erro ao carregar clínicas: ${error.message}</p>`
+      area.innerHTML = `<p style="color:#f87171;">Erro ao carregar parceiros: ${error.message}</p>`
       return
     }
 
@@ -296,19 +364,19 @@ window.addEventListener("DOMContentLoaded", () => {
     area.innerHTML = `
       <div id="formClinicaBox" style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h2 id="tituloFormClinica" style="margin:0; font-size:18px;">➕ Cadastrar Nova Clínica</h2>
+          <h2 id="tituloFormClinica" style="margin:0; font-size:18px;">➕ Cadastrar Parceiro White-Label</h2>
           <button id="btnCancelarEdicaoCli" onclick="cancelarEdicaoClinica()" style="display:none; background:#475569; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:12px; cursor:pointer;">✖ Cancelar edição</button>
         </div>
 
         <input type="hidden" id="cliEditId" value="">
 
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Nome da Clínica *</label>
-        <input id="cliNome" placeholder="Ex: Clínica Estética Bella" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Nome da Clínica, Nutricionista ou Academia *</label>
+        <input id="cliNome" placeholder="Ex: Dra. Camila Nutri / Academia IronFit / Clínica Bella" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;">
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
           <div>
             <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Código / Link (sem espaço) *</label>
-            <input id="cliCodigo" placeholder="Ex: BELLA20" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; text-transform:uppercase; box-sizing:border-box;">
+            <input id="cliCodigo" placeholder="Ex: NUTRICAMILA" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; text-transform:uppercase; box-sizing:border-box;">
           </div>
           <div>
             <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Modelo do Contrato</label>
@@ -330,8 +398,8 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
 
-        <!-- LOGO DA CLÍNICA (GALERIA OU URL) -->
-        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Logo da Clínica (Login e Topo do App — vazio usa Tô Me Mexendo)</label>
+        <!-- LOGO -->
+        <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Logo do Parceiro (Login e Topo do App — vazio usa Tô Me Mexendo)</label>
         <div style="display:flex; gap:6px; margin-bottom:6px; align-items:center;">
           <input type="file" id="cliLogoFile" accept="image/*" style="display:none;" onchange="uploadLogoGaleria(this)">
           <button type="button" onclick="document.getElementById('cliLogoFile').click()" style="background:#2563eb; color:white; border:none; padding:9px 12px; border-radius:8px; font-size:12.5px; font-weight:bold; cursor:pointer; white-space:nowrap;">
@@ -364,10 +432,24 @@ window.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Mensagem automática ao clicar no Suporte WhatsApp</label>
-        <input id="cliWhatsMsg" placeholder="Ex: Oi! Sou cliente da Clínica Bella e preciso de suporte no app." style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+        <input id="cliWhatsMsg" placeholder="Ex: Oi! Sou aluno(a) e preciso de suporte no app." style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
 
+        <!-- PRESETS RÁPIDOS DE SEGMENTAÇÃO -->
         <div style="background:#0b1623; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:12px;">
-          <div style="font-size:12px; font-weight:bold; color:#39ff14; margin-bottom:8px;">🎛️ O que está liberado para esta clínica?</div>
+          <div style="font-size:12px; font-weight:bold; color:#39ff14; margin-bottom:8px;">⚡ Configuração Rápida por Perfil:</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" onclick="aplicarPresetSegmento('completo')" style="background:#166534; color:#dcfce7; border:1px solid #22c55e; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:bold; cursor:pointer;">
+              🏥 Clínica (Dieta + Treino)
+            </button>
+            <button type="button" onclick="aplicarPresetSegmento('nutricionista')" style="background:#075985; color:#e0f2fe; border:1px solid #38bdf8; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:bold; cursor:pointer;">
+              🥗 Nutricionista (Só Treinos)
+            </button>
+            <button type="button" onclick="aplicarPresetSegmento('academia')" style="background:#854d0e; color:#fef9c3; border:1px solid #eab308; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:bold; cursor:pointer;">
+              🏋️ Academia (Só Dieta)
+            </button>
+          </div>
+
+          <div style="font-size:12px; font-weight:bold; color:#cbd5e1; margin-bottom:8px;">🎛️ Módulos individuais liberados:</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; font-size:12.5px;">
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input id="modDieta" type="checkbox" checked style="accent-color:#22c55e;"> 🍎 Sua dieta
@@ -414,19 +496,20 @@ window.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
 
-        <input id="cliObs" placeholder="Observações internas (ex: Pacote 20 vagas R$970 - Dra. Ana)" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
+        <input id="cliObs" placeholder="Observações internas (ex: Pacote 20 vagas R$690 - Dra. Camila Nutri)" style="width:100%; padding:9px; border-radius:8px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:12px; box-sizing:border-box;">
 
         <button id="btnSalvarClinica" onclick="salvarClinica()" style="width:100%; background:#22c55e; color:white; border:none; border-radius:8px; padding:11px; font-weight:bold; font-size:14px; cursor:pointer;">
-          ✅ SALVAR CLÍNICA PARCEIRA
+          ✅ SALVAR PARCEIRO
         </button>
       </div>
 
-      <h3 style="margin-bottom:10px;">Clínicas Cadastradas (${cacheClinicasAdmin.length})</h3>
+      <h3 style="margin-bottom:10px;">Parceiros Cadastrados (${cacheClinicasAdmin.length})</h3>
       <div id="listaClinicasAdmin">
         ${cacheClinicasAdmin.map(c => {
           const cod = c.codigo_parceiro.toUpperCase()
           const inscritos = contagemPorClinica[cod] || 0
           const linkConvite = `${APP_BASE_URL}/?clinica=${cod}`
+          const perfilSeg = detectarPerfilSegmento(c)
           const statusBadge = c.ativa
             ? `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:11px;">🟢 Ativa</span>`
             : `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px;">⏸️ Pausada</span>`
@@ -463,7 +546,10 @@ window.addEventListener("DOMContentLoaded", () => {
                   <strong style="font-size:16px;">${c.nome}</strong>
                   <span style="background:#0b1623; color:#39ff14; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:bold; margin-left:6px;">${cod}</span>
                 </div>
-                ${statusBadge}
+                <div style="display:flex; gap:5px; align-items:center;">
+                  <span style="background:${perfilSeg.bg}; color:${perfilSeg.cor}; border:1px solid ${perfilSeg.cor}; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:bold;">${perfilSeg.badge}</span>
+                  ${statusBadge}
+                </div>
               </div>
 
               <div style="font-size:12.5px; color:#cbd5e1; margin-top:8px; line-height:1.5;">
@@ -498,7 +584,7 @@ window.addEventListener("DOMContentLoaded", () => {
               </div>
             </div>
           `
-        }).join("") || "<p style='color:#94a3b8;'>Nenhuma clínica cadastrada ainda.</p>"}
+        }).join("") || "<p style='color:#94a3b8;'>Nenhum parceiro cadastrado ainda.</p>"}
       </div>
     `
   }
@@ -510,7 +596,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cliEditId").value = c.id
     document.getElementById("tituloFormClinica").innerText = `✏️ Editando: ${c.nome}`
     document.getElementById("btnCancelarEdicaoCli").style.display = "inline-block"
-    document.getElementById("btnSalvarClinica").innerText = "💾 ATUALIZAR CLÍNICA"
+    document.getElementById("btnSalvarClinica").innerText = "💾 ATUALIZAR PARCEIRO"
     document.getElementById("btnSalvarClinica").style.background = "#eab308"
     document.getElementById("btnSalvarClinica").style.color = "#000"
 
@@ -565,7 +651,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const observacoes = document.getElementById("cliObs").value.trim() || null
 
     if (!nome || !codigo) {
-      alert("Preencha o Nome da Clínica e o Código do Link.")
+      alert("Preencha o Nome do Parceiro e o Código do Link.")
       return
     }
 
@@ -605,14 +691,14 @@ window.addEventListener("DOMContentLoaded", () => {
         alert("Erro ao cadastrar: " + error.message)
         return
       }
-      alert("✅ Clínica cadastrada com sucesso!")
+      alert("✅ Parceiro cadastrado com sucesso!")
     } else {
       const { error } = await supabase.from("clinicas").update(payload).eq("id", editId)
       if (error) {
         alert("Erro ao atualizar: " + error.message)
         return
       }
-      alert("✅ Clínica atualizada com sucesso!")
+      alert("✅ Parceiro atualizado com sucesso!")
     }
 
     showClinicas()
@@ -640,7 +726,7 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   window.excluirClinica = async (id) => {
-    if (!confirm("Remover esta clínica? (Os alunos já cadastrados continuam na lista de alunos)")) return
+    if (!confirm("Remover este parceiro? (Os alunos já cadastrados continuam na lista de alunos)")) return
     const { error } = await supabase.from("clinicas").delete().eq("id", id)
     if (!error) showClinicas()
   }
@@ -744,10 +830,10 @@ window.addEventListener("DOMContentLoaded", () => {
         <button onclick="filtrarCategoria('ativo')">💎 Ativos (${totalAtivos})</button>
         <button onclick="filtrarCategoria('teste')">🧪 Teste (${totalTestes})</button>
         <button onclick="filtrarCategoria('expirado')">🔴 Vencidos/Exp. (${totalExpirados})</button>
-        <button onclick="filtrarCategoria('clinicas')">🏥 Clínicas (${totalClinicas})</button>
+        <button onclick="filtrarCategoria('clinicas')">🏥 Parceiros B2B (${totalClinicas})</button>
       </div>
 
-      <input id="searchUser" placeholder="Buscar nome, senha ou código da clínica..." style="padding:8px; width:100%; max-width:400px; margin-bottom:14px; box-sizing:border-box;" />
+      <input id="searchUser" placeholder="Buscar nome, senha ou código do parceiro..." style="padding:8px; width:100%; max-width:400px; margin-bottom:14px; box-sizing:border-box;" />
       <div id="userList"></div>
     `
 
@@ -999,7 +1085,7 @@ window.addEventListener("DOMContentLoaded", () => {
         <button onclick="filtrarAcessos('inativo')">🔴 Inativos (${totalInativos})</button>
         <button onclick="filtrarAcessos('nunca')">⚫ Nunca entrou (${totalNunca})</button>
       </div>
-      <input id="searchAccess" placeholder="Buscar nome, senha, plano ou clínica..." style="padding:8px; width:100%; max-width:400px; margin-bottom:16px;" />
+      <input id="searchAccess" placeholder="Buscar nome, senha, plano ou parceiro..." style="padding:8px; width:100%; max-width:400px; margin-bottom:16px;" />
       <div id="accessList"></div>
     `
 
@@ -1271,14 +1357,14 @@ window.addEventListener("DOMContentLoaded", () => {
           <option value="sumidos">🟡 Sumidos (8-30d)</option>
           <option value="inativos">🔴 Inativos (+30d)</option>
           <option value="nunca">⚫ Nunca entraram</option>
-          <option value="especificos">🎯 Selecionar específicos / clínica</option>
+          <option value="especificos">🎯 Selecionar específicos / parceiro</option>
         </select>
         <div id="admBoxIncluir" style="display:none; margin-bottom:10px; background:#0b1623; border:1px solid #16a34a; border-radius:8px; padding:10px;">
           <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
             <span style="color:#4ade80;">Selecione na lista:</span>
             <span id="admNotifSelCount">0 selecionado(s)</span>
           </div>
-          <input id="admNotifBuscaAluno" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final ou clínica..." style="width:100%; padding:7px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; margin-bottom:6px; box-sizing:border-box;">
+          <input id="admNotifBuscaAluno" oninput="renderListaCheckboxesNotif(this.value)" placeholder="Buscar nome, final ou parceiro..." style="width:100%; padding:7px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; margin-bottom:6px; box-sizing:border-box;">
           <div id="admNotifCheckboxesLista" style="max-height:160px; overflow-y:auto;"></div>
           <textarea id="admNotifIncluir" rows="2" placeholder="Ou cole finais separados por vírgula: 8749, 7812" style="width:100%; padding:8px; margin-top:6px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; box-sizing:border-box;"></textarea>
         </div>
