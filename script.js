@@ -113,6 +113,8 @@ function limparVisualClinica() {
 
   const rodape = document.getElementById("loginRodapeTexto")
   if (rodape) rodape.innerText = "Siga @tomemexendo"
+
+  reajustarGradesDinamicas()
 }
 
 function injetarTemaCoresClinica(corPrimaria, corDestaque) {
@@ -350,6 +352,63 @@ function aplicarVisualClinica(clinica) {
   if (rodape) rodape.innerText = `${nomeCli} • Tecnologia Tô Me Mexendo`
 }
 
+function reajustarGradesDinamicas() {
+  /* 1. Linha superior (PASSO A PASSO + ATIVAR INCENTIVO) */
+  const topDual = document.getElementById("homeTopDual")
+  if (topDual) {
+    const botoesVisiveis = Array.from(topDual.children).filter(el => !el.classList.contains("hidden"))
+    if (botoesVisiveis.length === 0) {
+      topDual.classList.add("hidden")
+    } else {
+      topDual.classList.remove("hidden")
+      topDual.style.gridTemplateColumns = botoesVisiveis.length === 1 ? "1fr" : "1fr 1fr"
+    }
+  }
+
+  /* 2. Bloco SEU DIA A DIA AQUI (título + botão Rotina Personalizada) */
+  const btnRotina = document.getElementById("btn_abrir_rotina")
+  const tituloDiaADia = document.getElementById("tituloDiaADiaHome")
+  if (tituloDiaADia && btnRotina) {
+    tituloDiaADia.classList.toggle("hidden", btnRotina.classList.contains("hidden"))
+  }
+
+  /* 3. Grade principal (SUA DIETA, SEU TREINO, DESAFIO, EXTRAS) */
+  const mainGrid = document.getElementById("homeMainGrid")
+  const tituloConteudo = document.getElementById("tituloConteudoCompletoHome")
+  if (mainGrid) {
+    const todosCards = Array.from(mainGrid.children)
+    todosCards.forEach(c => {
+      c.style.gridColumn = ""
+    })
+
+    const visiveis = todosCards.filter(el => !el.classList.contains("hidden"))
+
+    if (visiveis.length === 0) {
+      mainGrid.classList.add("hidden")
+      tituloConteudo?.classList.add("hidden")
+    } else {
+      mainGrid.classList.remove("hidden")
+      tituloConteudo?.classList.remove("hidden")
+
+      if (visiveis.length === 1) {
+        mainGrid.style.gridTemplateColumns = "1fr"
+      } else {
+        mainGrid.style.gridTemplateColumns = "1fr 1fr"
+        if (visiveis.length === 3) {
+          visiveis[2].style.gridColumn = "1 / -1"
+        }
+      }
+    }
+  }
+
+  /* 4. Check-in de treino dentro da Rotina (só exibe se Escada da Constância estiver ativa) */
+  const escadaAtiva = !clinicaAtivaConfig || clinicaAtivaConfig.libera_escada !== false
+  const boxCheckTreinoRotina = document.querySelector("#rotinaTreinoBody .rotina-treino-check-box")
+  if (boxCheckTreinoRotina) {
+    boxCheckTreinoRotina.classList.toggle("hidden", !escadaAtiva)
+  }
+}
+
 function aplicarPermissoesModulosClinica(clinica) {
   if (!clinica) return
 
@@ -362,8 +421,8 @@ function aplicarPermissoesModulosClinica(clinica) {
     })
   }
 
-  toggleVisibilidade(["menu_dieta"], clinica.libera_dieta)
-  toggleVisibilidade(["menu_treino"], clinica.libera_treino)
+  toggleVisibilidade(["menu_dieta", "rotinaDietaAccordion"], clinica.libera_dieta)
+  toggleVisibilidade(["menu_treino", "rotinaTreinoAccordion"], clinica.libera_treino)
   toggleVisibilidade(["cardTreinoCasaWrapper", "cardTreino5MinWrapper"], clinica.libera_treino_casa)
   toggleVisibilidade(["cardTreinoAcademiaWrapper"], clinica.libera_treino_academia)
   toggleVisibilidade(["btn_abrir_rotina"], clinica.libera_rotina)
@@ -376,6 +435,9 @@ function aplicarPermissoesModulosClinica(clinica) {
   toggleVisibilidade(["menu_desafio"], clinica.libera_desafio)
   toggleVisibilidade(["home_diario", "diario"], clinica.libera_registre_pontos)
 
+  const liberaIncentivo = clinica.libera_incentivo !== false && clinica.libera_notificacoes !== false
+  toggleVisibilidade(["enablePush"], liberaIncentivo)
+
   const cardPeso = document.getElementById("moduloPesoSemanalCard")
   if (cardPeso) {
     if (clinica.modulo_peso_semanal === true) {
@@ -385,6 +447,8 @@ function aplicarPermissoesModulosClinica(clinica) {
       cardPeso.classList.add("hidden")
     }
   }
+
+  reajustarGradesDinamicas()
 }
 
 async function buscarClinicaPorCodigo(codigo) {
@@ -976,7 +1040,7 @@ async function atualizarCentralNotificacoes(user) {
       id: "passo_notificacoes",
       titulo: "4) Ative as notificações",
       desc: "Receba lembretes diários para não esquecer de cuidar de você",
-      liberado: true,
+      liberado: !cli || (cli.libera_incentivo !== false && cli.libera_notificacoes !== false),
       acao: () => enablePush()
     },
     {
@@ -1630,8 +1694,9 @@ async function atualizarRotinaUI() {
   const calcKcal = calcularCaloriasPorPeso(pesoVal)
   const hojeStr = getDataHojeISO()
   const regHoje = (escadaEstado?.historico_checkins || []).find(item => item.data === hojeStr) || {}
+  const escadaAtiva = !clinicaAtivaConfig || clinicaAtivaConfig.libera_escada !== false
 
-  if (escadaEstado) {
+  if (escadaEstado && escadaAtiva) {
     const infoNivel = ESCADA_NIVEIS[escadaEstado.nivel_atual - 1]
     const totalRef = [regHoje.cafe, regHoje.almoco, regHoje.lanche, regHoje.jantar].filter(Boolean).length
     const bateuHoje = totalRef >= infoNivel.refeicoesReq
@@ -1825,10 +1890,10 @@ async function atualizarRotinaUI() {
   const container = document.getElementById("rotinaRefeicoesContainer")
   if (container) {
     container.innerHTML = avisoPesoHtml + refeicoesBase.map((ref, idx) => {
-      const temCheckEscada = ref.feito !== null
+      const temCheckEscada = escadaAtiva && ref.feito !== null
       const statusBadge = temCheckEscada
         ? (ref.feito ? `<span class="meal-status-tag done">✅ Feita</span>` : `<span class="meal-status-tag">Pendente</span>`)
-        : `<span class="meal-status-tag">Opcional</span>`
+        : (ref.feito === null ? `<span class="meal-status-tag">Opcional</span>` : "")
 
       const blocoPlanilha = dadosCardapio?.[ref.chave]
       const kcalRefTag = blocoPlanilha?.kcalInfo ? ` • ${blocoPlanilha.kcalInfo}` : ""
@@ -1867,7 +1932,7 @@ async function atualizarRotinaUI() {
         : ""
 
       return `
-        <div id="meal-card-${idx}" class="meal-acc-card ${ref.feito ? "meal-done" : ""}">
+        <div id="meal-card-${idx}" class="meal-acc-card ${temCheckEscada && ref.feito ? "meal-done" : ""}">
           <button type="button" class="meal-acc-btn" onclick="document.getElementById('meal-body-${idx}').classList.toggle('hidden'); document.getElementById('meal-card-${idx}').classList.toggle('open')">
             <div>
               <span class="meal-time-pill">🕒 ${ref.horario}${kcalRefTag}</span>
