@@ -51,7 +51,6 @@ function gerarDegradeInteligente(hex) {
   const { r, g, b } = hexParaRgb(hex)
   const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255
 
-  // Para cores escuras (como preto), cria um degradê grafite mais nítido para não parecer chapado
   if (luminancia < 0.22) {
     const r2 = Math.min(255, r + 64)
     const g2 = Math.min(255, g + 68)
@@ -59,7 +58,6 @@ function gerarDegradeInteligente(hex) {
     return `linear-gradient(135deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r}, ${g}, ${b}) 100%)`
   }
 
-  // Para cores vibrantes ou claras, mantém o degradê rico que ficou ótimo na cor de destaque
   const r2 = Math.max(0, Math.round(r * 0.74))
   const g2 = Math.max(0, Math.round(g * 0.74))
   const b2 = Math.max(0, Math.round(b * 0.74))
@@ -140,7 +138,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
   }
 
   styleTag.textContent = `
-    /* 1. Botões principais e botões internos */
     .btn-login,
     .btn.green,
     .extras-green,
@@ -157,7 +154,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       box-shadow: 0 4px 14px rgba(${rgbP.r}, ${rgbP.g}, ${rgbP.b}, 0.28) !important;
     }
 
-    /* 2. Cards da Home (Dieta, Treino, Desafio, Extras) com degradê */
     .home-category {
       background: ${gradP} !important;
       color: ${textoSobreP} !important;
@@ -170,7 +166,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreP} !important;
     }
 
-    /* 3. Banner ROTINA PERSONALIZADA com degradê da Cor de Destaque (d) */
     .rotina-hero-btn {
       background: ${gradD} !important;
       color: ${textoSobreD} !important;
@@ -184,7 +179,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreD} !important;
     }
 
-    /* Tag superior da Rotina Personalizada invertida na Cor Principal (p) para máximo contraste */
     .rotina-hero-btn .rotina-hero-tag {
       background: ${gradP} !important;
       color: ${textoSobreP} !important;
@@ -195,7 +189,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       letter-spacing: 0.4px !important;
     }
 
-    /* 4. PASSO A PASSO, ATIVAR INCENTIVO e PREENCHER MEU DIÁRIO na Cor Principal (p) */
     [onclick*="abrirModalNotificacoes"],
     .dual-card.pink-card,
     #enablePush,
@@ -225,7 +218,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreP} !important;
     }
 
-    /* 5. Card PRECISO DE AJUDA na Cor de Destaque (d) */
     #home_whatsapp {
       background: ${gradD} !important;
       color: ${textoSobreD} !important;
@@ -239,7 +231,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreD} !important;
     }
 
-    /* 6. Botões Voltar e abas ativas */
     .btn.blue,
     .rotina-sub-tab.active,
     .acad-tab-btn.active,
@@ -250,7 +241,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       border-color: ${d} !important;
     }
 
-    /* 7. Botões flutuantes */
     .install-float-btn,
     .suporte-rotina-float {
       background: ${gradP} !important;
@@ -265,7 +255,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${textoSobreP} !important;
     }
 
-    /* 8. Badges e número das notificações (contraste garantido em qualquer cor) */
     #bellBadge,
     #homeInboxCount,
     .bell-badge,
@@ -288,7 +277,6 @@ function injetarTemaCoresClinica(corPrimaria, corDestaque) {
       color: ${p} !important;
     }
 
-    /* 9. Badge Acesso Exclusivo no Login com alto contraste */
     .clinica-badge-login {
       background: rgba(${rgbD.r}, ${rgbD.g}, ${rgbD.b}, 0.14) !important;
       border: 1.5px solid ${d} !important;
@@ -353,7 +341,6 @@ function aplicarVisualClinica(clinica) {
 }
 
 function reajustarGradesDinamicas() {
-  /* 1. Linha superior (PASSO A PASSO + ATIVAR INCENTIVO) */
   const topDual = document.getElementById("homeTopDual")
   if (topDual) {
     const botoesVisiveis = Array.from(topDual.children).filter(el => !el.classList.contains("hidden"))
@@ -365,14 +352,12 @@ function reajustarGradesDinamicas() {
     }
   }
 
-  /* 2. Bloco SEU DIA A DIA AQUI (título + botão Rotina Personalizada) */
   const btnRotina = document.getElementById("btn_abrir_rotina")
   const tituloDiaADia = document.getElementById("tituloDiaADiaHome")
   if (tituloDiaADia && btnRotina) {
     tituloDiaADia.classList.toggle("hidden", btnRotina.classList.contains("hidden"))
   }
 
-  /* 3. Grade principal (SUA DIETA, SEU TREINO, DESAFIO, EXTRAS) */
   const mainGrid = document.getElementById("homeMainGrid")
   const tituloConteudo = document.getElementById("tituloConteudoCompletoHome")
   if (mainGrid) {
@@ -401,7 +386,6 @@ function reajustarGradesDinamicas() {
     }
   }
 
-  /* 4. Check-in de treino dentro da Rotina (só exibe se Escada da Constância estiver ativa) */
   const escadaAtiva = !clinicaAtivaConfig || clinicaAtivaConfig.libera_escada !== false
   const boxCheckTreinoRotina = document.querySelector("#rotinaTreinoBody .rotina-treino-check-box")
   if (boxCheckTreinoRotina) {
@@ -451,6 +435,19 @@ function aplicarPermissoesModulosClinica(clinica) {
   reajustarGradesDinamicas()
 }
 
+function extrairCodigoClinicaDaUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const queryCod = (params.get("clinica") || "").trim().toUpperCase()
+  if (queryCod) return queryCod
+
+  const pathLimpo = window.location.pathname.replace(/^\/+|\/+$/g, "")
+  if (!pathLimpo || pathLimpo.includes(".") || pathLimpo.includes("/")) return ""
+
+  const slug = pathLimpo.toUpperCase()
+  if (["INDEX", "ADMIN", "ACHADOS"].includes(slug)) return ""
+  return slug
+}
+
 async function buscarClinicaPorCodigo(codigo) {
   const cod = (codigo || "").trim().toUpperCase()
   if (!cod) return null
@@ -464,8 +461,7 @@ async function buscarClinicaPorCodigo(codigo) {
 }
 
 async function inicializarClinicaUrlOuCache() {
-  const params = new URLSearchParams(window.location.search)
-  const codigoUrl = (params.get("clinica") || "").trim().toUpperCase()
+  const codigoUrl = extrairCodigoClinicaDaUrl()
 
   if (codigoUrl) {
     const clinica = await buscarClinicaPorCodigo(codigoUrl)
@@ -625,7 +621,7 @@ function mostrarTelaBloqueio(user = currentUser) {
   }
 }
 
-/* ---------------- AUTOCADASTRO TESTE 30 DIAS ---------------- */
+/* ---------------- AUTOCADASTRO TESTE 30 DIAS (APENAS CONVITE COMPLETO) ---------------- */
 
 async function cadastrarTeste() {
   if (clinicaAtivaConfig) {
@@ -703,7 +699,7 @@ async function cadastrarTeste() {
 }
 window.cadastrarTeste = cadastrarTeste
 
-/* ---------------- LOGIN NORMAL + CLÍNICAS ---------------- */
+/* ---------------- LOGIN NORMAL (SEM AUTOCADASTRO PARA CLÍNICAS) ---------------- */
 
 async function login() {
   const nomeBruto = document.getElementById("nome").value.trim()
@@ -726,72 +722,18 @@ async function login() {
     return
   }
 
-  let user = data?.find(u =>
+  const user = data?.find(u =>
     normalizeText(u.name) === nome &&
     String(u.phone).trim() === codigo
   )
 
-  if (!user && clinicaAtual) {
-    if (clinicaAtual.modelo_plano === "lote" && (clinicaAtual.creditos_disponiveis || 0) <= 0) {
-      alert(`As vagas disponíveis da ${clinicaAtual.nome} esgotaram. Fale com a recepção da clínica.`)
-      return
-    }
-
-    const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
-    const expiraEm = new Date()
-    expiraEm.setDate(expiraEm.getDate() + diasAcesso)
-    expiraEm.setHours(23, 59, 59, 999)
-
-    const { data: novoUser, error: errInsert } = await supabase
-      .from("users")
-      .insert([{
-        name: nomeBruto,
-        phone: codigo,
-        status: "ativo",
-        origem_clinica: clinicaAtual.codigo_parceiro,
-        data_expiracao: expiraEm.toISOString()
-      }])
-      .select()
-      .single()
-
-    if (errInsert || !novoUser) {
-      alert("Não foi possível liberar seu acesso agora. Tente novamente.")
-      return
-    }
-
-    if (clinicaAtual.modelo_plano === "lote") {
-      await supabase
-        .from("clinicas")
-        .update({ creditos_disponiveis: Math.max(0, clinicaAtual.creditos_disponiveis - 1) })
-        .eq("id", clinicaAtual.id)
-    }
-
-    user = novoUser
-  }
-
   if (!user) {
-    alert("Usuário não encontrado")
+    if (clinicaAtual) {
+      alert("Usuário não encontrado. Entre em contato com o suporte.")
+    } else {
+      alert("Usuário não encontrado")
+    }
     return
-  }
-
-  if (clinicaAtual && user.status === "teste") {
-    const diasAcesso = parseInt(clinicaAtual.dias_acesso_paciente, 10) || 30
-    const expiraEm = new Date()
-    expiraEm.setDate(expiraEm.getDate() + diasAcesso)
-    expiraEm.setHours(23, 59, 59, 999)
-
-    const { data: convertido } = await supabase
-      .from("users")
-      .update({
-        status: "ativo",
-        origem_clinica: clinicaAtual.codigo_parceiro,
-        data_expiracao: user.data_expiracao || expiraEm.toISOString()
-      })
-      .eq("id", user.id)
-      .select()
-      .single()
-
-    if (convertido) user = convertido
   }
 
   if (isTesteExpirado(user)) {
