@@ -77,6 +77,7 @@
     </div>
 
     <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Clínica Vinculada</label>
+    <input id="searchEditClinica" oninput="filtrarSelectClinicas('searchEditClinica', 'editUserClinica')" placeholder="🔍 Buscar clínica por nome ou código..." style="width:100%; padding:7px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:6px; font-size:12px; box-sizing:border-box;" />
     <select id="editUserClinica" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:14px; box-sizing:border-box;">
       <option value="">Tô Me Mexendo (Direto)</option>
     </select>
@@ -84,6 +85,29 @@
     <div style="display:flex; gap:8px;">
       <button onclick="salvarEdicaoUser()" style="flex:1; padding:10px; background:#22c55e; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">💾 Salvar</button>
       <button onclick="fecharModalEditUser()" style="padding:10px 14px; background:#334155; color:white; border:none; border-radius:6px; cursor:pointer;">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CADASTRAR ALUNO RÁPIDO NA CLÍNICA -->
+<div id="modalAddAlunoClinica" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#132338; border:1px solid #334155; border-radius:12px; padding:16px; width:100%; max-width:420px; color:white;">
+    <h3 id="tituloModalAddCli" style="margin:0 0 12px 0;">➕ Novo Paciente da Clínica</h3>
+    <input type="hidden" id="addCliId" />
+    <input type="hidden" id="addCliCodigo" />
+
+    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Primeiro Nome *</label>
+    <input id="addCliNome" placeholder="Ex: Maria" style="width:100%; padding:9px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;" />
+
+    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">4 Últimos Dígitos do WhatsApp *</label>
+    <input id="addCliPhone" type="tel" maxlength="4" placeholder="0000" style="width:100%; padding:9px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:10px; box-sizing:border-box;" />
+
+    <label style="display:block; font-size:12px; color:#cbd5e1; margin-bottom:4px;">Dias de acesso</label>
+    <input id="addCliDias" type="number" min="1" value="30" style="width:100%; padding:9px; border-radius:6px; border:1px solid #334155; background:#0b1623; color:white; margin-bottom:14px; box-sizing:border-box;" />
+
+    <div style="display:flex; gap:8px;">
+      <button onclick="salvarAlunoClinicaRapido()" style="flex:1; padding:10px; background:#22c55e; color:white; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">✅ Cadastrar Acesso</button>
+      <button onclick="document.getElementById('modalAddAlunoClinica').style.display='none'" style="padding:10px 14px; background:#334155; color:white; border:none; border-radius:6px; cursor:pointer;">Cancelar</button>
     </div>
   </div>
 </div>
@@ -425,11 +449,12 @@ window.addEventListener("DOMContentLoaded", () => {
       </div>
 
       <h3 style="margin-bottom:10px;">Clínicas Cadastradas (${cacheClinicasAdmin.length})</h3>
+      <input id="searchClinicaLista" oninput="filtrarListaClinicasCards(this.value)" placeholder="🔍 Buscar clínica por nome ou código..." style="padding:8px; width:100%; max-width:400px; margin-bottom:12px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; box-sizing:border-box;" />
       <div id="listaClinicasAdmin">
         ${cacheClinicasAdmin.map(c => {
           const cod = c.codigo_parceiro.toUpperCase()
           const inscritos = contagemPorClinica[cod] || 0
-          const linkConvite = `${APP_BASE_URL}/?clinica=${cod}`
+          const linkAcesso = `${APP_BASE_URL}/?clinica=${cod}`
           const statusBadge = c.ativa
             ? `<span style="background:#16a34a; padding:2px 8px; border-radius:6px; font-size:11px;">🟢 Ativa</span>`
             : `<span style="background:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px;">⏸️ Pausada</span>`
@@ -460,7 +485,7 @@ window.addEventListener("DOMContentLoaded", () => {
             : ""
 
           return `
-            <div style="background:#132338; border-left:5px solid ${c.cor_primaria || '#ff1493'}; border-radius:10px; padding:14px; margin-bottom:12px;">
+            <div class="card-clinica-item" data-search="${c.nome.toLowerCase()} ${cod.toLowerCase()}" style="background:#132338; border-left:5px solid ${c.cor_primaria || '#ff1493'}; border-radius:10px; padding:14px; margin-bottom:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                 <div>
                   ${logoMini}
@@ -478,11 +503,14 @@ window.addEventListener("DOMContentLoaded", () => {
               </div>
 
               <div style="background:#0b1623; padding:7px 10px; border-radius:6px; font-size:11.5px; color:#4ade80; margin-top:8px; word-break:break-all;">
-                ${linkConvite}
+                ${linkAcesso}
               </div>
 
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
-                <button onclick="navigator.clipboard.writeText('${linkConvite}'); alert('Link copiado!')" style="background:#2563eb; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
+                <button onclick="abrirModalAddAlunoClinica('${c.id}')" style="background:#16a34a; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
+                  ➕ Aluno
+                </button>
+                <button onclick="navigator.clipboard.writeText('${linkAcesso}'); alert('Link de acesso copiado!')" style="background:#2563eb; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
                   📋 Link
                 </button>
                 <button onclick="editarClinica('${c.id}')" style="background:#d97706; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
@@ -505,6 +533,73 @@ window.addEventListener("DOMContentLoaded", () => {
         }).join("") || "<p style='color:#94a3b8;'>Nenhuma clínica cadastrada ainda.</p>"}
       </div>
     `
+  }
+
+  window.filtrarListaClinicasCards = (termo = "") => {
+    const t = termo.toLowerCase().trim()
+    document.querySelectorAll(".card-clinica-item").forEach(card => {
+      const alvo = card.getAttribute("data-search") || ""
+      card.style.display = !t || alvo.includes(t) ? "block" : "none"
+    })
+  }
+
+  window.abrirModalAddAlunoClinica = (clinicaId) => {
+    const c = cacheClinicasAdmin.find(item => String(item.id) === String(clinicaId))
+    if (!c) return
+    document.getElementById("addCliId").value = c.id
+    document.getElementById("addCliCodigo").value = c.codigo_parceiro
+    document.getElementById("tituloModalAddCli").innerText = `➕ Cadastrar em ${c.nome}`
+    document.getElementById("addCliNome").value = ""
+    document.getElementById("addCliPhone").value = ""
+    document.getElementById("addCliDias").value = c.dias_acesso_paciente ?? 30
+    document.getElementById("modalAddAlunoClinica").style.display = "flex"
+  }
+
+  window.salvarAlunoClinicaRapido = async () => {
+    const clinicaId = document.getElementById("addCliId").value
+    const codigo = document.getElementById("addCliCodigo").value
+    const name = document.getElementById("addCliNome").value.trim()
+    const phone = document.getElementById("addCliPhone").value.replace(/\D/g, "")
+    const dias = parseInt(document.getElementById("addCliDias").value, 10) || 30
+
+    if (!name || phone.length !== 4) {
+      alert("Digite o primeiro nome e os 4 últimos dígitos do WhatsApp.")
+      return
+    }
+
+    const clinica = cacheClinicasAdmin.find(item => String(item.id) === String(clinicaId))
+    if (clinica && clinica.modelo_plano === "lote" && (clinica.creditos_disponiveis ?? 0) <= 0) {
+      alert("⚠️ Esta clínica está sem vagas disponíveis no lote. Adicione mais vagas antes de cadastrar.")
+      return
+    }
+
+    const dt = new Date()
+    dt.setDate(dt.getDate() + dias)
+    dt.setHours(23, 59, 59, 999)
+
+    const { error } = await supabase.from("users").insert([{
+      name,
+      phone,
+      status: "ativo",
+      data_expiracao: dt.toISOString(),
+      origem_clinica: codigo
+    }])
+
+    if (error) {
+      alert("Erro ao cadastrar aluno: " + error.message)
+      return
+    }
+
+    if (clinica && clinica.modelo_plano === "lote") {
+      await supabase
+        .from("clinicas")
+        .update({ creditos_disponiveis: Math.max(0, (clinica.creditos_disponiveis || 0) - 1) })
+        .eq("id", clinica.id)
+    }
+
+    document.getElementById("modalAddAlunoClinica").style.display = "none"
+    alert(`✅ ${name} cadastrado(a) com sucesso na ${clinica?.nome || codigo}!`)
+    showClinicas()
   }
 
   window.editarClinica = (id) => {
@@ -655,10 +750,33 @@ window.addEventListener("DOMContentLoaded", () => {
   let cacheUsersAdmin = []
   let cacheClinicasSelect = []
 
+  window.filtrarSelectClinicas = (inputId, selectId) => {
+    const termo = (document.getElementById(inputId)?.value || "").toLowerCase().trim()
+    const selectEl = document.getElementById(selectId)
+    if (!selectEl) return
+    const valorAtual = selectEl.value
+
+    const filtradas = cacheClinicasSelect.filter(c =>
+      !termo ||
+      c.nome.toLowerCase().includes(termo) ||
+      c.codigo_parceiro.toLowerCase().includes(termo)
+    )
+
+    selectEl.innerHTML =
+      `<option value="">Tô Me Mexendo (Direto)</option>` +
+      filtradas.map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome} (${c.codigo_parceiro})</option>`).join("")
+
+    if (filtradas.some(c => c.codigo_parceiro === valorAtual) || valorAtual === "") {
+      selectEl.value = valorAtual
+    } else if (filtradas.length === 1) {
+      selectEl.value = filtradas[0].codigo_parceiro
+    }
+  }
+
   window.showUsers = async () => {
     const [{ data, error }, { data: clinicas }] = await Promise.all([
       supabase.from("users").select("*").order("created_at", { ascending: false }),
-      supabase.from("clinicas").select("codigo_parceiro, nome")
+      supabase.from("clinicas").select("codigo_parceiro, nome").order("nome", { ascending: true })
     ])
 
     if (error) {
@@ -721,9 +839,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
     area.innerHTML = `
       <h2>Adicionar novo (Plano Ativo)</h2>
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-        <input id="newName" placeholder="Nome" style="padding:7px; flex:1; min-width:120px;" />
-        <input id="newPhone" placeholder="Senha (4 dígitos)" maxlength="4" style="padding:7px; width:120px;" />
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <input id="newName" placeholder="Nome" style="padding:7px; flex:1; min-width:120px; border-radius:4px; border:1px solid #334155; background:#132338; color:white;" />
+        <input id="newPhone" placeholder="Senha (4 dígitos)" maxlength="4" style="padding:7px; width:120px; border-radius:4px; border:1px solid #334155; background:#132338; color:white;" />
         <select id="newPrazo" style="padding:7px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
           <option value="">Sem expiração</option>
           <option value="30">Validade: 30 dias</option>
@@ -732,16 +850,24 @@ window.addEventListener("DOMContentLoaded", () => {
           <option value="180">Validade: 180 dias</option>
           <option value="365">Validade: 1 ano</option>
         </select>
-        <select id="newClinica" style="padding:7px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
+        <input id="searchNewClinica" oninput="filtrarSelectClinicas('searchNewClinica', 'newClinica')" placeholder="🔍 Buscar clínica..." style="padding:7px; width:165px; background:#0b1623; color:white; border:1px solid #334155; border-radius:4px; font-size:12px;" />
+        <select id="newClinica" style="padding:7px; flex:1; min-width:170px; background:#132338; color:white; border:1px solid #334155; border-radius:4px;">
           <option value="">Tô Me Mexendo (Direto)</option>
           ${optionsClinicas}
         </select>
-        <button onclick="addUser()" style="padding:7px 14px; background:#22c55e; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Adicionar</button>
+        <button onclick="addUser()" style="padding:8px 14px; background:#22c55e; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Adicionar</button>
       </div>
 
-      <div style="margin:14px 0; padding:10px; background:#132338; border-radius:8px; font-size:13px;">
-        🔗 <strong>Link de convite 30 dias grátis:</strong>
-        <code style="color:#4ade80;">${APP_BASE_URL}/?convite=vip30</code>
+      <div style="margin:14px 0; padding:10px; background:#132338; border-radius:8px; font-size:13px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          🔗 <strong>Link de convite 30 dias grátis (Completo):</strong>
+          <code style="color:#4ade80;">${APP_BASE_URL}/?convite=vip30</code>
+        </div>
+        <button onclick="navigator.clipboard.writeText('${APP_BASE_URL}/?convite=vip30'); alert('Link de convite copiado!')" style="background:#2563eb; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">
+          📋 Copiar
+        </button>
       </div>
 
       <h2>Alunos (${enriquecidos.length})</h2>
@@ -835,6 +961,9 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("editUserPhone").value = u.phone || ""
     document.getElementById("editUserStatus").value = u.status || "ativo"
     document.getElementById("editUserExp").value = u.data_expiracao ? u.data_expiracao.split("T")[0] : ""
+    const searchEdit = document.getElementById("searchEditClinica")
+    if (searchEdit) searchEdit.value = ""
+    filtrarSelectClinicas("searchEditClinica", "editUserClinica")
     document.getElementById("editUserClinica").value = u.origem_clinica || ""
     document.getElementById("modalEditAluno").style.display = "flex"
   }
@@ -1151,6 +1280,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   /* ---------------- NOTIFICAÇÕES SININHO ---------------- */
   let cacheAlunosNotif = []
+  let cacheClinicasNotif = []
   let idsSelecionadosNotif = new Set()
 
   function parseListaTelefones(texto = "") {
@@ -1202,11 +1332,51 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("admNotifSelCount").innerText = `${idsSelecionadosNotif.size} selecionado(s)`
   }
 
+  window.filtrarSelectClinicaNotif = (termo = "") => {
+    const t = termo.toLowerCase().trim()
+    const sel = document.getElementById("admNotifClinicaSelect")
+    if (!sel) return
+    const atual = sel.value
+    const filtradas = cacheClinicasNotif.filter(c =>
+      !t || c.nome.toLowerCase().includes(t) || c.codigo_parceiro.toLowerCase().includes(t)
+    )
+    sel.innerHTML =
+      `<option value="">-- Selecione uma clínica --</option>` +
+      filtradas.map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome} (${c.codigo_parceiro})</option>`).join("")
+    if (filtradas.some(c => c.codigo_parceiro === atual)) {
+      sel.value = atual
+    } else if (filtradas.length === 1) {
+      sel.value = filtradas[0].codigo_parceiro
+      selecionarClinicaNotif(sel.value)
+    }
+  }
+
+  window.selecionarClinicaNotif = (codigoClinica) => {
+    idsSelecionadosNotif.clear()
+    const codUpper = (codigoClinica || "").toUpperCase().trim()
+    if (codUpper) {
+      cacheAlunosNotif
+        .filter(a => (a.origem_clinica || "").toUpperCase().trim() === codUpper)
+        .forEach(a => idsSelecionadosNotif.add(String(a.id)))
+    }
+    renderListaCheckboxesNotif(document.getElementById("admNotifBuscaAluno")?.value || "")
+  }
+
   window.aoMudarPublicoNotif = () => {
     const pub = document.getElementById("admNotifPublico")?.value
     const boxIncluir = document.getElementById("admBoxIncluir")
+    const boxClinicaSelect = document.getElementById("admBoxClinicaNotif")
     idsSelecionadosNotif.clear()
-    if (["acesso_ativo", "sumidos", "inativos", "nunca"].includes(pub)) {
+
+    if (boxClinicaSelect) {
+      boxClinicaSelect.style.display = pub === "clinica_especifica" ? "block" : "none"
+    }
+
+    if (pub === "clinica_especifica") {
+      const codSelecionado = document.getElementById("admNotifClinicaSelect")?.value || ""
+      selecionarClinicaNotif(codSelecionado)
+      boxIncluir.style.display = "block"
+    } else if (["acesso_ativo", "sumidos", "inativos", "nunca"].includes(pub)) {
       cacheAlunosNotif.filter(a => a.categoriaAcesso === pub).forEach(a => idsSelecionadosNotif.add(String(a.id)))
       boxIncluir.style.display = "block"
       renderListaCheckboxesNotif()
@@ -1221,10 +1391,12 @@ window.addEventListener("DOMContentLoaded", () => {
   window.showNotificacoes = async () => {
     idsSelecionadosNotif.clear()
     area.innerHTML = `<h2>🔔 Notificações Sininho</h2><p style="color:#94a3b8;">Carregando...</p>`
-    const [usersRes, resumoRes] = await Promise.all([
+    const [usersRes, resumoRes, clinicasRes] = await Promise.all([
       supabase.from("users").select("id, name, phone, status, origem_clinica").order("name", { ascending: true }),
-      supabase.rpc("resumo_acessos_alunos")
+      supabase.rpc("resumo_acessos_alunos"),
+      supabase.from("clinicas").select("codigo_parceiro, nome").order("nome", { ascending: true })
     ])
+    cacheClinicasNotif = clinicasRes.data || []
     const acessosMap = {}
     ;(resumoRes.data || []).forEach(r => { if (r.user_phone) acessosMap[String(r.user_phone).trim()] = r })
     const agora = new Date()
@@ -1240,6 +1412,11 @@ window.addEventListener("DOMContentLoaded", () => {
       }
       return { ...u, categoriaAcesso, statusAcessoLabel, planoIcon: u.status === "teste" ? "🧪" : "💎" }
     })
+
+    const totalComClinica = cacheAlunosNotif.filter(u => Boolean(u.origem_clinica)).length
+    const optionsClinicasNotif = cacheClinicasNotif
+      .map(c => `<option value="${c.codigo_parceiro}">🏥 ${c.nome} (${c.codigo_parceiro})</option>`)
+      .join("")
 
     area.innerHTML = `
       <div style="background:#132338; border:1px solid #263c5a; border-radius:12px; padding:16px; margin-bottom:20px;">
@@ -1273,12 +1450,21 @@ window.addEventListener("DOMContentLoaded", () => {
           <option value="todos">Todos os usuários (${cacheAlunosNotif.length})</option>
           <option value="ativos">💎 Somente Plano Ativo</option>
           <option value="teste">🧪 Somente Teste Grátis</option>
+          <option value="clinica_especifica">🏥 Por Clínica específica (${totalComClinica} alunos)</option>
           <option value="acesso_ativo">🟢 Acesso Recente (≤7d)</option>
           <option value="sumidos">🟡 Sumidos (8-30d)</option>
           <option value="inativos">🔴 Inativos (+30d)</option>
           <option value="nunca">⚫ Nunca entraram</option>
           <option value="especificos">🎯 Selecionar específicos / clínica</option>
         </select>
+        <div id="admBoxClinicaNotif" style="display:none; margin-bottom:10px; background:#0b1623; border:1px solid #3b82f6; border-radius:8px; padding:10px;">
+          <label style="display:block; font-size:12px; color:#93c5fd; margin-bottom:6px;">Escolha a clínica para marcar todos os alunos dela:</label>
+          <input oninput="filtrarSelectClinicaNotif(this.value)" placeholder="🔍 Buscar clínica..." style="width:100%; padding:7px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; margin-bottom:6px; box-sizing:border-box;">
+          <select id="admNotifClinicaSelect" onchange="selecionarClinicaNotif(this.value)" style="width:100%; padding:8px; border-radius:6px; border:1px solid #334155; background:#132338; color:white; box-sizing:border-box;">
+            <option value="">-- Selecione uma clínica --</option>
+            ${optionsClinicasNotif}
+          </select>
+        </div>
         <div id="admBoxIncluir" style="display:none; margin-bottom:10px; background:#0b1623; border:1px solid #16a34a; border-radius:8px; padding:10px;">
           <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
             <span style="color:#4ade80;">Selecione na lista:</span>
@@ -1304,7 +1490,8 @@ window.addEventListener("DOMContentLoaded", () => {
     const tipo_acao = document.getElementById("admNotifTipoAcao").value
     const destino = tipo_acao === "tela" ? document.getElementById("admNotifDestinoTela").value : document.getElementById("admNotifDestinoLink").value.trim()
     const sumir_ao_clicar = document.getElementById("admNotifSumirClicar").checked
-    const publico = document.getElementById("admNotifPublico").value
+    let publico = document.getElementById("admNotifPublico").value
+    if (publico === "clinica_especifica") publico = "especificos"
     const fimVal = document.getElementById("admNotifFim").value
     const rawIncluir = parseListaTelefones(document.getElementById("admNotifIncluir").value)
     const rawExcluir = parseListaTelefones(document.getElementById("admNotifExcluir").value)
