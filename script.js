@@ -413,6 +413,7 @@ function aplicarPermissoesModulosClinica(clinica) {
   toggleVisibilidade(["cardTreinoCasaWrapper", "cardTreino5MinWrapper"], clinica.libera_treino_casa)
   toggleVisibilidade(["cardTreinoAcademiaWrapper"], clinica.libera_treino_academia)
   toggleVisibilidade(["btn_abrir_rotina"], clinica.libera_rotina)
+  toggleVisibilidade(["rotinaCaloriasBox"], clinica.libera_recomendacao_objetivo)
   toggleVisibilidade(["menu_extras"], clinica.libera_extras)
   toggleVisibilidade(["cardEscadaExtrasWrapper", "rotinaEscadaCard"], clinica.libera_escada)
   toggleVisibilidade(["btn_biblioteca_extras"], clinica.libera_biblioteca_extras)
