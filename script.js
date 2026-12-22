@@ -112,6 +112,11 @@ function limparVisualClinica() {
   document.getElementById("clinicaLoginBadge")?.classList.add("hidden")
   document.getElementById("clinicaLoginHelper")?.classList.add("hidden")
 
+  const subRotina = document.querySelector("#btn_abrir_rotina small")
+  if (subRotina) {
+    subRotina.innerText = "Horários, Meta do dia, Refeições e Treino: tudo fácil pra aplicar ✓"
+  }
+
   const rodape = document.getElementById("loginRodapeTexto")
   if (rodape) rodape.innerText = "Siga @tomemexendo"
 
@@ -338,6 +343,11 @@ function aplicarVisualClinica(clinica) {
 
   const helper = document.getElementById("clinicaLoginHelper")
   if (helper) helper.classList.remove("hidden")
+
+  const subRotina = document.querySelector("#btn_abrir_rotina small")
+  if (subRotina) {
+    subRotina.innerText = "Clique aqui e comece a aplicar já nos seus horários ✓"
+  }
 
   const rodape = document.getElementById("loginRodapeTexto")
   if (rodape) rodape.innerText = `${nomeCli} • Tecnologia Tô Me Mexendo`
