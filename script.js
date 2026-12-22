@@ -981,7 +981,7 @@ async function atualizarCentralNotificacoes(user) {
     {
       id: "passo_rotina",
       titulo: "Acesse sua rotina personalizada",
-      desc: "Veja seus horários, refeições e treino na prática",
+      desc: cli ? "Seu plano prático para o dia a dia" : "Veja seus horários, refeições e treino na prática",
       liberado: !cli || cli.libera_rotina !== false,
       acao: () => {
         atualizarRotinaUI()
