@@ -97,6 +97,9 @@ function limparVisualClinica() {
   const loginTitulo = document.getElementById("loginTituloPrincipal")
   if (loginTitulo) loginTitulo.innerText = "Tô Me Mexendo"
 
+  const loginSub = document.getElementById("loginSubtituloPrincipal")
+  if (loginSub) loginSub.innerText = "Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 🫵🏻"
+
   const headerTitulo = document.getElementById("headerAppTitulo")
   if (headerTitulo) headerTitulo.innerText = "Tô Me Mexendo"
 
@@ -313,9 +316,9 @@ function aplicarVisualClinica(clinica) {
   const loginTitulo = document.getElementById("loginTituloPrincipal")
   if (loginTitulo) loginTitulo.innerText = nomeCli
 
-  const loginSub = document.querySelector("#login .subtitle, #login p")
-  if (loginSub && loginSub.innerText.includes("AJUSTADO PARA A SUA REALIDADE")) {
-    loginSub.innerText = "Treino, Dieta, Incentivo e Acompanhamento: AJUSTADO PARA A SUA REALIDADE 💪✨"
+  const loginSub = document.getElementById("loginSubtituloPrincipal") || document.querySelector("#login .subtitle, #login p")
+  if (loginSub) {
+    loginSub.innerText = "Acesse tudo por aqui | Ajustes individuais direto pelo Whatsapp 📱"
   }
 
   const headerTitulo = document.getElementById("headerAppTitulo")
@@ -329,7 +332,7 @@ function aplicarVisualClinica(clinica) {
 
   const badge = document.getElementById("clinicaLoginBadge")
   if (badge) {
-    badge.innerText = `🏥 Acesso Exclusivo • ${nomeCli}`
+    badge.innerText = `Acesso Exclusivo • ${nomeCli}`
     badge.classList.remove("hidden")
   }
 
