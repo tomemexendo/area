@@ -420,6 +420,9 @@ window.addEventListener("DOMContentLoaded", () => {
               <input id="modRotina" type="checkbox" checked style="accent-color:#22c55e;"> ⚡ Rotina personalizada
             </label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input id="modRecomendacaoObj" type="checkbox" checked style="accent-color:#22c55e;"> 🎯 Recomendação pro objetivo
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
               <input id="modExtras" type="checkbox" checked style="accent-color:#22c55e;"> 📚 Extras
             </label>
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
@@ -478,6 +481,7 @@ window.addEventListener("DOMContentLoaded", () => {
             c.libera_treino_casa !== false ? "Casa" : null,
             c.libera_treino_academia !== false ? "Academia" : null,
             c.libera_rotina !== false ? "Rotina" : null,
+            c.libera_recomendacao_objetivo !== false ? "Recomendação" : null,
             c.libera_extras !== false ? "Extras" : null,
             c.libera_escada !== false ? "Escada" : null,
             c.libera_biblioteca_extras !== false ? "Biblioteca" : null,
@@ -639,6 +643,7 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("modTreinoCasa").checked = c.libera_treino_casa !== false
     document.getElementById("modTreinoAcad").checked = c.libera_treino_academia !== false
     document.getElementById("modRotina").checked = c.libera_rotina !== false
+    document.getElementById("modRecomendacaoObj").checked = c.libera_recomendacao_objetivo !== false
     document.getElementById("modExtras").checked = c.libera_extras !== false
     document.getElementById("modEscada").checked = c.libera_escada !== false
     document.getElementById("modBibExtras").checked = c.libera_biblioteca_extras !== false
@@ -692,6 +697,7 @@ window.addEventListener("DOMContentLoaded", () => {
       libera_treino_casa: document.getElementById("modTreinoCasa").checked,
       libera_treino_academia: document.getElementById("modTreinoAcad").checked,
       libera_rotina: document.getElementById("modRotina").checked,
+      libera_recomendacao_objetivo: document.getElementById("modRecomendacaoObj").checked,
       libera_extras: document.getElementById("modExtras").checked,
       libera_escada: document.getElementById("modEscada").checked,
       libera_biblioteca_extras: document.getElementById("modBibExtras").checked,
